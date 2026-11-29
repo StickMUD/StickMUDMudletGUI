@@ -61,6 +61,9 @@ local packages = {
     "Game.Events 1",          -- EventsScrollBox/GameEvents handlers
     "Game.Info 1",            -- InfoScrollBox/GameInfo.lua
 }
+if GUI.mobile then
+    packages = { "Core 1", "Char 1", "Char.Vitals 1" }
+end
 sendGMCP("Core.Supports.Add " .. yajl.to_string(packages))
 
 -- Retry state for GMCP data refresh (preserved across reloads)
@@ -202,6 +205,8 @@ end
 
 -- Initial requests (immediate)
 sendGMCP("Char.Vitals")
+ScheduleGMCPCheck("Vitals", CheckVitalsAndRefresh)
+if GUI.mobile then return end
 sendGMCP("Char.Status")
 sendGMCP("Game.Players.List")
 
@@ -209,7 +214,6 @@ sendGMCP("Game.Players.List")
 sendGMCP("Char.Cooldowns.List")
 
 -- Start periodic checks with backoff
-ScheduleGMCPCheck("Vitals", CheckVitalsAndRefresh)
 ScheduleGMCPCheck("Status", CheckStatusAndRefresh)
 ScheduleGMCPCheck("Players", CheckPlayersAndRefresh)
 ScheduleGMCPCheck("Cooldowns", CheckCooldownsAndRefresh)
