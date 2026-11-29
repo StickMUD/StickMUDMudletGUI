@@ -1,5 +1,6 @@
 GUI = GUI or {}
 GUI.IconBackgrounds = GUI.IconBackgrounds or {}
+GUI.mobile = getOS() == "android"
 
 -- Layout presets for different screen sizes
 -- Each preset defines: rightPanelWidth + middleWidth = total right side

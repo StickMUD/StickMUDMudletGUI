@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function GameEventsUpcoming() end
+    return
+end
 -- Handler for Game.Events.Upcoming GMCP package
 -- Lists all upcoming events sorted by start time
 

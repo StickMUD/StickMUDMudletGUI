@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function GamePlayersInfo() end
+    return
+end
 -- Handle Game.Players.Info GMCP response
 -- Updates the player detail popup with additional information
 

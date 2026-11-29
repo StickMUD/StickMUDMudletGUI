@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharItemsAddLocationRoom() end
+    return
+end
 function CharItemsAddLocationRoom()
   if gmcp.Char.Items.Add.location == "room" then
     local value = gmcp.Char.Items.Add.item

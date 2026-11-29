@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharSessionTraining() end
+    return
+end
 -- Initialize font size for the session training list
 local sessionCurrentFontSize = content_preferences["GUI.SessionScrollBox"]
                                    .fontSize

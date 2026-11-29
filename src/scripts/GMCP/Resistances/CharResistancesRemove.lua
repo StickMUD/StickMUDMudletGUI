@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharResistancesRemove() end
+    return
+end
 -- Handler for Char.Resistances.Remove GMCP package
 -- Removes a single resistance from the character's resistance table
 

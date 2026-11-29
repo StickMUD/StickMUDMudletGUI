@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharItemsRemoveLocationInv() end
+    return
+end
 function CharItemsRemoveLocationInv()
   -- Check if GMCP Char.Items.Remove data is available
   if not gmcp or not gmcp.Char or not gmcp.Char.Items or not gmcp.Char.Items.Remove then

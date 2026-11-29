@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 --------------------------------------------------------------
 --                     Player Highlighting                    --
 --This section allows you to prefix each item with a colour.--

@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharGuildHelpList() end
+    return
+end
 function CharGuildHelpList()
     -- Check if GMCP Char.Guild.Help.List data is available
     if not gmcp or not gmcp.Char or not gmcp.Char.Guild or not gmcp.Char.Guild.Help or not gmcp.Char.Guild.Help.List then

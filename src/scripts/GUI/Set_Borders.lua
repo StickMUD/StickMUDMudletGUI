@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 -- Function to recursively reposition a Geyser element and all its children
 local function repositionRecursive(element)
     if not element then return end

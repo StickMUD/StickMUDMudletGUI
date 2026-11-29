@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharStatus() end
+    return
+end
 -- Initialize status display to default/empty state
 function InitializeStatus()
     local pillCSS = GUI.MoneyPillCSS or "background-color: #222230; border: 1px solid #32323f; border-radius: 10px; margin: 2px 4px;"

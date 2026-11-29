@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 nextContentBox = "BoxMap";
 
 -- Content items data structure

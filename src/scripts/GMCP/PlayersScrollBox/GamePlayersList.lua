@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function GamePlayersList() end
+    return
+end
 -- Store player row labels
 GUI.GamePlayersListRows = GUI.GamePlayersListRows or {}
 

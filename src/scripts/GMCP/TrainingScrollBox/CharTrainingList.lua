@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharTrainingList() end
+    return
+end
 -- Initialize font size for the training list
 local currentFontSize = content_preferences["GUI.TrainingScrollBox"].fontSize
 local minFontSize = 1 -- Minimum allowed font size

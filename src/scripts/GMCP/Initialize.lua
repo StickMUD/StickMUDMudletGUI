@@ -15,6 +15,7 @@ tempTimer(
 tempTimer(
   1.0,
   function()
+    if GUI.mobile then return end
     GUI.MapperConsole =
       GUI.MapperConsole or
       Geyser.Mapper:new(

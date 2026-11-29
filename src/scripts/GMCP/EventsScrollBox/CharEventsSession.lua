@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharEventsSession() end
+    return
+end
 -- Handler for Char.Events.Session GMCP package
 -- Displays player's current event session data
 

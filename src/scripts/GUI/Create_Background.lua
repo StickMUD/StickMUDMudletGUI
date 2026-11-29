@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 -- Get initial layout values
 local function getInitialLayout()
     local layout = getLayoutValues()

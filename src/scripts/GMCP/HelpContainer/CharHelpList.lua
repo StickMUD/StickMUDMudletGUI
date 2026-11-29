@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharHelpList() end
+    return
+end
 selected_help_topic = nil
 
 -- CSS for category buttons

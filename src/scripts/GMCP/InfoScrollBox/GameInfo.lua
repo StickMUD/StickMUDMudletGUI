@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function GameInfo() end
+    return
+end
 -- Data table for character status icons mapped by event
 local info_data = {
     boom = "001-boom.png",

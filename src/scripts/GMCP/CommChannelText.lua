@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CommChannelText() end
+    return
+end
 function CommChannelText()
     -- Check if GMCP Comm.Channel.Text data is available
     if not gmcp or not gmcp.Comm or not gmcp.Comm.Channel or not gmcp.Comm.Channel.Text then

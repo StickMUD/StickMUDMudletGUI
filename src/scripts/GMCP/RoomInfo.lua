@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function RoomInfo() end
+    return
+end
 -- Initialize room display to default/empty state
 function InitializeRoomInfo()
     local pillCSS = GUI.FooterPillCSS or "background-color: #252528; border: 1px solid #3a3a3f; border-radius: 12px; padding: 4px 12px; margin: 4px 8px;"

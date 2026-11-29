@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function Group() end
+    return
+end
 -- Initialize font size for the group list
 local groupCurrentFontSize = content_preferences["GUI.GroupScrollBox"] and content_preferences["GUI.GroupScrollBox"].fontSize or 12
 local groupMinFontSize = 1 -- Minimum allowed font size
