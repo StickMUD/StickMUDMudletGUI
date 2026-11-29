@@ -4,6 +4,14 @@ if not GUI.mobile then return end
 setPackageInfo("StickMUD", "mobile", "yes")
 if setAdaptiveLayout then setAdaptiveLayout("StickMUD", true) end
 
+-- An auto-update from a version without the phone layout leaves that
+-- version's desktop panels and resize handler in this session
+for _, panel in ipairs({ "Top", "Bottom", "Middle", "Right" }) do
+    if GUI[panel] then GUI[panel]:hide() end
+end
+function updateBorders() end
+updateLayoutPanels = nil
+
 local function getMobileBarHeight()
     if getMainWindowInfo then
         return math.floor(28 * getMainWindowInfo().pixelScale + 0.5)
@@ -27,7 +35,7 @@ GUI.MobileBar = Geyser.HBox:new({
 })
 
 for _, g in ipairs(mobileGauges) do
-    GUI[g.name] = Geyser.Gauge:new({ name = "GUI." .. g.name }, GUI.MobileBar)
+    GUI[g.name] = Geyser.Gauge:new({ name = "GUI.Mobile" .. g.name }, GUI.MobileBar)
     GUI[g.name].back:setStyleSheet(string.format([[
       background-color: %s;
       border: 1px solid %s;

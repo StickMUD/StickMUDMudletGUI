@@ -6,6 +6,7 @@ tempTimer(
   function()
     -- Initialize vitals and status displays to default empty state
     if InitializeVitals then InitializeVitals() end
+    if GUI.mobile then return end
     if InitializeStatus then InitializeStatus() end
     if InitializeRoomInfo then InitializeRoomInfo() end
     if InitializeInventoryConsoles then InitializeInventoryConsoles() end
