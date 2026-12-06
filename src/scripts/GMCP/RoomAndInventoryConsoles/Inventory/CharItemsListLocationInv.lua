@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharItemsListLocationInv() end
+    return
+end
 function CharItemsListLocationInv()
   -- Check if GMCP Char.Items.List data is available
   if not gmcp or not gmcp.Char or not gmcp.Char.Items or not gmcp.Char.Items.List then

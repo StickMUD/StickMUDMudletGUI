@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 -- Initialize font size for the events list
 local eventsCurrentFontSize = content_preferences["GUI.EventsScrollBox"] and content_preferences["GUI.EventsScrollBox"].fontSize or 12
 local eventsMinFontSize = 1 -- Minimum allowed font size

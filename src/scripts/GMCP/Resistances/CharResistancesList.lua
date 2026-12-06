@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharResistancesList() end
+    return
+end
 -- Handler for Char.Resistances.List GMCP package
 -- Replaces the full set of the character's known resistances
 

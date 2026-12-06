@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function RoomPlayers() end
+    return
+end
 function RoomPlayers()
   roomPlayersTable = {}
   if (gmcp.Room.Players ~= "") then

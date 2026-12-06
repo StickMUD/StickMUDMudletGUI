@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 -- Consolidated chat items data structure
 local chat_items = {
     { section = "BoxChatAll", icon = "055-chat.png", tooltip = "All", console = "ChatAllConsole" },

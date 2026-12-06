@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharAbilitiesMonitorRemove() end
+    return
+end
 function CharAbilitiesMonitorRemove()
     -- Check if GMCP Char.Abilities.Remove data is available
     if not gmcp or not gmcp.Char or not gmcp.Char.Abilities then

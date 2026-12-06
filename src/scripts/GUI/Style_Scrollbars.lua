@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 -- Credit: https://forums.mudlet.org/viewtopic.php?t=17624&start=10#p45054
 if not GUI.ScrollStyle then
 	GUI.ScrollStyle = GUI.ScrollStyle or 1

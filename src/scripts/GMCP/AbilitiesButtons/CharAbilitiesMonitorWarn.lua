@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharAbilitiesMonitorWarn() end
+    return
+end
 function CharAbilitiesMonitorWarn()
     -- Check if GMCP Char.Abilities.Update data is available
     if not gmcp or not gmcp.Char or not gmcp.Char.Abilities or not gmcp.Char.Abilities.Update then

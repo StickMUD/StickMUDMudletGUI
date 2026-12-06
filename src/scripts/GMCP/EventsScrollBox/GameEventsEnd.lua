@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function GameEventsEnd() end
+    return
+end
 -- Handler for Game.Events.End GMCP package
 -- Notifies when an event ends
 

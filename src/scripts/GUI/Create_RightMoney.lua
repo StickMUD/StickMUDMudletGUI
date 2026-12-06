@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 -- Container for money display
 GUI.HBoxMoney = Geyser.HBox:new({
   name = "GUI.HBoxMoney",

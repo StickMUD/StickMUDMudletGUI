@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharCooldownsAdd() end
+    return
+end
 function CharCooldownsAdd()
     -- Check if GMCP Char.Cooldowns.Add data is available
     if not gmcp or not gmcp.Char or not gmcp.Char.Cooldowns or not gmcp.Char.Cooldowns.Add then

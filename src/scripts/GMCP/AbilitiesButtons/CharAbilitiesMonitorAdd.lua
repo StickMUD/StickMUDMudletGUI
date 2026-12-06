@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharAbilitiesMonitorAdd() end
+    return
+end
 function CharAbilitiesMonitorAdd()
     -- Check if GMCP Char.Abilities.Add data is available
     if not gmcp or not gmcp.Char or not gmcp.Char.Abilities or not gmcp.Char.Abilities.Add then

@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CoreGoodbye() end
+    return
+end
 function CoreGoodbye()
   on_chat_box_press("BoxChatClear")
   -- Clear the content consoles

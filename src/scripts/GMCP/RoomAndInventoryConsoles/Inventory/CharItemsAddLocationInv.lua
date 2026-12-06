@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharItemsAddLocationInv() end
+    return
+end
 function CharItemsAddLocationInv()
   -- Check if GMCP Char.Items.Add data is available
   if not gmcp or not gmcp.Char or not gmcp.Char.Items or not gmcp.Char.Items.Add then

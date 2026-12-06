@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function GameEventsActive() end
+    return
+end
 -- Handler for Game.Events.Active GMCP package
 -- Lists all currently active events
 

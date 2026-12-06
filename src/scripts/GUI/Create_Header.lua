@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 local header_sections = {
     "BoxStickMUD", "BoxAmulet", "BoxArmour", "BoxBelt", "BoxBoots",
     "BoxBracers", "BoxCloak", "BoxGloves", "BoxHelmet", "BoxLeggings",

@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 -- Menu items data
 local menu_items = {
     { name = "BoxPlayers", icon = "020-videoconference.png", tooltip = "Players", console = "PlayersScrollBox", gmcp_calls = {"Game.Players.List"} },

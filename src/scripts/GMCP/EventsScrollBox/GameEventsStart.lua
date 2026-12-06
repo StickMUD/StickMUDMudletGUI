@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function GameEventsStart() end
+    return
+end
 -- Handler for Game.Events.Start GMCP package
 -- Notifies when a new event begins
 

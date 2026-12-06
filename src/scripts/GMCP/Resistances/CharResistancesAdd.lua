@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharResistancesAdd() end
+    return
+end
 -- Handler for Char.Resistances.Add GMCP package
 -- Adds (or updates) a single resistance in the character's resistance table
 

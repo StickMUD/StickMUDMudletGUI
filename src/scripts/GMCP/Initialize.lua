@@ -6,6 +6,7 @@ tempTimer(
   function()
     -- Initialize vitals and status displays to default empty state
     if InitializeVitals then InitializeVitals() end
+    if GUI.mobile then return end
     if InitializeStatus then InitializeStatus() end
     if InitializeRoomInfo then InitializeRoomInfo() end
     if InitializeInventoryConsoles then InitializeInventoryConsoles() end
@@ -15,6 +16,7 @@ tempTimer(
 tempTimer(
   1.0,
   function()
+    if GUI.mobile then return end
     GUI.MapperConsole =
       GUI.MapperConsole or
       Geyser.Mapper:new(
@@ -60,6 +62,9 @@ local packages = {
     "Game.Events 1",          -- EventsScrollBox/GameEvents handlers
     "Game.Info 1",            -- InfoScrollBox/GameInfo.lua
 }
+if GUI.mobile then
+    packages = { "Core 1", "Char 1", "Char.Vitals 1" }
+end
 sendGMCP("Core.Supports.Add " .. yajl.to_string(packages))
 
 -- Retry state for GMCP data refresh (preserved across reloads)
@@ -201,6 +206,8 @@ end
 
 -- Initial requests (immediate)
 sendGMCP("Char.Vitals")
+ScheduleGMCPCheck("Vitals", CheckVitalsAndRefresh)
+if GUI.mobile then return end
 sendGMCP("Char.Status")
 sendGMCP("Game.Players.List")
 
@@ -208,7 +215,6 @@ sendGMCP("Game.Players.List")
 sendGMCP("Char.Cooldowns.List")
 
 -- Start periodic checks with backoff
-ScheduleGMCPCheck("Vitals", CheckVitalsAndRefresh)
 ScheduleGMCPCheck("Status", CheckStatusAndRefresh)
 ScheduleGMCPCheck("Players", CheckPlayersAndRefresh)
 ScheduleGMCPCheck("Cooldowns", CheckCooldownsAndRefresh)

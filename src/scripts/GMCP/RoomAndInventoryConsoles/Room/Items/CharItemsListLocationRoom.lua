@@ -1,3 +1,7 @@
+if GUI.mobile then
+    function CharItemsListLocationRoom() end
+    return
+end
 function CharItemsListLocationRoom()
   if gmcp.Char.Items.List.location == "room" then
     roomNPCsTable = {}

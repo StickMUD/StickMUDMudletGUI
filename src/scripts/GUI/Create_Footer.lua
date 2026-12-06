@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 -- CSS configurations
 GUI.BoxFooterCSS = CSSMan.new([[
   background-color: rgba(0,0,0,100);

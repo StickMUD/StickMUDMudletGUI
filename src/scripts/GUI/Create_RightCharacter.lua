@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 -- Data tables for character status sections, icons, tooltips, and stretch factors
 local character_data = {
   { section = "BoxBrave", icon = "026-running.png", tooltip = "Brave", stretch = 1 },

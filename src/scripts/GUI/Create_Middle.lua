@@ -1,3 +1,4 @@
+if GUI.mobile then return end
 -- CSS for the left panel
 GUI.BoxLeftCSS = CSSMan.new([[
     background-color: rgba(0,0,0,255);
