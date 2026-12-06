@@ -10,8 +10,25 @@ tempTimer(
     if InitializeStatus then InitializeStatus() end
     if InitializeRoomInfo then InitializeRoomInfo() end
     if InitializeInventoryConsoles then InitializeInventoryConsoles() end
+
+    -- On a first connection this package installs after the login GMCP has
+    -- arrived; draw what the server will not send again on request
+    if gmcp.Room and gmcp.Room.Info then RoomInfo() end
+    if gmcp.Room and gmcp.Room.Players then RoomPlayers() end
+    if gmcp.Group then Group() end
+    if gmcp.Game and gmcp.Game.Events and gmcp.Game.Events.Active then GameEventsActive() end
+    if gmcp.Game and gmcp.Game.Events and gmcp.Game.Events.Upcoming then GameEventsUpcoming() end
+    if gmcp.Char and gmcp.Char.Events and gmcp.Char.Events.Session then CharEventsSession() end
   end
 )
+
+-- A map loaded after Room.Info arrived has no player room until the next move
+function CenterMapOnCurrentRoom()
+    local num = gmcp.Room and gmcp.Room.Info and gmcp.Room.Info.num
+    if num and not getPlayerRoom() and roomExists(num) then
+        centerview(num)
+    end
+end
 
 tempTimer(
   1.0,
@@ -23,6 +40,7 @@ tempTimer(
         {name = "GUI.MapperConsole", x = 0, y = 0, height = "100%", width = "100%"}, GUI.ContentBox
       )
     on_content_box_press("BoxMap")
+    CenterMapOnCurrentRoom()
   end
 )
 
@@ -213,6 +231,16 @@ sendGMCP("Game.Players.List")
 
 -- Repopulate in-progress ability cooldowns after a reconnect/reload
 sendGMCP("Char.Cooldowns.List")
+
+-- On a first connection the login data arrived before this package existed
+sendGMCP("Char.Abilities.List")
+sendGMCP("Char.Items.Inv")
+sendGMCP("Char.Items.Room")
+
+if mapDownloadHandlerId then
+    killAnonymousEventHandler(mapDownloadHandlerId)
+end
+mapDownloadHandlerId = registerAnonymousEventHandler("sysMapDownloadEvent", CenterMapOnCurrentRoom)
 
 -- Start periodic checks with backoff
 ScheduleGMCPCheck("Status", CheckStatusAndRefresh)
