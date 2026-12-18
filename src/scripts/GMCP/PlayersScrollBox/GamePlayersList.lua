@@ -520,4 +520,4 @@ function GamePlayersList()
     end
 end
 
-on_menu_box_press("PlayersScrollBox")
+on_menu_box_press("BoxPlayers")
