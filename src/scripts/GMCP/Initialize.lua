@@ -61,6 +61,7 @@ local packages = {
     "Char.Help 1",            -- HelpContainer/CharHelpList.lua
     "Char.Guild.Help 1",      -- AbilitiesConsole/CharGuildHelpList.lua
     "Char.Training 1",        -- TrainingScrollBox handlers
+    "Char.Session 1",         -- SessionScrollBox handlers
     "Char.Events 1",          -- EventsScrollBox/CharEventsList.lua
     "Char.Resistances 1",     -- Resistances handlers
 
@@ -83,7 +84,23 @@ local packages = {
 if GUI.mobile then
     packages = { "Core 1", "Char 1", "Char.Vitals 1" }
 end
-sendGMCP("Core.Supports.Add " .. yajl.to_string(packages))
+-- Mudlet drops GMCP sent before the game has negotiated it, and re-sends its
+-- own Core.Supports.Set on every connection, so declare again each time
+function DeclareGMCPSupport()
+    sendGMCP("Core.Supports.Add " .. yajl.to_string(packages))
+    -- Mudlet's built-in list declares Char.Items, which the phone layout does not draw
+    if GUI.mobile then
+        sendGMCP("Core.Supports.Remove " .. yajl.to_string({ "Char.Items" }))
+    end
+end
+DeclareGMCPSupport()
+
+if gmcpProtocolHandlerId then
+    killAnonymousEventHandler(gmcpProtocolHandlerId)
+end
+gmcpProtocolHandlerId = registerAnonymousEventHandler("sysProtocolEnabled", function(_, protocol)
+    if protocol == "GMCP" then DeclareGMCPSupport() end
+end)
 
 -- Retry state for GMCP data refresh (preserved across reloads)
 GUI.GMCPRetryState = GUI.GMCPRetryState or {
