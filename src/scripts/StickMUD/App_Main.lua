@@ -65,7 +65,7 @@ local function deleteWidgets()
 end
 
 -- 134's files are read once, for the chat's text size and for the borders it left. Only when what they told is on the
--- disk may they go. A save that failed leaves an empty file of ours.
+-- disk may they go. After a save that failed the file can be an older one.
 local function deleteOldFiles()
   if io.exists(settings.path()) and not settings.reported then
     local home = getMudletHomeDir()
@@ -183,16 +183,11 @@ endLifecycle()
 app.lifecycle = {
   -- Mudlet says false after resetProfile(), and true when it has opened the profile.
   registerAnonymousEventHandler("sysLoadEvent", function(_, opened) app.start(opened == false) end),
-  registerAnonymousEventHandler("sysServerGuiInstalled", function(_, name)
-    app.offered = app.offered or name == "StickMUD"
-  end),
-  -- For a package that the game offers, sysServerGuiInstalled comes first, and Mudlet's starter interface goes when it
-  -- hears that. For one that the player installs it never comes. The starter has to go before we read the borders.
+  -- Mudlet's starter interface goes when it hears sysServerGuiInstalled, and has to go before we read the borders. Mudlet
+  -- raises that only after this event, and never for a package that the player installs.
   registerAnonymousEventHandler("sysInstallPackage", function(_, name)
     if name == "StickMUD" then
-      if not app.offered then
-        raiseEvent("sysServerGuiInstalled", "StickMUD")
-      end
+      raiseEvent("sysServerGuiInstalled", "StickMUD")
       app.start()
     end
   end),

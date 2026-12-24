@@ -29,13 +29,13 @@ local function count(text, words)
   return select(2, text:gsub(words:gsub("%p", "%%%0"), ""))
 end
 
--- The game offers the package in a running Mudlet: the old one goes, the new scripts run, then the events come.
+-- The game offers the package in a running Mudlet: the old one goes, the new scripts run, then the events come, in
+-- this order in 5.1.2.
 local function offer(m)
   m.raise("sysUninstallPackage", "StickMUD")
   m.loadScripts()
-  m.raise("sysServerGuiInstalled", "StickMUD")
-  m.advance(0)
   m.raise("sysInstallPackage", "StickMUD", "/x")
+  m.raise("sysServerGuiInstalled", "StickMUD")
   m.advance(0)
 end
 
@@ -347,20 +347,23 @@ t.test("installed by hand it tells Mudlet's own interface, once and before it ta
   t.eq(StickMUD.settings.get("own").right, 0)
 end)
 
-t.test("offered by the game it does not tell a second time", function()
+t.test("offered by the game it starts once, after Mudlet's own interface has gone", function()
   local m = t.mudlet{}
-  local raised = listen(m)
-  offer(m)
-  m.advance(5)
-  t.eq(raised, { "StickMUD" })
-end)
-
-t.test("another game's interface is not taken for ours", function()
-  local m = t.mudlet{}
-  local raised = listen(m)
-  m.raise("sysServerGuiInstalled", "Other")
+  setBorderSizes(0, 300, 0, 0)
+  registerAnonymousEventHandler("sysServerGuiInstalled", function(_, name)
+    if name == "StickMUD" and m.borders().right == 300 then
+      setBorderSizes(0)
+    end
+  end)
+  local starts, load = 0, StickMUD.settings.load
+  function StickMUD.settings.load()
+    starts = starts + 1
+    load()
+  end
   m.raise("sysInstallPackage", "StickMUD", "/x")
-  t.eq(raised, { "Other", "StickMUD" })
+  m.raise("sysServerGuiInstalled", "StickMUD")
+  m.advance(5)
+  t.eq({ starts, StickMUD.settings.get("own").right }, { 1, 0 })
 end)
 
 t.test("an uninstall leaves nothing", function()
