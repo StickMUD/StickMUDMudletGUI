@@ -243,11 +243,14 @@ local function leaving()
     noteWrap()
   end
   settings.flush()
-  -- Mudlet saves the profile next, and the next start could not tell our borders from the player's.
+  -- Mudlet saves the profile next, and the next start could not tell what is ours in it from what is the player's.
   if layout.on and (settings.locked or settings.unsaved) then
-    local borders = getBorderSizes()
+    local own, borders = layout.own, getBorderSizes()
     layout.leftAt = timers.now()
-    setBorderSizes(borders.top, layout.own.right, layout.own.bottom, borders.left)
+    setBorderSizes(borders.top, own.right, own.bottom, borders.left)
+    layout.wrap = own.wrap
+    setWindowWrap("main", own.wrap)
+    bus.emit("leaving")
   end
 end
 

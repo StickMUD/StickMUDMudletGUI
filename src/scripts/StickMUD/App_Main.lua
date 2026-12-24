@@ -117,6 +117,7 @@ local function start(afterReset)
     end
   end)
   bus.on("layout", "app", parts.movePopup)
+  bus.on("leaving", "app", match.leave)
   rail.start(app.setMode)
   strip.start()
   layout.start()

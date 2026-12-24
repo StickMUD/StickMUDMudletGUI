@@ -140,6 +140,17 @@ function match.apply()
   setState(not readable and "faint" or nil)
 end
 
+-- At the end of a session whose choices are not on the disk. match.apply brings ours back once they are, should the
+-- player stay.
+function match.leave()
+  follow()
+  local own = recorded()
+  if match.last and not same(match.last, own) then
+    match.last = own
+    setBackgroundColor("main", unpack(own))
+  end
+end
+
 -- Before anything asks for the player's color.
 function match.start()
   local own, now = recorded(), window()

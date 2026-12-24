@@ -698,6 +698,12 @@ t.test("nothing of ours is taken for the player's after a session that could not
       function() StickMUD.settings.set("matchGame", false) end },
     { "no rename works", nil, { width = 1100, before = noRename }, pick },
     { "no rename works in the second session", { width = 1100 }, { width = 900, before = noRename }, pick },
+    { "no rename works, and then the disk is full", nil, { width = 1100, before = noRename }, function(m)
+      pick()
+      m.advance(31)
+      full(m)
+      StickMUD.settings.set("width", "wide")
+    end, true },
   }) do
     local name, earlier, failing, act, untouched = unpack(case, 1, 5)
     local profile, m = own, nil
@@ -760,6 +766,29 @@ t.test("Mudlet's question at the end finds the player's borders while they canno
     m.advance(45)
     t.eq({ m.borders().right, m.borders().bottom }, { 434, 54 }, how)
   end
+end)
+
+t.test("a wrap and a background that were ours go back at the end too, and return once they are saved", function()
+  local own = { wrap = 200, borders = { top = 0, right = 30, bottom = 10, left = 0 }, background = { 10, 20, 30 } }
+  local free
+  local profile, m = run(own, nil, { before = noRename }, function(m)
+    StickMUD.settings.set("matchGame", true)
+    m.advance(31)
+    t.eq(getWindowWrap("main"), 123)
+    free = fullDisk(m)
+    StickMUD.settings.set("width", "wide")
+  end)
+  t.eq(profile, own)
+  -- The player chose Cancel, and the disk is full still.
+  m.advance(65)
+  t.eq({ getWindowWrap("main"), { unpack(m.main().background, 1, 3) } }, { 200, own.background })
+  t.eq({ StickMUD.match.state, StickMUD.settings.get("matchGame") }, { "unsaved", true })
+  free()
+  m.advance(61)
+  t.ok(getWindowWrap("main") < 200)
+  t.eq({ unpack(m.main().background, 1, 3) }, { StickMUD.theme.numbers(StickMUD.theme.color("field", "night")) })
+  StickMUD.app.stop()
+  t.eq({ getWindowWrap("main"), { unpack(m.main().background, 1, 3) } }, { 200, own.background })
 end)
 
 t.test("without a window there is a layout to draw on, and nothing of the player's is touched", function()
