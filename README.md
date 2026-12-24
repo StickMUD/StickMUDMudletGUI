@@ -63,7 +63,7 @@ Ask on [Discord](https://discord.gg/BduazjAKxR), or tell us about a problem in t
 The scripts are in `src/scripts/StickMUD`, and Mudlet loads them in the order of `scripts.json` there. They are written
 in Lua 5.1 with Mudlet's Geyser.
 
-Run the tests with Lua 5.1. They need no Mudlet:
+Run the tests with Lua 5.1. They need no Mudlet, and GitHub runs them for each pull request:
 
 ```
 lua5.1 tests/run.lua
