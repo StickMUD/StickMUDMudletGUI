@@ -198,16 +198,70 @@ return function(world)
     return world.rooms[needNumber("roomExists", 1, id)] == true
   end
 
+  -- A map is somewhere, open or not: in the main window, in the window for it, or in the one of the toolbar's button.
+  local function mapMade()
+    return world.widgets.mapper ~= nil or world.mapWindow ~= nil or world.toolbarMap
+  end
+
+  function api.getMapSelection()
+    if not mapMade() then
+      return nil, "getMapSelection: no map present or loaded"
+    end
+    return {}
+  end
+
+  function api.centerview(id)
+    needNumber("centerview", 1, id)
+    if not world.rooms[id] then
+      return nil, "number " .. id .. " is not a valid room id"
+    end
+    if not mapMade() then
+      return nil, "you haven't opened a map yet"
+    end
+    world.centered = id
+    return true
+  end
+
   function api.openMapWidget()
     world.mapWindow = true
     return true
   end
 
-  function api.closeMapWidget()
+  function api.getMapWidgetGeometry()
     if not world.mapWindow then
+      return nil, "no floating/dockable type map window found"
+    end
+    return 100, 100, 400, 300
+  end
+
+  function api.closeMapWidget()
+    if world.mapWindow == nil then
       return nil, "no map widget found to close"
+    elseif not world.mapWindow then
+      return nil, "map widget already closed"
     end
     world.mapWindow = false
+    return true
+  end
+
+  -- Only what the GUI sets: what Mudlet's own buttons for the map do. Mudlet forgets it with the session.
+  local function needMapperButton(caller, key)
+    if key ~= "mapperButton" then
+      error(caller .. ": the stand-in does not know '" .. tostring(key) .. "'", 3)
+    end
+  end
+
+  function api.getConfig(key)
+    needMapperButton("getConfig", key)
+    return world.mapperButton
+  end
+
+  function api.setConfig(key, value)
+    needMapperButton("setConfig", key)
+    if value ~= "default" and value ~= "scripted" and value ~= "disabled" then
+      return nil, "invalid mapperButton"
+    end
+    world.mapperButton = value
     return true
   end
 

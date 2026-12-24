@@ -1,0 +1,27 @@
+# The same button pressed before the GUI is there: its window has the map, and no script can close it. As mapbutton.txt.
+do uninstallPackage("generic_mapper")
+do return installPackage("http://127.0.0.1:4178/files/mudlet-mapper.xml")
+wait 1
+lua rooms.lua
+press 602 54
+wait 1
+gmcp Room.Info {"num": 112, "name": "Myth Street 112", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+wait 1
+shot before
+gui StickMUD
+wait 2
+gmcp Room.Info {"num": 113, "name": "Myth Street 113", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+wait 1
+shot both
+press 602 54
+wait 1
+shot pressed
+click sm_panel_map_bring
+gmcp Room.Info {"num": 114, "name": "Myth Street 114", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+wait 1
+shot brought
+press 1435 91
+wait 1
+gmcp Room.Info {"num": 103, "name": "Myth Street 103", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+wait 1
+shot closed

@@ -13,6 +13,8 @@ comment.
     lua <file>              runs a file inside Mudlet (found beside the script) and prints what it returned
     do <code>               runs a line of Lua inside Mudlet and prints what it returned
     click <widget>          does what a click on one of the package's labels does, such as sm_panel_map_more
+    press <x> <y>           clicks that point of the window with the mouse, counted from the corner of its title bar.
+                            The real mouse stays where it is.
     shot <name>             takes a picture of the window: <name>.png in the --out folder
     drop                    ends the connection
     back                    waits until Mudlet has connected again (a script calls reconnect() before the drop)
@@ -197,11 +199,13 @@ class Game:
                 raise Stop(f"Mudlet did not install version {version} within 30 seconds")
             time.sleep(0.25)
 
-    def shot(self, name):
+    def pid(self):
         if not self.options.pid_file:
-            raise Stop("shot needs --pid-file")
-        pid = self.options.pid_file.read_text().strip()
-        window = subprocess.run(["swift", str(HERE / "window_id.swift"), pid], stdout=subprocess.PIPE, check=True, text=True)
+            raise Stop("pictures and clicks need --pid-file")
+        return self.options.pid_file.read_text().strip()
+
+    def shot(self, name):
+        window = subprocess.run(["swift", str(HERE / "window_id.swift"), self.pid()], stdout=subprocess.PIPE, check=True, text=True)
         picture = self.options.out / f"{name}.png"
         subprocess.run(["screencapture", "-x", "-o", "-l", window.stdout.strip(), str(picture)], check=True)
         print(picture)
@@ -226,6 +230,8 @@ class Game:
             file = self.work / "line.lua"
             file.write_text((rest if word == "do" else f'return liveClick("{rest}")') + "\n", "utf-8")
             self.show_lua(file)
+        elif word == "press":
+            subprocess.run(["swift", str(HERE / "press.swift"), self.pid(), *rest.split()], check=True)
         elif word == "shot":
             self.shot(rest)
         elif word == "drop":

@@ -51,9 +51,31 @@ end
 
 -- ---- The map --------------------------------------------------------------------------------------------------
 
--- Mudlet has one map to a profile, and refuses it while its window for the map is open. Geyser does not tell.
+local function onMap(room)
+  return room.num ~= nil and roomExists(room.num)
+end
+
+-- A mapper's own call is lost while there is no map, and for a room that comes with a map that is loaded later.
+local function center()
+  if map.widget and onMap(state.room) then
+    centerview(state.room.num)
+  end
+end
+
+-- The button on Mudlet's toolbar opens a window that no script can see or close, and Mudlet has one live map. So a map
+-- that is neither in the main window nor in the usual window for it is taken only when the player says so.
+local function inToolbarWindow()
+  if map.wanted or not getMapSelection() or getMapWidgetGeometry() or raiseWindow("mapper") then
+    return false
+  end
+  local _, why = closeMapWidget()
+  return why ~= "map widget already closed"
+end
+
+-- Mudlet refuses the map while its usual window for it is open, and Geyser does not tell.
 local function take(self)
-  if map.widget then
+  map.lost = not map.widget and inToolbarWindow()
+  if map.widget or map.lost then
     return
   end
   local x, y = self.box:get_x(), self.box:get_y()
@@ -62,6 +84,7 @@ local function take(self)
       self.box)
     parts.styleProfile()
     parts.raisePopup()
+    center()
   end
 end
 
@@ -72,13 +95,15 @@ local function drawApart(self)
     self.bring = parts.button(self.box, { 0, 0, 10, 30 }, { id = "bring", text = "Bring it here", main = true,
       surface = "sunk", onClick = function()
         closeMapWidget()
+        map.wanted = true
         self:draw()
       end })
   end
   if self.apart then
     parts.shown(self.apart, apart)
     parts.shown(self.bring, apart)
-    local words, lines = parts.wrap("The map is open in its own window.", self.w - 2 * edge, 14)
+    local text = "The map is open in its own window." .. (map.lost and " Close that window, then bring it here." or "")
+    local words, lines = parts.wrap(text, self.w - 2 * edge, 14)
     local high = lines * 21
     local top = math.max(math.floor((self.h - lineHeight - high - 42) / 2), 0)
     parts.place(self.apart, edge, top, self.w - 2 * edge, high)
@@ -88,10 +113,6 @@ local function drawApart(self)
 end
 
 -- ---- The line under it ----------------------------------------------------------------------------------------
-
-local function onMap(room)
-  return room.num ~= nil and roomExists(room.num)
-end
 
 local function walk(way)
   return function(which)
@@ -183,12 +204,16 @@ local function drawExits(self, room, size)
   if #rest > 0 then
     parts.place(self.more, x, y + 5, self.w - edge + 4 - x, lineHeight - 10)
     parts.write(self.more, "+" .. #rest, size, "center")
-    local items = {}
-    for i, exit in ipairs(rest) do
-      items[i] = { text = "Go " .. exit.way, onClick = walk(exit.way) }
-    end
-    self.rest = items
   end
+  local items, ways = {}, ""
+  for i, exit in ipairs(rest) do
+    items[i] = { text = "Go " .. exit.way, onClick = walk(exit.way) }
+    ways = ways .. exit.way .. "\n"
+  end
+  if ways ~= self.restWays then
+    parts.endPopup(self.menu)
+  end
+  self.rest, self.restWays = items, ways
   return start
 end
 
@@ -255,6 +280,7 @@ local function check()
     timers.stop("map")
   elseif not map.widget or state.room.name and onMap(state.room) then
     panel:draw()
+    center()
   end
 end
 
@@ -275,7 +301,8 @@ function panel:build(box)
   parts.click(self.more, function(which)
     if which == "LeftButton" then
       local more = self.more
-      parts.menu({ x = more:get_x(), y = more:get_y(), w = more:get_width(), h = more:get_height() }, self.rest)
+      self.menu = panels.menu("map",
+        { x = more:get_x(), y = more:get_y(), w = more:get_width(), h = more:get_height() }, self.rest)
     end
   end)
 end
@@ -294,9 +321,24 @@ function panel:draw()
   end
 end
 
+-- Mudlet's own answer to its Map button is a second window that takes the map away from the panel. It forgets this
+-- choice with the session.
+function map.start()
+  map.stop()
+  if getConfig("mapperButton") == "default" and setConfig("mapperButton", "scripted") then
+    map.handler = registerAnonymousEventHandler("sysMapperButtonAction", function() panels.open("map") end)
+  end
+end
+
 -- Nothing can delete Mudlet's map, so it has to be hidden before the panel is deleted.
 function map.stop()
   timers.stop("map")
+  if map.handler then
+    killAnonymousEventHandler(map.handler)
+    map.handler = nil
+    setConfig("mapperButton", "default")
+  end
+  map.wanted, map.lost = nil, nil
   if map.widget then
     map.widget:hide()
     map.widget = nil

@@ -19,6 +19,7 @@ panels.hosts = panels.hosts or {}
 panels.due = panels.due or {}
 -- What the frame knows of each panel. It is not in the panel's own table, where it could meet a field of the panel's.
 panels.kept = panels.kept or {}
+-- panels.guest is the guest that is in front now, and panels.under what the drawer showed before that guest took it.
 
 local function kept(id)
   panels.kept[id] = panels.kept[id] or {}
@@ -139,11 +140,21 @@ end
 
 -- ---- Places ---------------------------------------------------------------------------------------------------
 
+-- A guest comes and goes by itself, as a video does. So its turn at the front is never saved, and it has no "Hide".
+local function isGuest(id)
+  return id ~= nil and panels.defs[id] ~= nil and panels.defs[id].guest == true
+end
+panels.isGuest = isGuest
+
+local function isHidden(id)
+  return not isGuest(id) and settings.get("hidden")[id] == true
+end
+
 -- The panels of a slot that a player can see there, in their order.
 local function inSlot(slot)
-  local hidden, ids = settings.get("hidden"), {}
+  local ids = {}
   for _, id in ipairs(settings.get("slots")[slot]) do
-    if there(id) and not hidden[id] then
+    if there(id) and not isHidden(id) then
       ids[#ids + 1] = id
     end
   end
@@ -164,16 +175,28 @@ panels.slotOf = slotOf
 -- The slot a panel has on screen now, or nil.
 local function place(id)
   local slot = slotOf(id)
-  if slot and there(id) and layout.r and layout.r.slots[slot] and not settings.get("hidden")[id] then
+  if slot and there(id) and layout.r and layout.r.slots[slot] and not isHidden(id) then
     return slot
   end
 end
 panels.place = place
 
+-- The panel that the player has in front in a slot, whatever guest covers it: the saved one, else the first.
+function panels.chosen(slot)
+  local ids, saved = inSlot(slot), settings.get("front")[slot]
+  if table.contains(ids, saved) and not isGuest(saved) then
+    return saved
+  end
+  for _, id in ipairs(ids) do
+    if not isGuest(id) then
+      return id
+    end
+  end
+end
+
 function panels.front(slot)
   local ids = inSlot(slot)
-  local front = settings.get("front")[slot]
-  return table.contains(ids, front) and front or ids[1]
+  return table.contains(ids, panels.guest) and panels.guest or panels.chosen(slot) or ids[1]
 end
 
 function panels.isVisible(id)
@@ -189,6 +212,7 @@ local function putAway(self)
   if kept(self.id).shown then
     kept(self.id).shown = false
     parts.shown(self.box, false)
+    parts.endPopup(kept(self.id).menu)
   end
 end
 
@@ -222,6 +246,12 @@ local function put(self, x, y, w, h)
   end
 end
 
+-- A menu that closes when its panel leaves the screen.
+function panels.menu(id, anchor, items)
+  kept(id).menu = parts.menu(anchor, items)
+  return kept(id).menu
+end
+
 -- The items are those of the tabs that had no room. The panel's own come after them.
 local function menuOf(id, anchor, items)
   local self = panels.defs[id]
@@ -232,8 +262,8 @@ local function menuOf(id, anchor, items)
     end
   end
   if self then
-    local own, hidden = slotOf(id), settings.get("hidden")[id]
-    if hidden then
+    local own = slotOf(id)
+    if isHidden(id) then
       items[#items + 1] = { text = "Put back", onClick = function() panels.show(id) end }
     elseif own then
       for _, slot in ipairs(slotNames) do
@@ -252,11 +282,15 @@ local function menuOf(id, anchor, items)
     end
     items[#items + 1] = { text = "Smaller text", onClick = size(-1) }
     items[#items + 1] = { text = "Larger text", onClick = size(1) }
-    if place(id) then
+    if place(id) and not isGuest(id) then
       items[#items + 1] = { text = "Hide", onClick = function() panels.hide(id) end }
     end
   end
-  if #items > 0 then
+  if #items == 0 then
+    return
+  elseif self then
+    panels.menu(id, anchor, items)
+  else
     parts.menu(anchor, items)
   end
 end
@@ -361,7 +395,11 @@ function panels.arrange()
     return
   end
   -- A drawer's panel that has a place now goes to the front there.
-  local drawer = StickMUD.drawer
+  local drawer, guest = StickMUD.drawer, panels.guest
+  -- A guest that has no place is in the drawer, also when it lost its place just now.
+  if there(guest) and not place(guest) and drawer.id ~= guest then
+    drawer.id, panels.under = guest, drawer.id
+  end
   local wanted, opened = {}, drawer.id
   if opened and (place(opened) or not there(opened)) then
     drawer.id = nil
@@ -405,7 +443,7 @@ end
 -- id, title, icon, topics (a list); build(self, box) once; draw(self, topic, ...) with no topic for everything.
 -- Optional: options(self) -> menu items; available(self) -> boolean; tabs(self) -> list, front, with pickTab(self, id);
 -- note(self) -> a word for the tab row; badge, a number on its tab; news(self, topic, ...), for every event while the
--- panel is hidden -> true when it has something new.
+-- panel is hidden -> true when it has something new; guest, true for a panel that comes and goes by itself.
 function panels.register(def)
   local old = panels.defs[def.id]
   if old and old.box then
@@ -445,19 +483,53 @@ function panels.tabs(id)
   end
 end
 
+local function bring(id, slot)
+  if isGuest(id) then
+    panels.guest = id
+    panels.arrange()
+    return
+  end
+  local covered = panels.guest and slotOf(panels.guest) == slot
+  if covered then
+    panels.guest = nil
+  end
+  local front = settings.get("front")
+  front[slot] = id
+  settings.set("front", front)
+  if covered then
+    panels.arrange()
+  end
+end
+
 -- Brings a panel to the front of its slot, and back when it was hidden.
 function panels.show(id)
   local slot = slotOf(id)
   if not (slot and there(id)) then
     return
   end
-  local hidden, front = settings.get("hidden"), settings.get("front")
-  hidden[id], front[slot] = nil, id
+  local hidden = settings.get("hidden")
+  hidden[id] = nil
   settings.set("hidden", hidden)
-  settings.set("front", front)
+  bring(id, slot)
+end
+
+-- For a guest that goes: what the player had in front, or in the drawer, comes back.
+function panels.leave(id)
+  local drawer = StickMUD.drawer
+  if panels.guest == id then
+    panels.guest = nil
+  end
+  if drawer.id == id then
+    drawer.id = panels.under
+  end
+  panels.under = nil
+  panels.arrange()
 end
 
 function panels.hide(id)
+  if isGuest(id) then
+    return
+  end
   local hidden = settings.get("hidden")
   hidden[id] = true
   settings.set("hidden", hidden)
@@ -473,9 +545,7 @@ function panels.move(id, slot)
   end
   table.insert(slots[slot], id)
   settings.set("slots", slots)
-  local front = settings.get("front")
-  front[slot] = id
-  settings.set("front", front)
+  bring(id, slot)
 end
 
 -- What a click on a panel's icon does: to the front where it has a place, else in and out as a drawer.
@@ -524,6 +594,7 @@ function panels.stop()
     panels.timer = nil
   end
   panels.due, panels.hosts, panels.kept, panels.level = {}, {}, {}, 0
+  panels.guest, panels.under = nil, nil
   for id, def in pairs(panels.defs) do
     bus.off("panel." .. id)
     def.box, def.w, def.h = nil, nil, nil

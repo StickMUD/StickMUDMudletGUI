@@ -1,7 +1,7 @@
 StickMUD.watch = StickMUD.watch or { handlers = {} }
 
 local watch = StickMUD.watch
-local bus, drawer, panels, parts = StickMUD.bus, StickMUD.drawer, StickMUD.panels, StickMUD.parts
+local bus, panels, parts = StickMUD.bus, StickMUD.panels, StickMUD.parts
 
 -- Mudlet looks for a label with the name that the game sends as the video's key.
 local key = "GUI.GameVideoLabel"
@@ -9,7 +9,7 @@ local key = "GUI.GameVideoLabel"
 -- every other widget.
 local lineHeight = 34
 
-local panel = { id = "watch", title = "Watch", icon = "play" }
+local panel = { id = "watch", title = "Watch", icon = "play", guest = true }
 
 function watch.playing()
   return watch.name ~= nil
@@ -19,17 +19,9 @@ function panel.available()
   return watch.playing()
 end
 
--- The panel to come back to: the one that was in front, else the first of the others in the same place.
+-- The panel to come back to.
 local function before()
-  local ids = panels.inSlot(panels.slotOf("watch"))
-  if watch.before and table.contains(ids, watch.before) then
-    return watch.before
-  end
-  for _, id in ipairs(ids) do
-    if id ~= "watch" then
-      return id
-    end
-  end
+  return panels.chosen(panels.slotOf("watch"))
 end
 
 function panel:build(box)
@@ -101,7 +93,6 @@ end
 -- dot outside the window.
 local function rest()
   parts.shown(watch.label, false)
-  hideWindow(key)
   parts.place(watch.label, "0%-10", 0, 1, 1)
 end
 
@@ -112,45 +103,29 @@ local function stay()
   end
 end
 
+-- Mudlet shows the label whenever the game asks for a video, also for one that fails, and Geyser does not know.
+local function keepHidden()
+  if watch.label.hidden then
+    hideWindow(key)
+  end
+end
+
 local function started(_, name, _, kind, forKey)
   if kind ~= "video" or forKey ~= key then
     return
   end
   stay()
-  if watch.name == name then
-    -- Mudlet shows the label when the game starts the same video over, and Geyser does not know.
-    if watch.label.hidden then
-      hideWindow(key)
-    end
-    return
+  if watch.name ~= name then
+    watch.name = name
+    panels.show("watch")
   end
-  if not watch.name then
-    watch.drawer = drawer.id
-  end
-  local front = panels.front(panels.slotOf("watch"))
-  if front ~= "watch" then
-    watch.before = front
-  end
-  watch.name = name
-  panels.show("watch")
-  if not panels.place("watch") and drawer.id ~= "watch" then
-    drawer.id = "watch"
-  end
-  panels.arrange()
+  keepHidden()
 end
 
 local function over()
   watch.ending = nil
-  local inFront, back = panels.front(panels.slotOf("watch")) == "watch", before()
   watch.name = nil
-  if drawer.id == "watch" then
-    drawer.id = watch.drawer
-  end
-  if inFront and back then
-    panels.show(back)
-  end
-  panels.arrange()
-  watch.before, watch.drawer = nil, nil
+  panels.leave("watch")
   rest()
 end
 
@@ -165,6 +140,7 @@ local function finished(_, name, _, kind, forKey)
     stay()
     watch.ending = tempTimer(0.4, over)
   end
+  keepHidden()
 end
 
 function watch.start()
@@ -187,7 +163,7 @@ function watch.stop()
     watch.handlers[event] = nil
   end
   bus.off("watch")
-  watch.name, watch.before, watch.drawer, watch.label = nil, nil, nil, nil
+  watch.name, watch.label = nil, nil
 end
 
 panels.register(panel)

@@ -4,7 +4,16 @@ local drawer = StickMUD.drawer
 local layout, panels = StickMUD.layout, StickMUD.panels
 
 local function pick(id)
-  drawer.id = id
+  local guest = panels.guest
+  if panels.isGuest(id) then
+    -- Arranging puts it here, and keeps what was here for later.
+    panels.guest = id
+  else
+    if guest and not panels.place(guest) then
+      panels.guest = nil
+    end
+    drawer.id = id
+  end
   panels.arrange()
 end
 

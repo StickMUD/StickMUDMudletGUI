@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Makes the scratch profile for run.sh: profile.py HOME PORT day|night"""
+"""Makes the scratch profile for run.sh: profile.py HOME PORT day|night
+
+LIVE_INI adds a line to Mudlet's own settings, such as toolBarVisibility=2.
+"""
+import os
 import struct
 import sys
 from pathlib import Path
@@ -27,7 +31,7 @@ def main():
     (profile / "current").mkdir(parents=True)
     (config / "Mudlet.ini").write_text(
         "[General]\nfirstLaunchDate=2026-01-01T12:00:00Z\ninterfaceLanguage=en_US\n"
-        "storePasswordsSecurely=false\nuiTourShown=true\n")
+        "storePasswordsSecurely=false\nuiTourShown=true\n" + os.environ.get("LIVE_INI", "") + "\n")
     for name, value in (("url", "127.0.0.1"), ("port", port), ("autologin", "2")):
         (profile / name).write_bytes(data_stream_string(value))
     switches = " ".join(f'{name}="yes"' for name in SWITCHES)

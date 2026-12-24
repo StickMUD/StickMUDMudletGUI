@@ -290,7 +290,8 @@ local function newWorld(options)
     os = options.os or "mac", connected = options.connected ~= false, home = t.home, root = root,
     now = 1700000000, borders = { top = 0, right = 0, bottom = 0, left = 0 }, fonts = {}, files = {},
     widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
-    debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, mapWindow = false, denied = false,
+    debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, denied = false,
+    mapperButton = "default", toolbarMap = false,
     mapColors = { ground = { 0, 0, 0, 255 }, lines = { 192, 192, 192 } }, rooms = {},
   }
   for _, font in ipairs(options.fonts or { "Bitstream Vera Sans Mono" }) do
@@ -455,6 +456,25 @@ function t.mudlet(options)
   -- Opens the map in a window of its own, which keeps createMapper, and so Geyser.Mapper, from working.
   function m.useMapWindow(open)
     world.mapWindow = open ~= false
+  end
+
+  -- The Map button on Mudlet's toolbar, and "Show map" in its menu. Mudlet's own answer is a second window for the
+  -- map, which takes the map from the panel, and which no script can see or close.
+  function m.pressMapButton()
+    if world.mapperButton == "scripted" then
+      world.raise("sysMapperButtonAction")
+    elseif world.mapperButton == "default" then
+      world.toolbarMap = true
+    end
+  end
+
+  function m.toolbarMap()
+    return world.toolbarMap
+  end
+
+  -- The room that the map shows the player in.
+  function m.centered()
+    return world.centered
   end
 
   -- The rooms on the player's own map, which come and go with a map that is loaded.

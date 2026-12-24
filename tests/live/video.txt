@@ -35,7 +35,7 @@ wait 1
 shot day
 click sm_panel_watch_back
 wait 1
-shot map
+shot back
 do return mediaLog()
 do StickMUD.settings.set("theme", "night"); StickMUD.app.setMode("quiet"); StickMUD.panels.open("watch")
 wait 1

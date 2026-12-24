@@ -12,11 +12,15 @@ there was a Lua error. Only for macOS, as it uses `screencapture`.
 | `first.txt` | the frame in each mode |
 | `map.txt` | the map in each place, a room it does not have, more exits than fit |
 | `mapwindow.txt` | the map open in Mudlet's own window at the start |
+| `mapbutton.txt` | the Map button on Mudlet's toolbar while the GUI runs, in each layout |
+| `mapbuttonfirst.txt` | that button pressed before the GUI is there |
 | `video.txt` | a video from start to end, and what can happen during it |
 | `videodrop.txt` | the connection drops during a video |
 | `again.txt` | the same video asked for again, and one that repeats, while the player looks at the map |
+| `videoplace.txt` | a video on screen while the layout changes, its menu, and what is saved |
+| `videogone.txt` | the GUI stopped, updated and uninstalled during a video |
 | `moments.txt` | the banners |
-| `stage2.txt` | what a script can do with a video: pause, go on, volume, stop |
+| `stage2.txt` | what a script can do with a video: pause, go on, volume, stop; and that it cannot with the game's |
 
 Some scripts need files that are not in this repository. Put them in a folder and name it: `LIVE_FILES=/some/folder`.
 The stand-in game serves them at `http://127.0.0.1:4178/files/`.
@@ -25,6 +29,9 @@ The stand-in game serves them at `http://127.0.0.1:4178/files/`.
   picture shows whether a video went on or began again.
 - `bell.wav`: any short sound.
 - `mudlet-mapper.xml`: the mapper that Mudlet installs for StickMUD, from `src/` of Mudlet's source.
+
+`LIVE_INI=toolBarVisibility=2` shows Mudlet's toolbar, which the two scripts for its Map button need. The word `press`
+clicks a point of the window, so those two are for 1440x900.
 
 With that mapper `map.txt` ends with 1. For a room without a number, as in the wilderness, the mapper itself raises
 errors (`mmp.centerRoominfo`, `mmp.speedwalking`), also after this package is uninstalled.
@@ -39,6 +46,13 @@ Tried on 23 December 2026 with `video.txt`, `videodrop.txt` and `stage2.txt`. Wi
 | Does the panel come back at the end? | Yes. `sysMediaFinished` comes at the end, and the map is back 0.4 seconds later. |
 | Does the sound go on when the label is hidden? | The video plays on: the counter had moved on when the label was shown again, and the end came on time. That the sound is heard meanwhile was not checked by ear. |
 | And when the connection drops? | It plays on to its end. |
+| And when the GUI goes: stopped, updated or uninstalled? | No crash, and no picture stays behind. The video plays on unseen to its end, so its sound should too; that was not checked by ear. No script can end it. If the game asks for the same video again before that end, nothing shows. |
+| Can a script pause, stop or change a video **of the game**? | No. `pauseVideos`, `stopVideos` and `getPlayingVideos` know only the videos that a script started. The game can, with `Client.Media.Pause` and `Client.Media.Stop` (read in Mudlet's source, not tried). |
+
+The rest is for a video that a script started with `playVideoFile`:
+
+| Question | Answer |
+|---|---|
 | Can a script pause it? | Yes, `pauseVideos({ key = ... })`. The picture stands still, `sysMediaPaused` comes. |
 | Can it go on? | Yes, with a second `playVideoFile` of the same name and key. It goes on where it was, and `sysMediaStarted` comes again. |
 | Can its volume change without a new start? | Yes, with `playVideoFile` of the same name and key and another `volume`. The counter goes on and no event comes. The change in loudness was not checked by ear. |
@@ -50,3 +64,13 @@ Worth knowing:
   the video, so it hides for a menu.
 - After the end the label stays black until it is hidden.
 - Mudlet shows the label itself when a video is asked for, before it is known whether the file plays.
+
+## Mudlet's Map button
+
+The button on Mudlet's toolbar, "Show map" in its menu and their shortcut open a second window for the map. That window
+takes the map away from the panel, and no script can see or close it. While the GUI runs they bring up our Map panel
+instead: `setConfig("mapperButton", "scripted")` makes Mudlet raise `sysMapperButtonAction`. Mudlet forgets that with
+the session, and the GUI sets it back when it stops.
+
+A window that was opened before the GUI started stays. The panel then says so and offers "Bring it here". After that the
+panel has the live map, and the window, if it is still open, stands still until the player closes it.

@@ -19,6 +19,13 @@ function parts.closePopup()
   end
 end
 
+-- Closes this popup, unless it is gone already and another one may be open.
+function parts.endPopup(popup)
+  if popup and popup == open then
+    parts.closePopup()
+  end
+end
+
 -- Where the open popup is in the window: { x, y, w, h }, or nil. The topic "popup" tells of a change.
 function parts.popupAt()
   return open and open.at
