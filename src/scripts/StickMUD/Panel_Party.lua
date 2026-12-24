@@ -21,7 +21,7 @@ local function wordOf(member, kind)
 end
 
 local function inWords(member, leads)
-  local words = { (member.name:gsub("^[a-z]", string.upper)) }
+  local words = { state.capital(member.name) }
   words[#words + 1] = leads and "leader" or nil
   words[#words + 1] = member.level and "level " .. member.level or nil
   words[#words + 1] = not member.here and "not here" or nil
@@ -87,7 +87,7 @@ local function drawMember(self, i, member, y)
     sheet.label(id .. "_away", "chip", right, top, wide, tall, "Not here", size - 1, "center"):enableClickthrough()
     right = right - 8
   end
-  local name = member.name:gsub("^[a-z]", string.upper)
+  local name = state.capital(member.name)
   sheet.label(id .. "_name", "text", x, top, right - x, line, "<b>" .. parts.escape(parts.shorten(name, right - x, size,
     "text", true)) .. "</b>", size):enableClickthrough()
   local what = member.level and "level " .. member.level or ""

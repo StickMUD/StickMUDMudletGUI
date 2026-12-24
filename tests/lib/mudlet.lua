@@ -244,21 +244,31 @@ return function(world)
     return true
   end
 
-  -- Only what the GUI sets: what Mudlet's own buttons for the map do. Mudlet forgets it with the session.
-  local function needMapperButton(caller, key)
-    if key ~= "mapperButton" then
+  -- Only what the GUI sets: whether a command line empties itself after Enter, and what Mudlet's own buttons for the
+  -- map do, which Mudlet forgets with the session.
+  local function needKnownKey(caller, key)
+    if key ~= "mapperButton" and key ~= "autoClearInputLine" then
       error(caller .. ": the stand-in does not know '" .. tostring(key) .. "'", 3)
     end
   end
 
   function api.getConfig(key)
-    needMapperButton("getConfig", key)
+    needKnownKey("getConfig", key)
+    if key == "autoClearInputLine" then
+      return world.autoClear
+    end
     return world.mapperButton
   end
 
   function api.setConfig(key, value)
-    needMapperButton("setConfig", key)
-    if value ~= "default" and value ~= "scripted" and value ~= "disabled" then
+    needKnownKey("setConfig", key)
+    if key == "autoClearInputLine" then
+      if type(value) ~= "boolean" then
+        error("setConfig: bad argument #2 type (value as boolean expected)", 2)
+      end
+      world.autoClear = value
+      return true
+    elseif value ~= "default" and value ~= "scripted" and value ~= "disabled" then
       return nil, "invalid mapperButton"
     end
     world.mapperButton = value
@@ -846,6 +856,11 @@ return function(world)
 
   function api.setCmdLineStyleSheet(name, css)
     need("setCmdLineStyleSheet", name, "commandline").style = needString("setCmdLineStyleSheet", 2, css)
+    return true
+  end
+
+  function api.setSaveCommandHistory(name, saves)
+    need("setSaveCommandHistory", name, "commandline").forgets = not saves
     return true
   end
 

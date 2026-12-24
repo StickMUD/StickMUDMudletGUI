@@ -3,6 +3,7 @@ StickMUD.card = StickMUD.card or {}
 local card = StickMUD.card
 local bus, layout, panels, parts = StickMUD.bus, StickMUD.layout, StickMUD.panels, StickMUD.parts
 local settings, state = StickMUD.settings, StickMUD.state
+local lower, capital = state.lower, state.capital
 
 local width, inset, bandHeight, side, scrollBar = 366, 18, 52, 30, 12
 local portraitWidth, portraitHeight = 104, 116
@@ -13,14 +14,6 @@ local longestTell = 1000
 local tellWords = { last = true, lock = true, conv = true }
 -- The gods that the game's help has a page about.
 local godPages = { boccob = true, caine = true, ellayrin = true, seth = true }
-
-local function lower(text)
-  return (text:gsub("[A-Z]+", string.lower))
-end
-
-local function capital(text)
-  return (text:gsub("^[a-z]", string.upper))
-end
 
 -- As the game's login takes them: 2 to 11 letters from a to z.
 local function nameForm(key)
@@ -33,6 +26,19 @@ local function listed(key)
       return player
     end
   end
+end
+
+-- The player as the list has them, or an answer about somebody it does not have yet. The list goes by a record of its
+-- own for level, race and guild, so for these an answer is right.
+local function present(key)
+  local row, told = listed(key), state.details[key]
+  if told and told.missing then
+    return nil
+  elseif not (row and told) then
+    return row or told
+  end
+  return { gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level, race = told.race,
+    guild = told.guild }
 end
 
 -- "1st", "2nd", "11th"
@@ -64,12 +70,12 @@ local function who(self)
     return "The game tells nothing about guests."
   elseif state.met[self.key] then
     return name .. " is not here any more."
-  elseif not state.connected then
-    return "You are not signed in."
-  elseif state.details[self.key] then
+  elseif state.asked[self.key] and not state.details[self.key] then
+    return "Asking the game about " .. name .. "."
+  elseif state.told.players or state.details[self.key] then
     return "No player called " .. name .. " is signed in."
   end
-  return "Asking the game about " .. name .. "."
+  return "You are not signed in."
 end
 
 -- Rankings at sea come as the first three, those in skills as the first five.
@@ -95,7 +101,7 @@ local function marks(details)
       or details.nobleTitle },
     { "leader", "clan_leader", details.clanLeader and clan and "Leads " .. clan or nil },
     { "ranking", "ranking", ranked[1] and table.concat(ranked, ", ") or nil },
-    { "deity", "god", details.deity and "Follows " .. details.deity:gsub("^[a-z]", string.upper) or nil },
+    { "deity", "god", details.deity and "Follows " .. capital(details.deity) or nil },
   }
 end
 
@@ -180,7 +186,7 @@ local function actions(self)
   local function add(id, text, tip, command)
     made[#made + 1] = { id = id, text = text, tip = tip, command = command }
   end
-  if self.player and not self.own then
+  if self.player and self.valid and not self.own then
     local cost = price(self.player)
     if cost then
       add("find", "Find", cost == 0 and "Find (free)" or string.format("Find (costs %d spell point%s)", cost,
@@ -190,7 +196,7 @@ local function actions(self)
       add("invite", "Invite", "Ask " .. self.name .. " to join your party", "party invite " .. key)
     end
   end
-  if self.player or self.valid and state.met[key] then
+  if self.valid and (self.player or state.met[key]) then
     add("more", "More", "See all that the game tells about " .. self.name, "finger " .. key)
   end
   return made
@@ -198,16 +204,19 @@ end
 
 -- ---- Tells ------------------------------------------------------------------------------------------------------
 
--- Sends what was typed as one tell, or gives the reason why not. Two things split a line: Mudlet at the player's
--- separator, and the game at one of its own, which a backslash in front turns off for the line.
+-- Sends what was typed as one tell, or gives the reason why not. The backslash keeps the game from changing the line by
+-- what the player has set there: a sign that splits it, an alias, or a command put in front of each line. Mudlet splits
+-- it at a separator of its own.
 local function tell(self, typed)
   local words = typed:match("^ *(.-) *$")
   if words == "" then
     return nil
   end
-  local command = string.format("%stell %s %s", words:find("[^A-Za-z0-9 \128-\255]") and "\\" or "", self.key, words)
+  local command = string.format("\\tell %s %s", self.key, words)
   local separator = getCommandSeparator()
-  if select(2, words:gsub("[^\128-\191]", "")) > longestTell then
+  if not self.player then
+    return "Not sent. " .. who(self)
+  elseif select(2, words:gsub("[^\128-\191]", "")) > longestTell then
     return "Not sent. This is longer than 1,000 letters."
   elseif separator ~= "" and command:find(separator, 1, true) then
     return string.format("Not sent. Mudlet splits a line at “%s”.", separator)
@@ -394,22 +403,24 @@ end
 
 local function draw(self)
   self.size = settings.get("textSize").players or 14
+  self.own = self.key == lower(state.status.name or "")
   local whole = math.min(width + math.max(self.size - 14, 0) * 12, Geyser:get_width())
   local wide = whole - 2
-  local known = self.player and state.details[self.key]
-  local details = known and not known.missing and known or nil
+  local details = self.player and state.details[self.key]
   local list = details and facts(details) or {}
 
   local y = drawHead(self, wide)
   if details then
     y = drawMarks(self, details, y)
   end
-  -- The rows scroll when the window has no room for all of them.
-  local writes, buttons = self.player and not self.own and not tellWords[self.key], actions(self)
+  -- The box stays once it is there. Without it the rest of a tell would go to the game as a command.
+  local writes = self.input or self.player and self.valid and not self.own and not tellWords[self.key]
+  local buttons = actions(self)
   local above = list[1] and 14 or 0
   local tellHigh = writes and above + drawTell(self, nil, wide) or 0
   local buttonsHigh = buttons[1] and math.floor(self.size * 1.4) + 18 or 0
   local room = layout.r.strip.y - 2 - y - tellHigh - buttonsHigh
+  -- The rows scroll when the window has no room for all of them.
   local factsHigh = arrange(self, list, wide)
   if factsHigh > room then
     factsHigh = math.max(room, 0)
@@ -450,7 +461,6 @@ function card.open(name)
     return
   end
   local self = { key = key, name = capital(name), valid = nameForm(key) }
-  self.own = key == lower(state.status.name or "")
 
   local timer
   function self.soon()
@@ -471,26 +481,37 @@ function card.open(name)
   end, { side = true, moved = self.soon })
   card.popup, card.key = popup, key
 
-  local asked = self.valid and state.player(key)
-  self.player = listed(key) or asked and not asked.missing and asked or nil
+  if self.valid then
+    state.player(key)
+  end
+  self.player = present(key)
   draw(self)
 
   for _, topic in ipairs(topics) do
     bus.on(topic, "card", self.soon)
   end
-  bus.on("players", "card", function()
-    self.player = listed(key)
+  local function look()
+    if self.valid and listed(key) and not state.details[key] then
+      state.player(key)
+    end
+    local before = self.player
+    self.player = present(key)
+    if self.player and not before then
+      self.problem = nil
+    end
     self.soon()
-  end)
-  bus.on("player", "card", function(who)
-    if who == key then
-      local told = state.details[key]
-      self.player = not told.missing and told or listed(key)
-      self.soon()
+  end
+  bus.on("players", "card", look)
+  bus.on("player", "card", function(name)
+    if name == key then
+      look()
     end
   end)
+  -- A card for another connection starts anew, unless the player may be typing on it.
   bus.on("connected", "card", function()
-    if not state.connected then
+    if self.input then
+      self.soon()
+    else
       card.close()
     end
   end)

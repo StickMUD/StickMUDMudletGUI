@@ -537,7 +537,7 @@ function t.mudlet(options)
       accessibleRole = widget.accessibleRole, liveRegion = widget.liveRegion, background = widget.background,
       image = widget.image, tint = widget.tint, cursor = widget.cursor, font = widget.font, fontSize = widget.fontSize,
       wrap = widget.wrap, indent = widget.indent, bgColor = widget.bgColor, scrollBar = widget.scrollBar,
-      clickthrough = widget.clickthrough,
+      clickthrough = widget.clickthrough, forgets = widget.forgets,
     }
   end
 
@@ -711,7 +711,7 @@ function t.mudlet(options)
 
   -- Types a text into a command line and presses Enter. "main" is the game's, where the text stays, selected. For
   -- another the action runs for each line of the text, which is still in the box then, and stays unless the player has
-  -- set that a command line empties itself.
+  -- set that a command line empties itself, as the setting is once the action is over.
   function m.enter(name, text)
     if name == "main" then
       world.widgets.main.commandLine = text
@@ -732,6 +732,10 @@ function t.mudlet(options)
     end
     if world.autoClear then
       widget.text = ""
+      -- There Mudlet hides the line for a moment, against VoiceOver, and that hands the keyboard back.
+      if world.os == "mac" and world.keyboard == name then
+        world.keyboard = "main"
+      end
     end
   end
 

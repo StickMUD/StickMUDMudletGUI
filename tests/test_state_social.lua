@@ -525,6 +525,28 @@ t.test("whoever a list or an answer named was met, and a new sign-in forgets the
   t.eq(StickMUD.state.met, {})
 end)
 
+t.test("a list ends what was known of those it leaves out, and of those it names again", function()
+  local m, state = begin()
+  for _, name in ipairs({ "amy", "bob" }) do
+    state.player(name)
+    m.receive("Game.Players.Info", { name = name, level = 1 })
+  end
+  state.player("cid")
+  m.receive("Game.Players.Info", {})
+  state.player("dan")
+  local calls, before = heard("player"), #m.gmcpSent
+  m.receive("Game.Players.List", { { name = "Amy", level = 1 } })
+  t.eq({ state.details.amy.level, state.details.bob, state.details.cid }, { 1, nil, { name = "cid", missing = true } })
+  t.eq(calls, { { "bob" } })
+  m.receive("Game.Players.List", { { name = "Amy", level = 1 }, { name = "cid", level = 1 } })
+  t.eq(state.details.cid, nil)
+  t.eq(#m.gmcpSent, before)
+  for _, name in ipairs({ "amy", "bob", "cid", "dan" }) do
+    state.player(name)
+  end
+  t.eq(#m.gmcpSent, before + 2, "Bob and Cid may be asked for at once, the others were just now")
+end)
+
 t.test("an empty reply marks the player that was asked for as missing", function()
   local m, state = begin()
   state.player("bob")

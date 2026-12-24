@@ -1,4 +1,5 @@
 local panels, parts, state, timers = StickMUD.panels, StickMUD.parts, StickMUD.state, StickMUD.timers
+local lower = state.lower
 
 local inset, gap = 12, 8
 
@@ -6,10 +7,6 @@ local inset, gap = 12, 8
 local none = "adventurer"
 
 local panel = { id = "players", title = "Players", icon = "players", topics = { "players" } }
-
-local function lower(text)
-  return (text:gsub("[A-Z]+", string.lower))
-end
 
 -- "88 elf mage"
 local function standing(player)
@@ -32,7 +29,7 @@ local function matches(player, filter)
 end
 
 local function row(player)
-  local name, what = player.name:gsub("^[a-z]", string.upper), standing(player)
+  local name, what = state.capital(player.name), standing(player)
   local function open()
     StickMUD.card.open(name)
   end

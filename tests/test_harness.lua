@@ -307,8 +307,18 @@ t.test("a command line runs its action for each line, with all of the text still
   m = t.mudlet{ autoClear = true }
   line = Geyser.CommandLine:new({ name = "a" })
   line:setAction(function() end)
+  m.click("a")
   m.enter("a", "one")
-  t.eq(line:getText(), "")
+  t.eq({ line:getText(), m.keyboard() }, { "", "main" })
+  m.click("a")
+  line:setAction(function() setConfig("autoClearInputLine", false) end)
+  m.enter("a", "one")
+  t.eq({ line:getText(), m.keyboard(), getConfig("autoClearInputLine") }, { "one", "a", false })
+  m = t.mudlet{ autoClear = true, os = "windows" }
+  Geyser.CommandLine:new({ name = "a" }):setAction(function() end)
+  m.click("a")
+  m.enter("a", "one")
+  t.eq({ getCmdLine("a"), m.keyboard() }, { "", "a" })
 end)
 
 t.test("a command line has the keyboard after a click, and gives it back when it hides but not when it is deleted",

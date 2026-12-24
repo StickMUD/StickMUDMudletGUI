@@ -18,7 +18,7 @@ there was a Lua error. Only for macOS, as it uses `screencapture`, which takes n
 | `effects.txt` | the Effects panel: none, each kind, an ability used again, a long cure, 40 that count down |
 | `skills.txt` | the Skills panel: the tree closed and open, gains, three real guild pages, one of them very long, 300 skills |
 | `players.txt` | the Players panel: before the first list, 14 players, the filter, 100 players and how long each refresh takes, large text |
-| `card.txt` | the player card: before and after the game answers, everything on it, little on it, the own card, somebody gone, a creature, two tells and one that is refused, large text |
+| `card.txt` | the player card: before and after the game answers, everything on it, little on it, the own card, somebody gone, a creature, tells, one that is refused, one to somebody who left meanwhile, large text |
 | `party.txt` | the Party panel: none, a party, somebody far and weak, a member who leaves, large text |
 | `map.txt` | the map in each place, a room it does not have, more exits than fit |
 | `mapwindow.txt` | the map open in Mudlet's own window at the start |

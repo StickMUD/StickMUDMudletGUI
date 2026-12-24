@@ -432,7 +432,7 @@ t.test("the box sends one tell, empties itself and leaves the card open", functi
   t.has(m.widget(on("tell")).style, 'qproperty-accessibleName: "Tell Bob"')
   t.has(m.widget(on("tell")).style, 'qproperty-placeholderText: "Tell Bob"')
   m.enter(on("tell"), "hello")
-  t.eq(sent(m), { "tell bob hello" })
+  t.eq(sent(m), { "\\tell bob hello" })
   t.eq(getCmdLine(on("tell")), "")
   t.ok(visible(m, on("name")))
   for _, nothing in ipairs({ "", "   ", "\n \n" }) do
@@ -440,24 +440,26 @@ t.test("the box sends one tell, empties itself and leaves the card open", functi
   end
   t.eq(sent(m), {})
   m.enter(on("tell"), "hello\nthere\27\nfriend ")
-  t.eq(sent(m), { "tell bob hello there friend" })
+  t.eq(sent(m), { "\\tell bob hello there friend" })
 end)
 
-t.test("a tell with signs goes out so that the game reads it as one line", function()
+t.test("every tell goes out so that nothing the player has set in the game can change it", function()
   local m = window()
   card(m)
   m.enter(on("tell"), "it's late; drop all")
   t.eq(sent(m), { "\\tell bob it's late; drop all" })
   m.enter(on("tell"), "où est Orin")
-  t.eq(sent(m), { "tell bob où est Orin" })
+  t.eq(sent(m), { "\\tell bob où est Orin" })
 end)
 
 t.test("what Mudlet would split is refused in words, and stays in the box to be changed", function()
   for _, autoClear in ipairs({ false, true }) do
     local m = window{ width = 1440, height = 900, autoClear = autoClear }
     card(m)
+    m.click(on("tell"))
     m.enter(on("tell"), "hello;;drop all")
     m.advance(0)
+    t.eq({ m.keyboard(), getConfig("autoClearInputLine") }, { on("tell"), autoClear })
     t.eq(sent(m), {})
     t.eq(said(m, "problem"), "Not sent. Mudlet splits a line at “;;”.")
     t.eq(getCmdLine(on("tell")), "hello;;drop all")
@@ -465,7 +467,8 @@ t.test("what Mudlet would split is refused in words, and stays in the box to be 
     sound(m)
     m.enter(on("tell"), "hello")
     m.advance(0)
-    t.eq(sent(m), { "tell bob hello" })
+    t.eq({ m.keyboard(), getCmdLine(on("tell")) }, { on("tell"), "" }, "the next tell would be a command")
+    t.eq(sent(m), { "\\tell bob hello" })
     t.ok(not visible(m, on("problem")))
   end
 end)
@@ -479,13 +482,13 @@ t.test("a very long tell is refused in words, and one just short enough is sent"
   t.eq(said(m, "problem"), "Not sent. This is longer than 1,000 letters.")
   t.eq(#getCmdLine(on("tell")), 1001)
   m.enter(on("tell"), ("é"):rep(1000))
-  t.eq(sent(m), { "tell bob " .. ("é"):rep(1000) })
+  t.eq(sent(m), { "\\tell bob " .. ("é"):rep(1000) })
 end)
 
 t.test("the keyboard goes to the box only by a click, and back when the card closes", function()
   local m = window()
   for _, close in ipairs({ function() m.command("Escape") end, function() m.click("sm_over_outside") end,
-    function() StickMUD.card.close() end, function() m.click(find(m, "Mira").name) end, function() m.disconnect() end,
+    function() StickMUD.card.close() end, function() m.click(find(m, "Mira").name) end, StickMUD.app.stop,
   }) do
     card(m)
     t.eq(m.keyboard(), "main")
@@ -509,6 +512,87 @@ t.test("nothing the player typed is lost when the list refreshes or details arri
   m.receive("Game.Players.List", fewer)
   m.advance(3)
   t.eq({ getCmdLine(on("tell")), m.keyboard(), said(m, "name") }, { "hello th", on("tell"), "Bob" })
+end)
+
+local function without(name)
+  local fewer = {}
+  for _, one in ipairs(everybody()) do
+    fewer[#fewer + 1] = one.name ~= name and one or nil
+  end
+  return fewer
+end
+
+t.test("nothing but the player takes away the box, its text or the keyboard", function()
+  local m = window()
+  card(m)
+  m.click(on("tell"))
+  m.type(on("tell"), "can you ")
+  local function widget()
+    return Geyser.windowList.sm_over.windowList.sm_popup.windowList[on("tell")]
+  end
+  local box = widget()
+  for _, one in ipairs({
+    { "the list no longer has Bob", function() m.receive("Game.Players.List", without("bob")) end },
+    { "the list has him again", function() m.receive("Game.Players.List", everybody()) end },
+    { "his details", function() m.receive("Game.Players.Info", bob{ level = 89 }) end },
+    { "no details", function()
+      m.advance(11)
+      StickMUD.state.player("bob")
+      m.receive("Game.Players.Info", {})
+    end },
+    { "a larger text", function() StickMUD.settings.set("textSize", { players = 20 }) end },
+    { "day", function() StickMUD.settings.set("theme", "day") end },
+    { "a small window", function() m.resize(800, 600) end },
+    { "a large window", function() m.resize(1440, 900) end },
+    { "another layout", function() StickMUD.layout.setMode("quiet") end },
+    { "a moment", function() m.receive("Game.Info", { event = "level" }) end },
+    { "a party", function() m.receive("Group", fixtures["Group"]) end },
+    { "another room", function() m.receive("Room.Info", fixtures["Room.Info"]) end },
+    { "the connection drops", function() m.disconnect() end },
+    { "it comes back", function() m.connect() end },
+    { "a sign-in as Bob", function() m.receive("Char.Name", { name = "Bob", fullname = "Bob" }) end },
+  }) do
+    one[2]()
+    m.advance(1)
+    t.eq({ m.keyboard(), getCmdLine(on("tell")), visible(m, on("tell")) }, { on("tell"), "can you ", true }, one[1])
+    t.ok(widget() == box, "a new box after: " .. one[1])
+    sound(m)
+  end
+end)
+
+t.test("a tell to somebody who has left stays in the box, and goes once they are back", function()
+  local m = window()
+  card(m)
+  m.receive("Game.Players.List", without("bob"))
+  m.advance(0)
+  m.enter(on("tell"), "can you drop all")
+  m.advance(0)
+  t.eq({ sent(m), said(m, "problem"), getCmdLine(on("tell")) },
+    { {}, "Not sent. Bob is not here any more.", "can you drop all" })
+  m.receive("Game.Players.List", everybody())
+  m.advance(0)
+  t.eq({ said(m, "problem"), getCmdLine(on("tell")) }, { nil, "can you drop all" })
+  m.enter(on("tell"), "can you drop all")
+  t.eq(sent(m), { "\\tell bob can you drop all" })
+  m.disconnect()
+  m.advance(0)
+  m.enter(on("tell"), "hello")
+  m.advance(0)
+  t.eq({ sent(m), said(m, "problem"), said(m, "who") },
+    { {}, "Not sent. You are not signed in.", "You are not signed in." })
+  asked(m)
+  m.connect()
+  m.advance(0)
+  t.eq(said(m, "who"), "You are not signed in.")
+  m.receive("Game.Players.List", everybody())
+  m.advance(0)
+  t.eq({ said(m, "who"), said(m, "problem") }, { "Level 88 elf mage" })
+  t.has(table.concat(asked(m), "\n"), 'Game.Players.Info "bob"')
+  m.disconnect()
+  m.connect()
+  m.receive("Game.Players.List", without("bob"))
+  m.advance(0)
+  t.eq(said(m, "who"), "No player called Bob is signed in.")
 end)
 
 t.test("names that the tell command takes for something else have no box", function()
@@ -583,6 +667,33 @@ t.test("Invite is there only for somebody in the room who is not in the party ye
   sound(m)
 end)
 
+t.test("a name in the list that no player can have gets into no command", function()
+  local m = window(nil, { row("bob;;quit", 40, "elf", "mage"), row("Bob Smith", 41, "elf", "mage") })
+  for i, name in ipairs({ "bob;;quit", "Bob Smith" }) do
+    m.receive("Room.AddPlayer", { name = name, fullname = name })
+    open(m, name)
+    asked(m)
+    m.receive("Game.Players.List", { row("bob;;quit", 40 + i, "elf", "mage"), row("Bob Smith", 41, "elf", "mage") })
+    m.advance(0)
+    t.eq(asked(m), {})
+    t.has(said(m, "who"), "elf mage")
+    for _, id in ipairs({ "tell", "find", "invite", "more" }) do
+      t.ok(not visible(m, on(id)), id .. " for " .. name)
+    end
+  end
+end)
+
+t.test("the price of Find is counted from the level in the details, also after the next list", function()
+  local m = window(nil, { row("bob", 88, "human", "none") })
+  card(m, bob{ level = 90 })
+  for _ = 1, 2 do
+    t.eq({ said(m, "who"), m.widget(on("find")).tooltip }, { "Level 90 elf mage", "Find (costs 30 spell points)" })
+    m.receive("Game.Players.List", { row("bob", 88, "human", "none", { afk = 1 }) })
+    m.advance(0)
+  end
+  t.eq(said(m, "away"), "Away", "the list knows better who is idle")
+end)
+
 t.test("the own card has neither a tell box nor Find nor Invite", function()
   local m = window()
   m.receive("Room.Players", { { name = "rowena", fullname = "Rowena" } })
@@ -602,7 +713,7 @@ t.test("a player who left is not here any more, whatever was open", function()
   m.receive("Game.Players.List", fewer)
   m.advance(0)
   t.eq(said(m, "who"), "Bob is not here any more.")
-  t.ok(not visible(m, on("tell")) and not visible(m, on("find")) and not visible(m, on("mark_noble")))
+  t.ok(not visible(m, on("find")) and not visible(m, on("mark_noble")))
   t.eq(fact(m, "clan"), nil)
   m.click(on("more"))
   t.eq(sent(m), { "finger bob" })
@@ -619,6 +730,29 @@ t.test("a player who left is not here any more, whatever was open", function()
   m.advance(0)
   t.eq(said(m, "who"), "Level 88 elf mage")
   t.ok(visible(m, on("tell")))
+  t.eq(asked(m), { 'Game.Players.Info "bob"' }, "what the game tells about him now")
+  m.receive("Game.Players.Info", bob())
+  m.advance(0)
+  t.eq(fact(m, "clan"), "Clan: The Lanternwrights, leader")
+end)
+
+t.test("a card opened after a player left says so, whatever the game told before", function()
+  local m = window()
+  card(m)
+  StickMUD.card.close()
+  m.receive("Game.Players.List", without("bob"))
+  open(m, "Bob")
+  t.eq(said(m, "who"), "Bob is not here any more.")
+  t.ok(not visible(m, on("tell")) and not visible(m, on("find")))
+  t.eq(fact(m, "clan"), nil)
+end)
+
+t.test("an answer that nobody is there is newer than the list", function()
+  local m = window()
+  open(m, "Bob")
+  m.receive("Game.Players.Info", {})
+  m.advance(0)
+  t.eq({ said(m, "who"), visible(m, on("find")) }, { "Bob is not here any more.", false })
 end)
 
 t.test("a creature that talks is not called a player, and nothing about it is sent", function()
@@ -650,6 +784,38 @@ t.test("without a connection the card asks for nobody and says why", function()
   asked(m)
   open(m, "Bob")
   t.eq({ said(m, "who"), asked(m) }, { "You are not signed in.", {} })
+  m.connect()
+  m.advance(0)
+  t.ok(not m.widget("sm_popup"), "a card without a box starts anew")
+  open(m, "Rowena")
+  m.receive("Char.Name", { name = "Rowena", fullname = "Rowena" })
+  m.receive("Game.Players.List", everybody())
+  m.advance(0)
+  t.eq(said(m, "who"), "Level 60 human druid")
+  t.ok(not visible(m, on("tell")) and not visible(m, on("find")), "a tell to oneself")
+end)
+
+t.test("names are read the same in every language of the computer", function()
+  local m = window()
+  local lower, upper = string.lower, string.upper
+  -- As in Turkish: i and I are two different letters.
+  string.lower = function(text) return (lower((text:gsub("I", "\253")))) end
+  string.upper = function(text) return (upper((text:gsub("i", "\221")))) end
+  local done, problem = pcall(function()
+    m.enter(filter, "MIRA")
+    t.eq(shown(m), { "Mira 47 tiefling healer | PK" })
+    m.receive("Game.Players.List", { row("iris", 9, "elf", "mage") })
+    m.enter(filter, "")
+    m.advance(0)
+    t.eq(shown(m), { "Iris 9 elf mage" })
+    open(m, "IRIS")
+    t.eq(said(m, "who"), "Level 9 elf mage")
+    open(m, "Rowena")
+    open(m, "iris")
+    t.eq(said(m, "name"), "Iris")
+  end)
+  string.lower, string.upper = lower, upper
+  t.ok(done, problem)
 end)
 
 t.test("details that come after another card was opened stay off it", function()
@@ -712,10 +878,6 @@ t.test("Escape and a click outside close the card, and Escape is free again afte
       t.ok(listener.owner ~= "card", "the closed card still listens to " .. topic)
     end
   end
-  card(m)
-  m.disconnect()
-  m.advance(0)
-  t.ok(not m.widget("sm_popup"))
 end)
 
 -- As much as the game can tell: a long title, three kingdoms, five rankings, three sea routes.

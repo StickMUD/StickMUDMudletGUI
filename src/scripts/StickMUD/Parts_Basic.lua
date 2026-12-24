@@ -603,18 +603,17 @@ function parts.input(parent, id, box, options)
     return (input:getText():gsub("[%z\1-\31\127]+", " "))
   end
 
+  -- What is typed here may be private, and Mudlet would write it to the disk and offer it in the next one.
+  setSaveCommandHistory(input.name, false)
   -- Mudlet calls this once for each line of the text, with all of it still there. If the player has set that command
-  -- lines empty themselves, the text goes after that.
+  -- lines empty themselves, that comes after it, and on macOS it hands the keyboard to the game's line. So the setting
+  -- is off until this Enter is over.
   input:setAction(function()
-    options.onEnter(input.typed())
-    local left = input:getText()
-    if left ~= "" then
-      tempTimer(0, function()
-        if parent.windowList[input.name] == input and input:getText() == "" then
-          input:print(left)
-        end
-      end)
+    if getConfig("autoClearInputLine") then
+      setConfig("autoClearInputLine", false)
+      tempTimer(0, function() setConfig("autoClearInputLine", true) end)
     end
+    options.onEnter(input.typed())
   end)
   input.setSize(options.size or 14)
   return input

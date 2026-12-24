@@ -67,13 +67,15 @@ local function text(v)
 end
 
 -- Lua's own lower, upper and %s go by the computer's language, and there they break letters of more than one byte.
-local function lower(name)
+function state.lower(name)
   return (name:gsub("[A-Z]", function(letter) return string.char(letter:byte() + 32) end))
 end
 
-local function capital(name)
+function state.capital(name)
   return name and name:gsub("^[a-z]", function(letter) return string.char(letter:byte() - 32) end)
 end
+
+local lower, capital = state.lower, state.capital
 
 local function number(v)
   if type(v) == "string" or type(v) == "number" then
@@ -931,16 +933,29 @@ local function byStanding(a, b)
 end
 
 on["Game.Players.List"] = function(body)
-  local players = {}
+  local players, named, over = {}, {}, {}
   for _, row in ipairs(list(body)) do
     local one = player(row)
     players[#players + 1] = one
     if one then
+      named[lower(one.name)] = true
       state.met[lower(one.name)] = true
     end
   end
+  -- The game names the same players here and in an answer, so the list ends an older answer that it contradicts.
+  for name, found in pairs(state.details) do
+    if (found.missing or false) == (named[name] or false) then
+      over[#over + 1] = name
+    end
+  end
+  for _, name in ipairs(over) do
+    state.details[name], state.asked[name] = nil, nil
+  end
   table.sort(players, byStanding)
   tell("players", players)
+  for _, name in ipairs(over) do
+    bus.emit("player", name)
+  end
 end
 
 local function details(body)

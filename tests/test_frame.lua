@@ -1241,6 +1241,7 @@ t.test("an input gives all its lines as one, and is emptied only by who uses it"
         input:clear()
       end
     end })
+    t.ok(m.widget("sm_box_a").forgets, "Mudlet writes what is typed here to the disk")
     t.has(m.widget("sm_box_a").style, 'qproperty-placeholderText: "Tell Orin"; qproperty-accessibleName: "Tell Orin"')
     m.enter("sm_box_a", "one\r\n\ttwo")
     m.advance(0)
