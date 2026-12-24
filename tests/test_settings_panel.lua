@@ -643,7 +643,8 @@ end)
 t.test("about: version, credits, licenses and links", function()
   local m = window("settings", "about")
   local said = all(m, "settings")
-  for _, part in ipairs({ "Version " .. StickMUD.app.version, "MIT License", "StickMUD Entertainment, LLC", "Vollkorn",
+  for _, part in ipairs({ "Version " .. StickMUD.app.version, "MIT License", "StickMUD Entertainment, LLC",
+    "except the mark and the signs of the five realms", "Vollkorn",
     "Grenze Gotisch", "Commit Mono", "SIL Open Font License 1.1", "https://discord.gg/BduazjAKxR" }) do
     t.has(said, part)
   end
