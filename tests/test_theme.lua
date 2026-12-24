@@ -240,6 +240,21 @@ t.test("the chosen tab and the focused input differ from their resting styles by
   t.ok(input:match("QPlainTextEdit{.-border: (%d+px)") ~= input:match("QPlainTextEdit:focus{.-border: (%d+px)"))
 end)
 
+t.test("the frame of an input is softer while nobody types, and shows well in both themes", function()
+  local theme = theme()
+  for _, mode in ipairs({ "day", "night" }) do
+    theme.set{ mode = mode }
+    local css = theme.css("input")
+    local rest, typing = css:match("QPlainTextEdit{.-border: %d+px solid (#%x+)"),
+      css:match("QPlainTextEdit:focus{.-border: %d+px solid (#%x+)")
+    t.eq(typing, theme.color("focus"))
+    for _, surface in ipairs({ "field", "raised" }) do
+      local soft, strong = theme.contrast(rest, theme.color(surface)), theme.contrast(typing, theme.color(surface))
+      t.ok(soft >= 3 and soft < strong * 0.6, string.format("%s on %s: %.1f of %.1f", mode, surface, soft, strong))
+    end
+  end
+end)
+
 t.test("towns belong to their realm", function()
   t.mudlet{}
   local realms = StickMUD.realms

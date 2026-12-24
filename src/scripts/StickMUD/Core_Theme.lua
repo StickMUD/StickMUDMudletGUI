@@ -256,17 +256,26 @@ local styles = {
       .. "dlgMapper QFrame#emptyStateOverlay QLabel{color: palette(window-text);}"
   end,
   -- No script can give a command line a name for screen readers or a hint while it is empty, but its sheet can.
+  -- Nor can one keep the text in one line. Without its quotes Qt takes NoWrap for a word of its own. The wider border
+  -- takes its pixel from the padding, so the text stays.
   input = function(detail)
-    local hint = detail and string.format('qproperty-placeholderText: "%s"; qproperty-accessibleName: "%s";'
-      .. " placeholder-text-color: %s; font-size: %dpx; padding: 2px 4px 0px 4px;", detail.hint, detail.name, c("dim"),
-      detail.size) or ""
-    return string.format('QPlainTextEdit{background-color: %s; color: %s; border: 2px solid %s; font-family: "%s"; %s}'
-      .. "QPlainTextEdit:focus{border: 3px solid %s;}", c("raised"), c("ink"), c("ink"), fonts.mono, hint, c("focus"))
+    local own, typing = "", ""
+    if detail then
+      own = string.format('padding: %dpx 5px 0px 5px; qproperty-placeholderText: "%s"; qproperty-accessibleName: "%s";'
+        .. ' placeholder-text-color: %s; font-size: %dpx; qproperty-lineWrapMode: "NoWrap";'
+        .. " qproperty-horizontalScrollBarPolicy: ScrollBarAlwaysOff;", detail.top, detail.hint, detail.name, c("dim"),
+        detail.size)
+      typing = string.format(" padding: %dpx 4px 0px 4px;", detail.top - 1)
+    end
+    return string.format('QPlainTextEdit{background-color: %s; color: %s; font-family: "%s"; border: 1px solid %s; %s}'
+      .. "QPlainTextEdit:focus{border: 2px solid %s;%s}", c("raised"), c("ink"), fonts.mono, c("dim"), own, c("focus"),
+      typing)
   end,
 }
 
 -- The detail is a color's token for "block", a picture's path for "icon", "portrait" and "mapper" (the arrow of its
--- list), and both for "notch": { path =, surface = }. For "input" it is { hint =, name =, size = }.
+-- list), and both for "notch": { path =, surface = }. For "input" it is { hint =, name =, size =, top = },
+-- where top is the room above the text.
 function theme.css(kind, detail)
   local style = styles[kind] or unknown("style", kind)
   return style(detail)

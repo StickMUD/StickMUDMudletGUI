@@ -608,8 +608,17 @@ function parts.input(parent, id, box, options)
     height = box[4] }, parent)
   parts.raisePopup()
 
-  function input.setSize(size)
-    parts.style(input, "input", { hint = options.hint, name = options.name or options.hint, size = size })
+  local size = options.size or 14
+  -- The text stands in the middle. Beside the border Mudlet leaves 2 pixels free around it.
+  function input.fit()
+    local line = select(2, parts.width("Ag", size, "mono"))
+    parts.style(input, "input", { hint = options.hint, name = options.name or options.hint, size = size,
+      top = math.max(math.ceil((input:get_height() - line) / 2) - 3, 1) })
+  end
+
+  function input.setSize(new)
+    size = new
+    input.fit()
   end
 
   function input.typed()
@@ -628,6 +637,6 @@ function parts.input(parent, id, box, options)
     end
     options.onEnter(input.typed())
   end)
-  input.setSize(options.size or 14)
+  input.fit()
   return input
 end

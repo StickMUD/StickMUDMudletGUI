@@ -1282,6 +1282,34 @@ t.test("an input gives all its lines as one, and is emptied only by who uses it"
   end
 end)
 
+t.test("what is typed stands in the middle of an input at each text size, in one line, and stays there with the focus",
+  function()
+    local m, parent = box(t.mudlet{})
+    local input = StickMUD.parts.input(parent, "a", { 0, 0, 10, 10 }, { hint = "Tell Orin", onEnter = function() end })
+    for size = 10, 24 do
+      for _, high in ipairs({ math.floor(size * 1.4) + 14, math.floor(size * 1.4) + 15 }) do
+        input.setSize(size)
+        StickMUD.parts.place(input, 0, 0, 200, high)
+        local css = m.widget("sm_box_a").style
+        t.has(css, "font-size: " .. size .. "px")
+        local line = select(2, StickMUD.parts.width("Ag", size, "mono"))
+        local at = {}
+        for i, rule in ipairs({ "QPlainTextEdit{(.-)}", "QPlainTextEdit:focus{(.-)}" }) do
+          local border, top, left = css:match(rule):match("border: (%d+)px.-padding: (%d+)px %d+px 0px (%d+)px")
+          -- Mudlet leaves 2 pixels free around the text of a command line.
+          local above = border + top + 2
+          t.ok(math.abs(high - line - 2 * above) <= 1, string.format("text of %d in %d: %d above", size, high, above))
+          t.ok(high - border - top - border >= line + 5, "less room than that lets the text scroll")
+          at[i] = { above, border + left }
+        end
+        t.eq(at[1], at[2], "the text jumps")
+      end
+    end
+    -- A line that wraps would show only its last row, below the end of the one before.
+    t.has(m.widget("sm_box_a").style, 'qproperty-lineWrapMode: "NoWrap"; qproperty-horizontalScrollBarPolicy: '
+      .. "ScrollBarAlwaysOff;")
+  end)
+
 t.test("a sheet makes each label once, and hides what a drawing does not ask for", function()
   local m, parent = box(t.mudlet{})
   local sheet = StickMUD.parts.sheet(parent)
