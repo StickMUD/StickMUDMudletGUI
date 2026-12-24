@@ -3,7 +3,7 @@
 Panels, gauges, a map and chat tabs for playing [StickMUD](https://www.stickmud.com) in
 [Mudlet](https://www.mudlet.org).
 
-<!-- Picture 1 goes here: the Balanced layout by night. -->
+![The Balanced layout by night: the game at the left, the map and the chat beside it, and your health below](docs/balanced.png)
 
 ## What it shows
 
@@ -37,7 +37,9 @@ installs it again the next time the game offers it. Then choose StickMUD in the 
 | **Balanced** | One column of panels stands beside the game. This is how it starts. |
 | **Full** | Two columns of panels stand beside the game. |
 
-<!-- Pictures 2 and 3 go here: Quiet, and Full by day. -->
+![The Quiet layout by night: the game has almost the whole window](docs/quiet.png)
+
+![The Full layout by day: two columns of panels beside the game](docs/full.png)
 
 Change the layout with a click on the mark at the top right, in Settings, or by typing `gui layout quiet`,
 `gui layout balanced` or `gui layout full`. The game's text always keeps room for 80 letters on a line beside the
