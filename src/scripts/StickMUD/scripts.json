@@ -13,5 +13,15 @@
            "isActive": "yes",
            "isFolder": "no",
            "name": "Core Realms"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Timers"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core State"
     }
 ]
