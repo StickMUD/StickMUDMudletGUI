@@ -394,27 +394,35 @@ local function findOurs()
   return data
 end
 
--- Whether the file is there but the computer does not let us read it. A damaged file can be read.
+-- The file with the newest choices, if it is there but the computer does not let us read it. A damaged one can be read.
 local function unreadable()
-  local file = io.open(settings.path(), "rb")
-  local text = file and file:read("*a")
-  if file then
-    file:close()
+  for _, path in ipairs({ newPath(), settings.path(), oldPath() }) do
+    local file = io.open(path, "rb")
+    local text = file and file:read("*a")
+    if file then
+      file:close()
+    end
+    if not text and io.exists(path) then
+      return path
+    elseif readOurs(path) then
+      return
+    end
   end
-  return not text and io.exists(settings.path())
 end
 
+-- While settings.locked is set nothing is saved. So nothing of the player's may be changed that a later start knows
+-- only from the settings, such as the wrap and the background of the game's window.
 function settings.load()
   -- A second start loads again, and a waiting change must reach the file before it is read.
   settings.flush()
   settings.values = copy(defaults)
-  -- What is in it may be read another time, so nothing is saved over it.
   settings.locked = unreadable()
   if settings.locked then
     if not settings.told then
       settings.told = true
-      echo("main", "\nYour choices for the GUI could not be read, so it uses its own for now. What you choose until "
-        .. "you restart Mudlet is not saved. They are in this file: " .. settings.path() .. "\n")
+      echo("main", "\nThe StickMUD GUI could not read your saved choices, so it uses the standard ones for now. "
+        .. "Changes you make now are not saved. Your saved choices are still in this file: " .. settings.locked
+        .. ". Restart Mudlet to try again.\n")
     end
     return
   end

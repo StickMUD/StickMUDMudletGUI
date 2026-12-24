@@ -558,26 +558,24 @@ t.test("a file that is there but cannot be read is left alone for the session, a
     local m = t.mudlet{ files = { [path] = firstBuilds, [path .. ".old"] = "older", [old] = {
       ["GUI.ChatAllConsole"] = { fontSize = 12, timestamp = true } } } }
     local settings = StickMUD.settings
-    local open, load = io.open, table.load
-    io.open = function(name, mode)
-      if name ~= path or mode and mode:find("w") then
-        return open(name, mode)
-      elseif how == "open" then
-        return nil, name .. ": Permission denied"
+    local open = io.open
+    if how == "open" then
+      m.unreadable[path] = true
+    else
+      io.open = function(name, mode)
+        if name ~= path or mode and mode:find("w") then
+          return open(name, mode)
+        end
+        return { read = function() return nil, "Input/output error" end, close = function() return true end }
       end
-      return { read = function() return nil, "Input/output error" end, close = function() return true end }
-    end
-    table.load = function(name, into)
-      if name ~= path then
-        return load(name, into)
-      end
-      return nil, "cannot open " .. name
     end
     local before = t.copy(m.files)
     settings.load()
     isDefault(settings)
     t.eq(#m.main().echoes, 1)
-    t.has(m.main().echoes[1].text, "Your choices for the GUI could not be read")
+    t.eq(m.main().echoes[1].text, "\nThe StickMUD GUI could not read your saved choices, so it uses the standard ones "
+      .. "for now. Changes you make now are not saved. Your saved choices are still in this file: " .. path
+      .. ". Restart Mudlet to try again.\n")
     settings.set("mode", "quiet")
     m.advance(2)
     settings.set("width", "wide")
@@ -587,11 +585,50 @@ t.test("a file that is there but cannot be read is left alone for the session, a
     settings.load()
     t.eq(#m.main().echoes, 1)
     t.eq(m.files, before, how)
-    io.open, table.load = open, load
+    io.open, m.unreadable[path] = open, nil
     settings.load()
     t.eq(chosen(settings), firstChoices, "at the next start it can be read")
     settings.set("mode", "quiet")
     settings.flush()
     t.eq(chosen(start(m.files)), with{ mode = "quiet" })
+  end
+end)
+
+t.test("what a save that was cut short left is not lost either when it cannot be read", function()
+  local newer = with{ mode = "quiet" }
+  -- What is there, which of it cannot be read, whether that ends the saving, and the choices once all can be read.
+  for i, case in ipairs({
+    { { [".new"] = true }, ".new", true, newer },
+    { { [".old"] = true }, ".old", true, newer },
+    { { [""] = firstBuilds, [".new"] = true }, ".new", true, newer },
+    { { [""] = "return {{{", [".old"] = true }, ".old", true, newer },
+    { { [".new"] = "return {{{", [".old"] = true }, ".old", true, newer },
+    { { [""] = firstBuilds, [".new"] = true }, "", false, newer },
+    { { [""] = firstBuilds, [".old"] = true }, ".old", false, firstChoices },
+  }) do
+    local note = "case " .. i
+    local settings, m = start({ [path] = firstBuilds })
+    settings.set("mode", "quiet")
+    settings.flush()
+    local whole, files = m.files[path], {}
+    for suffix, content in pairs(case[1]) do
+      files[path .. suffix] = content == true and whole or content
+    end
+    m = t.mudlet{ files = files }
+    settings = StickMUD.settings
+    m.unreadable[path .. case[2]] = true
+    settings.load()
+    if case[3] then
+      t.eq(#m.main().echoes, 1, note)
+      t.has(m.main().echoes[1].text, "still in this file: " .. path .. case[2] .. ". Restart")
+      settings.set("width", "wide")
+      settings.flush()
+      t.eq(m.files, files, note)
+      m.unreadable[path .. case[2]] = nil
+      settings.load()
+    else
+      t.eq(#m.main().echoes, 0, note)
+    end
+    t.eq(chosen(settings), case[4], note)
   end
 end)
