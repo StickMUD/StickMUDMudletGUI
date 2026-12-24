@@ -4,7 +4,7 @@
 do StickMUD.layout.setMode("full") return StickMUD.layout.r.mode
 lua panels.lua
 lua events.lua
-see strip Not signed in
+see strip Waiting for the game
 see character Who you are shows here.
 see effects What affects you shows here.
 see players Who is signed in shows here.
