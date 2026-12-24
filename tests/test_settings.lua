@@ -16,8 +16,8 @@ local defaults = {
   hidden = {}, textSize = {}, chat = { times = false, tab = "all" }, watched = {},
 }
 
-local function start(files)
-  local m = t.mudlet{ files = files }
+local function start(files, dpi)
+  local m = t.mudlet{ files = files, dpi = dpi }
   local settings = StickMUD.settings
   settings.load()
   return settings, m
@@ -175,6 +175,10 @@ t.test("the chat's text size and times come over from 134", function()
   t.eq(settings.get("chat"), { times = true, tab = "all" })
   isDefault(settings, { textSize = true, chat = true })
   t.eq(saved(m).version, 1)
+end)
+
+t.test("134 counted in points, so its text size comes over as large as it was", function()
+  t.eq(start({ [old] = from134 }, 96).get("textSize"), { chat = 16 })
 end)
 
 t.test("nothing comes over from 134 once there is a settings file", function()

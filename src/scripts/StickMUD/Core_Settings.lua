@@ -309,7 +309,8 @@ local function importFrom134()
     return
   end
   local found = false
-  local textSize = clean.textSize({ chat = chat.fontSize })
+  local points = tonumber(chat.fontSize)
+  local textSize = clean.textSize({ chat = points and StickMUD.theme.pixels(points) })
   if textSize.chat then
     settings.values.textSize, found = textSize, true
   end

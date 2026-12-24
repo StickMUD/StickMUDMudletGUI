@@ -5,7 +5,7 @@ local bus, chat, drawer, layout, map = StickMUD.bus, StickMUD.chat, StickMUD.dra
 local moments, panels = StickMUD.moments, StickMUD.panels
 local parts, rail, settings, sound, state, strip = StickMUD.parts, StickMUD.rail, StickMUD.settings, StickMUD.sound,
   StickMUD.state, StickMUD.strip
-local theme, timers, watch = StickMUD.theme, StickMUD.timers, StickMUD.watch
+local theme, timers, typing, watch = StickMUD.theme, StickMUD.timers, StickMUD.typing, StickMUD.watch
 
 app.version = "135"
 
@@ -70,6 +70,7 @@ function app.start(afterReset)
   chooseTheme()
   state.start()
   sound.start()
+  typing.start()
   bus.on("theme", "app", function()
     parts.redress()
     parts.styleProfile()
@@ -130,6 +131,7 @@ function app.stop()
   moments.stop()
   parts.closePopup()
   chat.stop()
+  typing.stop()
   watch.stop()
   map.stop()
   panels.stop()

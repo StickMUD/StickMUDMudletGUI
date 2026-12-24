@@ -32,6 +32,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Core Typing"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core Layout"
     },
     {

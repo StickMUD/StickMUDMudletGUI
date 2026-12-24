@@ -317,7 +317,8 @@ function panel:draw()
 end
 
 -- Mudlet's own answer to its Map button is a second window that takes the map away from the panel. It forgets this
--- choice with the session. After a profile reset it still has ours, but no handler is left for it.
+-- choice with the session. After a profile reset it still has ours, but no handler is left for it. The same choice by
+-- another package cannot be told from ours then, and is taken over.
 function map.start(afterReset)
   map.stop()
   local button = getConfig("mapperButton")

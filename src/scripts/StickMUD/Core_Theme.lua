@@ -102,6 +102,20 @@ function theme.font(role)
   return fonts[role] or unknown("font role", role)
 end
 
+-- Consoles take their text size in points, labels in pixels, and only on macOS that is the same. So this measures: a
+-- letter of the mono font is 0.6 of its size wide.
+local function pixelsInPoint()
+  return calcFontSize(100, fonts.mono) / 60
+end
+
+function theme.points(pixels)
+  return math.max(math.floor(pixels / pixelsInPoint() + 0.5), 1)
+end
+
+function theme.pixels(points)
+  return math.floor(points * pixelsInPoint() + 0.5)
+end
+
 local c = theme.color
 
 local function tooltip()

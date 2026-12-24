@@ -729,7 +729,7 @@ return function(world)
   -- The main window's characters have the width the test asked for; elsewhere they are 0.602 of the size.
   -- Mudlet hands out whole pixels, but counts columns by the exact width.
   local function exactWidth(widget)
-    return widget.kind == "main" and world.charWidth or widget.fontSize * 0.602
+    return widget.kind == "main" and world.charWidth or widget.fontSize * world.dpi / 72 * 0.602
   end
 
   function api.calcFontSize(what)
@@ -744,7 +744,8 @@ return function(world)
       end
       what = widget.fontSize
     end
-    return math.floor(what * 0.602 + 0.5), math.floor(what * 1.2 + 0.5)
+    local pixels = what * world.dpi / 72
+    return math.floor(pixels * 0.602 + 0.5), math.floor(pixels * 1.2 + 0.5)
   end
 
   -- A scroll bar is 15 pixels wide and stands 1 away from the text.
@@ -978,6 +979,12 @@ return function(world)
     end
     world.lastId = world.lastId + 1
     world.timers[world.lastId] = { id = world.lastId, due = world.now + delay, fn = code, every = repeating and delay }
+    return world.lastId
+  end
+
+  function api.tempAlias(pattern, fn)
+    world.lastId = world.lastId + 1
+    world.aliases[#world.aliases + 1] = { regex = needString("tempAlias", 1, pattern), fn = fn }
     return world.lastId
   end
 

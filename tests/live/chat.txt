@@ -3,7 +3,7 @@ text The obvious exits are north, east, south, west.
 gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
 gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja"}
 gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
-gmcp Comm.Channel.List [{"name": "newbie", "caption": "Newbie channel", "command": "newbie"}, {"name": "chat", "caption": "Chat channel", "command": "chat"}, {"name": "ninja", "caption": "Ninja guild channel", "command": "ninja"}, {"name": "info", "caption": "Information channel (listen only)", "command": "info"}, {"name": "&owls", "caption": "Clan channel of the Owls", "command": "owls"}]
+gmcp Comm.Channel.List [{"name": "newbie", "caption": "Newbie channel", "command": "newbie"}, {"name": "chat", "caption": "Chat channel", "command": "chat"}, {"name": "ninja", "caption": "Ninja guild channel", "command": "ninja"}, {"name": "info", "caption": "Information channel (listen only)", "command": "info"}]
 lua panels.lua
 do if not StickMUD.panels.isVisible("chat") then StickMUD.panels.open("chat") end
 wait 1
@@ -12,13 +12,15 @@ gmcp Comm.Channel.Text {"channel": "info", "talker": "jord", "text": "[Info]: Jo
 gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "[Newbie Tam] how do I sell all of this?"}
 gmcp Comm.Channel.Text {"channel": "newbie", "talker": "orin", "text": "[Newbie Orin] find a shop, then type sell all"}
 gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "[Newbie] Tam bows deeply."}
-gmcp Comm.Channel.Text {"channel": "ninja", "talker": "rina", "text": "Ninja >> Shadow Rina the caravan leaves tonight"}
+gmcp Comm.Channel.Text {"channel": "ninja", "talker": "rina", "text": "Genin Rina > Ninja >> the caravan leaves tonight"}
 gmcp Comm.Channel.Text {"channel": "chat", "talker": "jord", "text": "{CHAT} Jord: anyone for the boss in Darkhill?"}
 gmcp Comm.Channel.Text {"channel": "chat", "talker": "mira", "text": "{CHAT} Mira: two minutes, selling first"}
-gmcp Comm.Channel.Text {"channel": "&owls", "talker": "veda", "text": "Owls@ Veda: the vault is open again"}
+gmcp Comm.Channel.Text {"channel": "&owls", "talker": "veda", "text": "/*owls*/ Veda: the vault is open again"}
 gmcp Comm.Channel.Text {"channel": "Tell", "talker": 0, "text": "Rowena tells you: meet me at the bank, I have your sword."}
-gmcp Comm.Channel.Text {"channel": "Tell", "talker": 0, "text": "You tell Rowena: on my way"}
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": 0, "text": "You tell Rowena (Away: back at 5): on my way"}
 gmcp Comm.Channel.Text {"channel": "Local", "talker": 0, "text": "Silas says: the lamp is broken"}
+gmcp Comm.Channel.Text {"channel": "Local", "talker": 0, "text": "Tamarindo waves to everyone."}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "", "text": "{CHAT} Tamarindo smiles happily."}
 gmcp Comm.Channel.Text {"channel": "chat", "talker": "tamarindo", "text": "{CHAT} Tamarindo: count me in"}
 wait 1
 shot lively

@@ -311,6 +311,24 @@ t.test("a line holds its time, channel, talker, text and command", function()
   t.eq(#state.chat.all, 3)
 end)
 
+t.test("a clan's and the party's lines have the command that answers them", function()
+  local m, state = begin()
+  local function command(channel, talker, words)
+    say(m, channel, talker, words)
+    local line = state.chat.all[#state.chat.all]
+    return { line.command, line.who }
+  end
+  t.eq(command("&owls", "mira", "/*owls*/ Mira: hello"), { "&owls", "Mira" })
+  t.eq(command("&night_owls-2", "mira", "/*night_owls-2*/ Mira: hello"), { "&night_owls-2", "Mira" })
+  t.eq(command("&owls;;quit", "mira", "/*owls;;quit*/ Mira: hello"), { nil, "Mira" })
+  t.eq(command("&", "mira", "/**/ Mira: hello"), { nil, "Mira" })
+  t.eq(command("&owls", "", "/*owls*/ Mira resigns the clan! Mira resigns the clan!"), {})
+  t.eq(command("&owls", "&owls notice", "/*owls*/ &owls notice  Mira has joined"), { nil, "&owls notice" })
+  t.eq(command("Party", "", "[Party: Mira] hello"), { "party say", "Mira" })
+  t.eq(command("Party", "", "[Party] Mira waves."), { "party say", "Mira" })
+  t.eq(command("Party", "", "[Party: Notice] The party is disbanded."), {})
+end)
+
 t.test("a tab keeps the newest 500 lines", function()
   local m, state = begin()
   for i = 1, 501 do

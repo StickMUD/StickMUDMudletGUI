@@ -287,6 +287,7 @@ end
 local function newWorld(options)
   local world = {
     width = options.width or 1440, height = options.height or 900, charWidth = options.charWidth or 8,
+    dpi = options.dpi or 72,
     os = options.os or "mac", connected = options.connected ~= false, home = t.home, root = root,
     now = 1700000000, borders = { top = 0, right = 0, bottom = 0, left = 0 }, fonts = {}, files = {},
     widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
@@ -308,7 +309,8 @@ end
 function t.mudlet(options)
   options = options or {}
   for name in pairs(options) do
-    if not ({ width = 1, height = 1, bg = 1, charWidth = 1, files = 1, os = 1, fonts = 1, connected = 1 })[name] then
+    if not ({ width = 1, height = 1, bg = 1, charWidth = 1, dpi = 1, files = 1, os = 1, fonts = 1,
+      connected = 1 })[name] then
       error("t.mudlet: there is no option '" .. tostring(name) .. "'", 2)
     end
   end
@@ -696,7 +698,10 @@ function t.mudlet(options)
   function m.enter(name, text)
     if name == "main" then
       world.widgets.main.commandLine = text
-      return world.typed(text)
+      for piece in (text .. ";;"):gmatch("(.-);;") do
+        world.typed(piece)
+      end
+      return
     end
     local widget = target("enter", name)
     if widget.kind ~= "commandline" or not widget.callbacks.enter then

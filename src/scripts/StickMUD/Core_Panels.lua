@@ -206,9 +206,10 @@ function panels.isVisible(id)
   return panels.running and kept(id).shown == true
 end
 
--- Whether a panel got something new while it was not on screen.
+-- Whether a panel got something new while it was not on screen. One with a badge says so by its badge.
 function panels.isNew(id)
-  return kept(id).fresh == true
+  local def = panels.defs[id]
+  return def ~= nil and (kept(id).fresh == true or (tonumber(def.badge) or 0) > 0)
 end
 
 local function putAway(self)
@@ -445,8 +446,9 @@ end
 
 -- id, title, icon, topics (a list); build(self, box) once; draw(self, topic, ...) with no topic for everything.
 -- Optional: options(self) -> menu items; available(self) -> boolean; tabs(self) -> list, front, with pickTab(self, id);
--- note(self) -> a word for the tab row; badge, a number on its tab; news(self, topic, ...), for every event while the
--- panel is hidden -> true when it has something new; guest, true for a panel that comes and goes by itself.
+-- note(self) -> a word for the tab row; badge, the number of new things, on its tab; news(self, topic, ...), for every
+-- event while the panel is hidden -> true when it has something new, which a badge tells by itself; guest, true for a
+-- panel that comes and goes by itself.
 function panels.register(def)
   local old = panels.defs[def.id]
   if old and old.box then
@@ -467,9 +469,12 @@ function panels.listen(def)
       if panels.isVisible(def.id) then
         ask(def.id, topic, ...)
       elseif def.news then
+        local before = panels.isNew(def.id)
         local done, new = call(def, "news", topic, ...)
-        if done and new and not kept(def.id).fresh then
+        if done and new then
           kept(def.id).fresh = true
+        end
+        if panels.isNew(def.id) ~= before then
           announce()
         end
       end

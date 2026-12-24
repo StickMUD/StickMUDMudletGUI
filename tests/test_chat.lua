@@ -99,6 +99,10 @@ local function rgb(echo)
   return { echo.color[1], echo.color[2], echo.color[3] }
 end
 
+local function hasColor(echo, token)
+  return table.concat(rgb(echo), ",") == table.concat(color(token), ",")
+end
+
 local function option(m, words)
   m.click("sm_sideBottom_menu")
   for _, widget in ipairs(m.widgets()) do
@@ -188,7 +192,7 @@ end)
 t.test("the player's own lines are no news", function()
   local m = window()
   m.receive("Group", fixtures["Group"])
-  hear(m, "druid", "tamarindo", "[Druid Tamarindo] good evening")
+  hear(m, "druid", "tamarindo", "{Druid} Tamarindo: good evening")
   hear(m, "Tell", 0, "You tell Rowena: on my way")
   hear(m, "Local", 0, "You say: hello there")
   hear(m, "Party", "", "[Party: Tamarindo] ready")
@@ -196,10 +200,39 @@ t.test("the player's own lines are no news", function()
   for _, tab in ipairs({ "guild", "tells", "local", "party" }) do
     t.eq(counted(tab), 0, tab)
   end
-  hear(m, "druid", "rina", "[Druid Rina] Tamarindo! hello")
+  hear(m, "druid", "rina", "{Druid} Rina: Tamarindo! hello")
   hear(m, "Party", "", "[Party: Rina] Tamarindo waves too")
   t.eq(counted("guild"), 1)
   t.eq(counted("party"), 1)
+end)
+
+t.test("what the player does without a word of speech is no news either", function()
+  local m = window()
+  open(m, "clan")
+  local function news(channel, talker, text)
+    local before = counted("all")
+    hear(m, channel, talker, text)
+    return counted("all") - before
+  end
+  for _, one in ipairs({
+    { "Local", 0, "Tamarindo waves to everyone." }, { "chat", "", "{CHAT} Tamarindo smiles happily." },
+    { "ChannelReact", 0, "::\240\159\142\137 You reacted *tada* to Jord's message, \"hello\"" },
+    { "ChannelReact", 0, ":::tada: You and 2 others reacted *tada* to Jord's message, \"hello\"" },
+    { "ChannelReact", 0, "You reacted *tada* to Jord's message, \"hello\"" },
+    { "Party", "", "[Party: Tamarindo] ready" }, { "Party", "", "[Party] Tamarindo waves." },
+    { "druid", "", "{Druid} Tamarindo bows." }, { "Shout", 0, "You shout: help!" },
+    { "Tell", 0, "You send Rowena: Tamarindo waves." }, { "Tell", 0, "You whisper to Rowena: psst" },
+  }) do
+    t.eq(news(unpack(one)), 0, one[3])
+  end
+  for _, one in ipairs({
+    { "Local", 0, "Rowena waves to Tamarindo." }, { "Local", 0, "Tamarindon waves." },
+    { "Local", 0, "Tamarindo's dog barks." }, { "chat", "", "{CHAT} Rowena smiles at Tamarindo." },
+    { "ChannelReact", 0, "::\240\159\142\137 Rowena reacted *tada* to your message, \"hello\"" },
+    { "Tell", 0, "(tell) Rowena waves." }, { "Party", "", "[Party: Notice] The party is disbanded." },
+  }) do
+    t.eq(news(unpack(one)), 1, one[3])
+  end
 end)
 
 local function behindBag(m)
@@ -213,7 +246,7 @@ t.test("behind another panel the Chat tab counts each new line once", function()
   behindBag(m)
   t.eq(badge(m, "sideBottom_tab_chat"), nil)
   hear(m, "Tell", 0, "Rowena tells you: one")
-  hear(m, "druid", "rina", "[Druid Rina] two")
+  hear(m, "druid", "rina", "{Druid} Rina: two")
   hear(m, "chat", "tamarindo", "{CHAT} Tamarindo: mine")
   t.eq(badge(m, "sideBottom_tab_chat"), "2")
   t.ok(StickMUD.panels.isNew("chat"))
@@ -232,6 +265,29 @@ t.test("what was seen beside another tab does not count again behind another pan
   hear(m, "Tell", 0, "Rowena tells you: one")
   t.eq(badge(m, "sideBottom_tab_chat"), "1")
   t.eq(counted("tells"), nil, "the tab in front has no badge")
+end)
+
+t.test("another character has no news of the first one's chat", function()
+  local m = window()
+  behindBag(m)
+  hear(m, "chat", "jord", "{CHAT} Jord: hello")
+  t.ok(visible(m, "sm_rail_chat_news"))
+  m.receive("Char.Name", { name = "Copilot", fullname = "Copilot" })
+  m.advance(0)
+  t.eq(badge(m, "sideBottom_tab_chat"), nil)
+  t.ok(not StickMUD.panels.isNew("chat") and not visible(m, "sm_rail_chat_news"))
+end)
+
+t.test("a package update keeps the count of a hidden panel", function()
+  local m = window()
+  behindBag(m)
+  hear(m, "chat", "jord", "{CHAT} Jord: hello")
+  hear(m, "Tell", 0, "Rowena tells you: one")
+  m.loadScripts()
+  stand("bag", "Bag")
+  m.start()
+  t.eq(badge(m, "sideBottom_tab_chat"), "2")
+  t.ok(visible(m, "sm_rail_chat_news"))
 end)
 
 t.test("only what another player wrote marks the hidden panel", function()
@@ -352,12 +408,121 @@ end)
 
 t.test("a name is the speaker's, not a piece of the channel's or of what is said", function()
   local m = window()
-  hear(m, "druid", "dru", "[Druid Dru] hello")
+  hear(m, "druid", "dru", "{Druid} Keeper Dru: hello")
   t.eq(piece(m, "Dru").command ~= nil, true)
-  t.eq(piece(m, "[Druid ").command, nil)
+  t.eq(piece(m, "{Druid} Keeper ").command, nil)
   hear(m, "chat", "zyr", "{CHAT} Someone: is Zyr here?")
   t.eq(piece(m, "Zyr"), nil)
   t.has(said(m), "{CHAT} Someone: is Zyr here?  reply\n")
+end)
+
+-- How the game writes each channel, from its own source. "|" stands where a color or a link begins or ends: the lead,
+-- the name, the rest of the lead, the words. A line without a talker has no name.
+local written = {
+  { "druid", "spirit_tint", "druid", "rina", "{Druid} Keeper |Rina||: hello" },
+  { "druid", "spirit_tint", "druid", "rina", "{Druid} |Rina|| waves." },
+  { "druid", "spirit_tint", "druid", "", "{Druid}||| Rina smiles." },
+  { "bard", "spirit_tint", "bard", "rina", "{Bard} Leader |Rina||: hello" },
+  { "bard", "spirit_tint", "bardleaders", "rina", "{*Bard Leaders*} |Rina||: hello" },
+  { "fighter", "spirit_tint", "fighter", "rina", "Fighter =Captain |Rina|=| hello" },
+  { "fighter", "spirit_tint", "fighter", "rina", "Fighter ==Captain |Rina|| waves." },
+  { "fighter", "spirit_tint", "fighter", "", "Fighter ==|||Rina smiles." },
+  { "fighter", "spirit_tint", "fighterofc", "rina", "Fighter Officer <+Captain |Rina|+>| hello" },
+  { "fighter", "spirit_tint", "fighterofc", "rina", "<++>Captain |Rina|| waves." },
+  { "fighter", "spirit_tint", "fighterofc", "", "Fighter Officer <++>||| Rina smiles." },
+  { "healer", "spirit_tint", "healer", "rina", "@H-|Rina||: hello" },
+  { "healer", "spirit_tint", "healerchief", "rina", "@HChief-|Rina|| waves." },
+  { "healer", "spirit_tint", "healer", "", "@H-|||Rina smiles." },
+  { "mage", "spirit_tint", "mage", "rina", "@M-|Rina||: hello" },
+  { "mage", "spirit_tint", "magecouncil", "rina", "@MCouncil-|Rina|| hello" },
+  { "necromancer", "spirit_tint", "necro", "rina", "[Necro |Rina|]| hello" },
+  { "necromancer", "spirit_tint", "necro", "rina", "[Necro] |Rina|| waves." },
+  { "necromancer", "spirit_tint", "necrocouncil", "rina", "[Council] |Rina|| hello" },
+  { "necromancer", "spirit_tint", "necrocouncil", "rina", "|Rina| [Council]| waves." },
+  { "ninja", "spirit_tint", "ninja", "rina", "Genin |Rina| > Ninja >>| hello" },
+  { "ninja", "spirit_tint", "ninja", "rina", "Ninja >> Genin |Rina|| waves." },
+  { "ninja", "spirit_tint", "ninja", "", "Ninja >>||| Rina smiles." },
+  { "ninja", "spirit_tint", "ninjakanbu", "rina", "|Rina| <K>| hello" },
+  { "ninja", "spirit_tint", "ninjakanbu", "", "Ninja <K>||| Rina smiles." },
+  { "priest", "spirit_tint", "priest", "rina", "+High Priest |Rina|+| hello" },
+  { "priest", "spirit_tint", "priest", "rina", "+Priest+ |Rina|| waves." },
+  { "priest", "spirit_tint", "priest", "", "+Priest+||| Rina smiles." },
+  { "priest", "spirit_tint", "priestofc", "rina", "+<|Rina|>+| hello" },
+  { "priest", "spirit_tint", "priestofc", "", "+<Priest Officer>+||| Rina smiles." },
+  { "psionicist", "spirit_tint", "psionicist", "rina", "{Psionicist} Convergent |Rina||: hello" },
+  { "thief", "spirit_tint", "thief", "rina", "[Thief |Rina|]| hello" },
+  { "thief", "spirit_tint", "thiefarc", "rina", "[Archdemon] |Rina|| waves." },
+  { "druid", "or_tint", "newbie", "rina", "[Newbie |Rina|]| hello" },
+  { "druid", "or_tint", "chat", "rina", "{CHAT} |Rina||: hello" },
+  { "druid", "or_tint", "lord", "rina", "<Lady |Rina|>| hello" },
+  { "druid", "or_tint", "vampire", "rina", "*=Head Vampire |Rina|=*| hello" },
+  { "druid", "or_tint", "vampire", "", "*=Vampire=*||| Rina smiles." },
+  { "druid", "or_tint", "sea", "rina", "[Sea |Rina|]| hello" },
+  { "druid", "or_tint", "mort", "rina", "[M O R T !] |Rina|| has died." },
+  { "druid", "or_tint", "info", "rina", "[Info]: |Rina|| enters StickMUD." },
+  { "druid", "or_tint", "@pals", "rina", "@pals@ |Rina|| hello" },
+  { "druid", "or_tint", "@pals", "", "@pals@||| Rina smiles." },
+  { "druid", "earth_tint", "&owls", "rina", "/*owls*/ |Rina||: hello" },
+  { "druid", "earth_tint", "&owls", "", "/*owls*/||| Rina resigns the clan! Rina resigns the clan!" },
+  { "druid", "earth_tint", "Party", "", "[Party: |Rina|]| hello" },
+  { "druid", "earth_tint", "Party", "", "[Party] |Rina|| waves." },
+  { "druid", "earth_tint", "Party", "", "[Party: Notice]||| The party is disbanded." },
+  { "druid", "water_tint", "Tell", 0, "Rina tells you:||| see: here" },
+  { "druid", "water_tint", "Tell", 0, "Rina whispers to you:||| see: here" },
+  { "druid", "water_tint", "Tell", 0, "(tell)||| Rina waves: hello" },
+  { "druid", "water_tint", "Tell", 0, "You tell Rina:||| see: here" },
+  { "druid", "water_tint", "Tell", 0, "You tell Rina (Idle for 6 min):||| see (here): now" },
+  { "druid", "water_tint", "Tell", 0, "You tell Rina (Away: back at 5):||| hi" },
+  { "druid", "water_tint", "Tell", 0, "You tell Rina (Away: back (maybe): soon):||| hi" },
+  { "druid", "water_tint", "Tell", 0, "You tell Rina (Away: brb :)):||| hi" },
+  { "druid", "water_tint", "Tell", 0, "You tell Rina (Idle 6 min and away: food: yes):||| hi" },
+  { "druid", "water_tint", "Tell", 0, "You send Rina (Idle and away: food):||| Tamarindo waves." },
+  { "druid", "ink", "Local", 0, "|||Rina says: hello" },
+}
+
+t.test("every channel as the game writes it: the lead's color, the name, the words, and whose line it is", function()
+  local m = window()
+  for _, row in ipairs(written) do
+    local guild, tint, channel, talker, text = unpack(row)
+    m.receive("Char.Status", t.copy(fixtures["Char.Status"], { name = "Tamarindo", class = guild }))
+    m.receive("Comm.Channel.List", channels("chat", "newbie", "lord", "vampire", "sea", "mort", guild == "necromancer"
+      and "necro" or guild, channel:find("^%l") and channel or nil))
+    local parted = { text:match("^(.-)|(.-)|(.-)|(.*)$") }
+    local plain = text:gsub("|", "")
+    local before = m.widget("sm_chat_all") and #m.widget("sm_chat_all").echoes or 0
+    hear(m, channel, talker, plain)
+    local got = { "", "", "", "" }
+    for i, echo in ipairs(m.widget("sm_chat_all").echoes) do
+      if i > before and echo.plain ~= "reply" and echo.plain ~= "  " and echo.plain ~= "\n" then
+        local at = echo.command and 2 or hasColor(echo, "ink") and 4 or got[2] ~= "" and 3 or 1
+        t.ok(at == 2 or at == 4 or hasColor(echo, tint), plain)
+        got[at] = got[at] .. echo.plain
+      end
+    end
+    t.eq(got, parted, plain)
+    local line = StickMUD.state.chat.all[#StickMUD.state.chat.all]
+    t.eq(line.text, plain)
+  end
+end)
+
+t.test("each channel's lines of the player are own ones", function()
+  local m = window()
+  open(m, "clan")
+  local own = 0
+  for _, row in ipairs(written) do
+    local guild, _, channel, talker, text = unpack(row)
+    if channel ~= "Tell" and not text:find("Notice") then
+      m.receive("Char.Status", t.copy(fixtures["Char.Status"], { name = "Tamarindo", class = guild }))
+      text = text:gsub("|", ""):gsub("Rina", "Tamarindo", 1)
+      local before = counted("all")
+      hear(m, channel, talker == "rina" and "tamarindo" or talker, text)
+      if channel ~= "&owls" then
+        t.eq(counted("all"), before, text)
+        own = own + 1
+      end
+    end
+  end
+  t.ok(own > 40)
 end)
 
 t.test("a tell has no links", function()
@@ -373,19 +538,19 @@ t.test("each kind of line has its color, the name and the words are ink", functi
   m.receive("Group", fixtures["Group"])
   hear(m, "chat", "jord", "{CHAT} Jord: one")
   hear(m, "newbie", "tam", "[Newbie Tam] two")
-  hear(m, "druid", "rina", "[Druid Rina] three")
-  hear(m, "&owls", "mira", "[Owls] Mira: four")
+  hear(m, "druid", "rina", "{Druid} Rina: three")
+  hear(m, "&owls", "mira", "/*owls*/ Mira: four")
   hear(m, "Party", "", "[Party: Orin] five")
   hear(m, "Tell", 0, "Rowena tells you: six")
   hear(m, "Local", 0, "Silas says: seven")
   for words, token in pairs({
-    ["{CHAT} "] = "or_tint", ["[Newbie "] = "or_tint", ["[Druid "] = "spirit_tint", ["[Owls] "] = "earth_tint",
-    ["[Party: Orin]"] = "earth_tint", ["Rowena tells you:"] = "water_tint", ["Silas says: seven"] = "ink",
+    ["{CHAT} "] = "or_tint", ["[Newbie "] = "or_tint", ["{Druid} "] = "spirit_tint", ["/*owls*/ "] = "earth_tint",
+    ["[Party: "] = "earth_tint", ["Orin"] = "ink", ["Rowena tells you:"] = "water_tint", ["Silas says: seven"] = "ink",
     [": one"] = "ink", [" two"] = "ink", [" six"] = "ink", ["Jord"] = "ink", ["reply"] = "dim",
   }) do
     local echo = piece(m, words) or error("nothing says '" .. words .. "'")
     t.eq(rgb(echo), color(token), words)
-    t.eq(echo.bold == true, words == "Jord", words)
+    t.eq(echo.bold == true, words == "Jord" or words == "Orin", words)
   end
 end)
 
@@ -421,7 +586,7 @@ t.test("reply keeps what the player has typed", function()
     ["hello yourself"] = "chat hello yourself", ["chat hello"] = "chat hello", ["chat"] = "chat ",
     ["chatter"] = "chat chatter", ["chat "] = "chat ",
   }) do
-    StickMUD.chat.put = nil
+    m.enter("main", "score")
     printCmdLine(typed)
     m.link("sm_chat_all", "reply")
     t.eq(getCmdLine(), after)
@@ -444,7 +609,6 @@ t.test("a command that was sent already is not taken for typed text", function()
   hear(m, "chat", "jord", "{CHAT} Jord: hello")
   for _, text in ipairs({ "north", "chat good evening", "north;;east" }) do
     m.enter("main", text)
-    command = text:match("[^;]+$")
     t.eq(getCmdLine(), text)
     m.link("sm_chat_all", "reply")
     t.eq(getCmdLine(), "chat ", text)
@@ -453,6 +617,78 @@ t.test("a command that was sent already is not taken for typed text", function()
   printCmdLine("say north")
   m.link("sm_chat_all", "reply")
   t.eq(getCmdLine(), "chat say north")
+end)
+
+t.test("words that were not sent stay, also when they end with or are the last command", function()
+  local m = window()
+  hear(m, "chat", "jord", "{CHAT} Jord: hello")
+  local function reply()
+    m.link("sm_chat_all", "reply")
+    return getCmdLine()
+  end
+  m.enter("main", "east")
+  printCmdLine("say wait for me;;east")
+  t.eq(reply(), "chat say wait for me;;east")
+
+  m.enter("main", "hello")
+  m.advance(0.3)
+  printCmdLine("hel")
+  m.advance(0.3)
+  printCmdLine("hello")
+  t.eq(reply(), "chat hello", "it was typed again")
+
+  m.enter("main", "east")
+  printCmdLine("east;;say wait for me")
+  send("east")
+  t.eq(reply(), "chat east;;say wait for me", "a script sent something meanwhile")
+end)
+
+t.test("a line that an alias took is sent too, a script's command is not the player's", function()
+  local m = window()
+  hear(m, "chat", "jord", "{CHAT} Jord: hello")
+  tempAlias("^kk$", function() send("kill orc") send("wield axe") end)
+  m.enter("main", "kk")
+  m.link("sm_chat_all", "reply")
+  t.eq(getCmdLine(), "chat ")
+  m.enter("main", "north")
+  printCmdLine("score")
+  send("score")
+  m.link("sm_chat_all", "reply")
+  t.eq(getCmdLine(), "chat score")
+  m.enter("main", "kk")
+  m.advance(0.3)
+  printCmdLine("k")
+  m.advance(0.3)
+  printCmdLine("kk")
+  send("score")
+  m.link("sm_chat_all", "reply")
+  t.eq(getCmdLine(), "chat kk", "typed again, and only a script sent something")
+end)
+
+t.test("what reply put there is forgotten once the line was sent", function()
+  local m = window()
+  hear(m, "chat", "jord", "{CHAT} Jord: hello")
+  hear(m, "newbie", "tam", "[Newbie Tam] how do I sell?")
+  m.link("sm_chat_all", "reply")
+  m.enter("main", "newbie sell all")
+  printCmdLine("newbie is a word")
+  m.link("sm_chat_all", "reply")
+  t.eq(getCmdLine(), "newbie is a word")
+  hear(m, "chat", "jord", "{CHAT} Jord: again")
+  m.enter("main", "say hello")
+  printCmdLine("newbie channel, anyone?")
+  m.link("sm_chat_all", "reply")
+  t.eq(getCmdLine(), "chat newbie channel, anyone?")
+end)
+
+t.test("a clan line and a party line are replied to with the game's commands", function()
+  local m = window()
+  hear(m, "&owls", "mira", "/*owls*/ Mira: the vault is open")
+  m.link("sm_chat_all", "reply")
+  t.eq(getCmdLine(), "&owls ")
+  hear(m, "Party", "", "[Party: Mira] ready?")
+  m.link("sm_chat_all", "reply")
+  t.eq(getCmdLine(), "party say ")
 end)
 
 t.test("there is no reply to a channel that only talks to the player", function()
@@ -487,6 +723,20 @@ t.test("a new text size reaches every tab", function()
   open(m, "all")
   t.eq(m.widget("sm_chat_all").fontSize, 12)
   t.eq(m.widget("sm_chat_all").font, "CommitMono")
+end)
+
+t.test("a text size is as large as on a label, whatever a point is on this system", function()
+  for dpi, points in pairs({ [72] = { 10, 14, 24 }, [96] = { 8, 11, 18 }, [120] = { 6, 8, 14 } }) do
+    local m = window({ dpi = dpi })
+    chatted(m, 1)
+    for i, size in ipairs({ 10, 14, 24 }) do
+      textSize(size)
+      m.advance(1)
+      local widget = m.widget("sm_chat_all")
+      t.eq(widget.fontSize, points[i], dpi .. " dpi, size " .. size)
+      t.ok(widget.wrap * calcFontSize("sm_chat_all") <= widget.w - 16)
+    end
+  end
 end)
 
 t.test("the wrap follows the width and the text size, and leaves room for the scroll bar", function()
@@ -697,6 +947,7 @@ t.test("chat goes on after a second start, and nothing is left after a stop", fu
   t.has(said(m), "hello")
   t.eq(badge(m, "sideBottom_tab_tells"), "1")
   textSize(18)
+  m.enter("main", "north")
   m.advance(0)
   StickMUD.app.stop()
   t.eq(m.timerCount(), 0)

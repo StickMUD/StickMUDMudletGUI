@@ -7,7 +7,7 @@ StickMUD.chat = StickMUD.chat or {
 
 local chat = StickMUD.chat
 local panels, parts = StickMUD.panels, StickMUD.parts
-local settings, state, theme = StickMUD.settings, StickMUD.state, StickMUD.theme
+local settings, state, theme, typing = StickMUD.settings, StickMUD.state, StickMUD.theme, StickMUD.typing
 
 local edge, top = 12, 8
 -- A console's scroll bar, and the pixel beside it.
@@ -50,16 +50,33 @@ local function frontTab()
   return exists(chosen) and chosen or "all"
 end
 
--- A channel's own lines name their talker. In the others the game says "You" to the one who speaks.
+-- How the game begins a line on each channel, up to the talker or what follows.
+local leads = {
+  "^/%*.-%*/", "^[%[{<][^%]}>]*[%]}>]:?", "^@[^ ]-@", "^@%a+%-", "^Ninja >>", "^Ninja <K>", "^Fighter Officer <%+%+>",
+  "^Fighter ==", "^%+<[%a ]+>%+", "^%+%a+%+", "^%*=%a+=%*", "^%(tell%)",
+}
+
+local function leadIn(text)
+  for _, lead in ipairs(leads) do
+    local last = select(2, text:find(lead))
+    if last then
+      return last
+    end
+  end
+  return 0
+end
+
+-- Not every line names its talker apart: the player's emotes, socials and reactions do so in the text, or say "You".
 local function isOwn(line)
   local who = line.who
-  if line.channel == "Party" then
-    who = line.text:match("^%[Party[%]:] (%a+)")
+  if not who then
+    local words = line.text:sub(leadIn(line.text) + 1):gsub("^:+[%w_+-]+: ", ""):gsub("^[^A-Za-z]+", "")
+    if words:find("^You ") then
+      return true
+    end
+    who = words:match("^([A-Za-z]+) ") or ""
   end
-  if who then
-    return who:lower() == state.chatOwner
-  end
-  return line.text:find("^You ") ~= nil
+  return who:lower() == state.chatOwner
 end
 
 -- How many lines of others came after the marked one. A line that Tells showed is not new in All.
@@ -102,44 +119,13 @@ function panel:options()
 end
 
 function panel:news(topic)
-  if topic ~= "chat" then
-    return false
+  if topic == "chat" then
+    self.badge = countNew("all", chat.marks.panel)
+    panels.tabs("chat")
   end
-  local before = self.badge or 0
-  self.badge = countNew("all", chat.marks.panel)
-  panels.tabs("chat")
-  return self.badge > before
 end
 
 -- ---- A line ---------------------------------------------------------------------------------------------------
-
--- Mudlet leaves a command on the line after it was sent, selected. That is not what the player is typing now.
-local function typedText()
-  local typed, sent = getCmdLine(), _G.command
-  if type(sent) == "string" and sent ~= "" then
-    local last = getCommandSeparator() .. sent
-    if typed == sent or typed:sub(-#last) == last then
-      return ""
-    end
-  end
-  return typed
-end
-
-local function startsWith(text, start)
-  return text:sub(1, #start) == start
-end
-
-local function reply(command)
-  local typed, lead = typedText(), command .. " "
-  -- What an earlier click put there gives way, so a wrong one can be put right.
-  if chat.put and startsWith(typed, chat.put) then
-    typed = typed:sub(#chat.put + 1)
-  elseif typed == command then
-    typed = ""
-  end
-  chat.put = lead
-  printCmdLine(startsWith(typed, lead) and typed or lead .. typed)
-end
 
 -- Where the talker's name is in a line, or nil. The game writes the name after the channel's, but not always: some
 -- talkers are hidden, and then a name in what is said must not give them away.
@@ -147,7 +133,7 @@ local function findName(line)
   local from = 1
   while line.who do
     local first, last = line.text:find(line.who, from, true)
-    if not first or line.text:sub(1, first - 1):find("%w: ") then
+    if not first or line.tab ~= "party" and line.text:sub(1, first - 1):find("%w: ") then
       return
     elseif not (line.who:find("%a$") and line.text:find("^%a", last + 1)) then
       return first, last
@@ -156,12 +142,31 @@ local function findName(line)
   end
 end
 
--- How much of a line without a name says where it comes from: "[Party: Orin]", or "Rowena tells you:".
+-- How much of a line without a name says where it comes from: "{CHAT}", or "Rowena tells you:". An away message stands
+-- in brackets before the colon, and may hold colons and brackets of its own.
 local function leadOf(line)
-  if line.tab == "tells" then
-    return line.text:find(":", 1, true) or #line.text
+  local text, last = line.text, leadIn(line.text)
+  if line.tab == "tells" and last == 0 then
+    if text:find("^You %a+ %a+ %(") then
+      last = select(2, text:find("^You %a+ %a+ %b():")) or select(2, text:find("):", 1, true))
+    else
+      last = text:find(":", 1, true)
+    end
   end
-  return select(2, line.text:find("^[%[{<][^%]}>]*[%]}>]:?")) or 0
+  return last or #text
+end
+
+-- What still belongs to the lead after the name, as in "[Newbie Tam]" and "Genin Rina > Ninja >>".
+local closings = { "^[%]}>%+=%*]+", "^ > Ninja >>", "^ <K>", "^ %[Council%]" }
+
+local function closingFrom(text, from)
+  for _, closing in ipairs(closings) do
+    local last = select(2, text:find(closing, from))
+    if last then
+      return last
+    end
+  end
+  return from - 1
 end
 
 local function canReply(line)
@@ -210,8 +215,7 @@ local function write(console, line, times)
     setBold(name, true)
     link(name, "ink", line.who, "About " .. line.who, function() StickMUD.card.open(line.who) end)
     setBold(name, false)
-    -- The rest of a channel's name, as in "[Newbie Tam]".
-    local closed = select(2, text:find("^[%]}>%+=%*]+", last + 1)) or last
+    local closed = closingFrom(text, last + 1)
     say(name, tint, text:sub(last + 1, closed))
     last = closed
   else
@@ -221,7 +225,7 @@ local function write(console, line, times)
   say(name, "ink", text:sub(last + 1))
   if canReply(line) then
     echo(name, "  ")
-    link(name, "dim", "reply", "Reply on " .. line.channel, function() reply(line.command) end)
+    link(name, "dim", "reply", "Reply on " .. line.channel, function() typing.lead(line.command) end)
   end
   echo(name, "\n")
   -- When the console is full Mudlet takes away the oldest rows, a batch at a time.
@@ -282,11 +286,11 @@ end
 
 local function make(self, tab)
   local console = Geyser.MiniConsole:new({ name = "sm_chat_" .. tab, x = edge, y = top, width = 10, height = 10,
-    fontSize = self.textSize, scrollBar = true }, self.box)
+    fontSize = theme.points(self.textSize), scrollBar = true }, self.box)
   console:setFont(theme.font("mono"))
   setConsoleBufferSize(console.name, mostRows, batch)
   setWindowWrapHangingIndent(console.name, 2)
-  console.size, console.rows = self.textSize, setmetatable({}, { __mode = "k" })
+  console.rows = setmetatable({}, { __mode = "k" })
   self.consoles[tab] = console
   parts.styleProfile()
   parts.raisePopup()
@@ -310,10 +314,11 @@ end
 -- Brings a tab's console up to date with its lines.
 local function update(self, tab, lines)
   local console = self.consoles[tab] or make(self, tab)
+  local size = theme.points(self.textSize)
   parts.place(console, edge, top, self.w - edge, self.h - top)
-  if console.size ~= self.textSize then
-    console.size = self.textSize
-    console:setFontSize(self.textSize)
+  if console.size ~= size then
+    console.size = size
+    console:setFontSize(size)
   end
   local columns = math.max(math.floor((self.w - edge - scrollBar) / calcFontSize(console.name)), 1)
   if columns ~= console.columns then
@@ -322,7 +327,7 @@ local function update(self, tab, lines)
   end
 
   local times = settings.get("chat").times
-  local look, shape = theme.mode .. tostring(times), columns .. " " .. self.textSize
+  local look, shape = theme.mode .. tostring(times), columns .. " " .. size
   local last = indexOf(lines, console.last)
   local fits = console.shape == shape
   if not last or #lines - last > again or console.look ~= look
@@ -388,4 +393,6 @@ function chat.stop()
   end
 end
 
+-- After an update of the package the lines are still there, and the panel may be a hidden one.
+panel.badge = countNew("all", chat.marks.panel)
 panels.register(panel)

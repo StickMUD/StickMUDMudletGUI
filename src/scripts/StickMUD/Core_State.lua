@@ -709,6 +709,25 @@ local function tabFor(channel, listed)
   end
 end
 
+-- The game leaves clan channels and the party out of its list. Both have a command, and notices nobody spoke have none.
+local function commandFor(channel, listed, who)
+  if listed then
+    return state.channels[listed].command
+  elseif channel == "Party" then
+    return who and "party say"
+  elseif channel:find("^&[A-Za-z0-9_-]+$") and who and who:find("^[A-Za-z]+$") then
+    return channel
+  end
+end
+
+-- A party line names its talker only in the text.
+local function talkerIn(channel, talker, words)
+  if channel == "Party" then
+    talker = words:match("^%[Party[%]:] ([A-Za-z]+)")
+  end
+  return talker ~= "Notice" and capital(talker) or nil
+end
+
 -- Lines are added in place, as copying 500 of them for each new one would be too slow.
 local function addLine(tab, line)
   local lines = state.chat[tab]
@@ -756,12 +775,13 @@ on["Comm.Channel.Text"] = function(body)
     return
   end
   local at = position(state.channels, "name", channel)
+  local who = talkerIn(channel, text(body.talker), words)
   local line = {
     time = StickMUD.timers.now(),
     channel = channel,
-    who = capital(text(body.talker)),
+    who = who,
     text = words,
-    command = at and state.channels[at].command,
+    command = commandFor(channel, at, who),
     tab = tabFor(channel, at),
   }
   addLine("all", line)
