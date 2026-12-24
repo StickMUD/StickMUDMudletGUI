@@ -42,8 +42,8 @@ local function resetGlobals()
   end
 end
 
--- The pretend Mudlet of the running test.
-local current
+-- The pretend Mudlets the running test has made so far.
+local worlds = {}
 -- Names the stand-ins add, so that newGlobals reports only what the scripts added.
 local standIns = {}
 
@@ -169,16 +169,19 @@ end
 -- not reach the test in Mudlet either. It counts all the same, unless the test took it with m.takeErrors().
 function t.problems(fn)
   resetGlobals()
-  current = nil
+  local outer = worlds
+  worlds = {}
   local done, problem = xpcall(fn, trace)
   local problems = { not done and problem or nil }
-  for _, hidden in ipairs(current and current.takeErrors() or {}) do
-    if done or not problem:find(hidden, 1, true) then
-      problems[#problems + 1] = hidden
+  for _, m in ipairs(worlds) do
+    for _, hidden in ipairs(m.takeErrors()) do
+      if done or not problem:find(hidden, 1, true) then
+        problems[#problems + 1] = hidden
+      end
     end
   end
   resetGlobals()
-  current = nil
+  worlds = outer
   return problems
 end
 
@@ -256,7 +259,7 @@ local function newWorld(options)
   local background = options.bg or { 0, 0, 0 }
   world.widgets.main = {
     name = "main", kind = "main", text = "", echoes = {}, callbacks = {}, shown = true, fontSize = 14, wrap = 100,
-    font = "Bitstream Vera Sans Mono", background = { background[1], background[2], background[3], 255 },
+    scrollBar = true, font = "Bitstream Vera Sans Mono", background = { background[1], background[2], background[3], 255 },
   }
   return world
 end
@@ -275,7 +278,7 @@ function t.mudlet(options)
     sent = world.sent, gmcpSent = world.gmcpSent, opened = world.opened, files = world.files, debug = world.debug,
     calls = world.calls, commands = world.commands, home = world.home,
   }
-  current = m
+  worlds[#worlds + 1] = m
 
   -- Runs a handler, a timer or a callback. As in Mudlet, an error in one stops only that one.
   local function guarded(fn, ...)

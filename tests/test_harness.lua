@@ -251,6 +251,33 @@ t.test("a console shows its text without the color tags and keeps each part and 
   t.eq({ m.widget("a").text, #m.widget("a").echoes }, { "", 0 })
 end)
 
+-- The numbers of these two were read from Mudlet 5.1.2.
+t.test("the main window's columns leave out the scroll bar and count by the exact character width", function()
+  t.mudlet{ width = 1000, charWidth = 8.43 }
+  t.eq({ calcFontSize("main") }, { 8, 16 })
+  t.eq(getColumnCount("main"), 117)
+  setBorderSizes(10, 300, 54, 46)
+  t.eq(getColumnCount("main"), 76)
+  setBorderSizes(10, 303, 54, 46)
+  t.eq(getColumnCount("main"), 75)
+  setBorderSizes(0)
+  disableScrollBar("main")
+  t.eq(getColumnCount("main"), 119)
+end)
+
+t.test("a small console counts its columns one way and Geyser wraps it by another", function()
+  t.mudlet{}
+  local console = Geyser.MiniConsole:new({
+    name = "a", width = 320, height = 100, fontSize = 8, scrollBar = true, autoWrap = true,
+  })
+  t.eq((calcFontSize("a")), 5)
+  t.eq({ console:getColumnCount(), getWindowWrap("a") }, { 63, 61 })
+  console:resize(319)
+  t.eq({ console:getColumnCount(), getWindowWrap("a") }, { 63, 60 })
+  console:disableScrollBar()
+  t.eq({ console:getColumnCount(), getWindowWrap("a") }, { 66, 63 })
+end)
+
 t.test("a gauge's front follows its value", function()
   local m = t.mudlet{}
   local gauge = Geyser.Gauge:new({ name = "g", x = 0, y = 0, width = 200, height = 10 })
@@ -324,7 +351,7 @@ t.test("borders raise a resize with what is left, and a killed handler stays qui
   setBorderSizes(10, 300, 54, 46)
   t.eq(m.borders(), { top = 10, right = 300, bottom = 54, left = 46 })
   t.eq(got, { { 654, 736, "main" } })
-  t.eq(getColumnCount("main"), 81)
+  t.eq(getColumnCount("main"), 80)
   killAnonymousEventHandler(id)
   m.resize(500, 500)
   t.eq({ #got, m.handlerCount() }, { 1, 0 })
@@ -403,6 +430,24 @@ t.test("a test fails for an error no one took, also one that a pcall caught", fu
   t.has(problems[1], "got 1, want 2")
   t.has(problems[2], "in the handler")
   t.has(problems[3], "moveWindow: bad argument #2")
+end)
+
+t.test("an error in the first of two Mudlets fails the test, unless the test took it", function()
+  local function restart(take)
+    return function()
+      local first = t.mudlet{}
+      tempTimer(1, function() error("in the first") end)
+      first.advance(1)
+      if take then
+        t.eq(#first.takeErrors(), 1)
+      end
+      t.mudlet{ files = first.files }
+    end
+  end
+  local problems = t.problems(restart(false))
+  t.eq(#problems, 1)
+  t.has(problems[1], "in the first")
+  t.eq(t.problems(restart(true)), {})
 end)
 
 t.test("one test's changes do not reach the next", function()

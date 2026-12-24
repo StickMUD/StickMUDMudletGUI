@@ -562,26 +562,35 @@ return function(world)
     return copy
   end
 
-  -- The main window's characters have the width the test asked for; elsewhere they are 0.6 of the size.
+  -- The main window's characters have the width the test asked for; elsewhere they are 0.602 of the size.
+  -- Mudlet hands out whole pixels, but counts columns by the exact width.
+  local function exactWidth(widget)
+    return widget.kind == "main" and world.charWidth or widget.fontSize * 0.602
+  end
+
   function api.calcFontSize(what)
+    if what == nil or type(what) == "boolean" then
+      what = "main"
+    end
     if type(what) == "string" and not tonumber(what) then
       local widget = need("calcFontSize", what, "miniconsole", "main")
       if widget.kind == "main" then
-        return world.charWidth, world.charWidth * 2
+        local width = math.floor(world.charWidth + 0.5)
+        return width, width * 2
       end
       what = widget.fontSize
-    elseif what == nil or type(what) == "boolean" then
-      return world.charWidth, world.charWidth * 2
     end
-    return math.floor(what * 0.6 + 0.5), math.floor(what * 1.2 + 0.5)
+    return math.floor(what * 0.602 + 0.5), math.floor(what * 1.2 + 0.5)
   end
 
+  -- A scroll bar is 15 pixels wide and stands 1 away from the text.
   function api.getColumnCount(name)
     local widget = need("getColumnCount", name or "main", "miniconsole", "main")
-    if widget.kind == "main" then
-      return math.floor((world.width - world.borders.left - world.borders.right) / world.charWidth)
+    local width = widget.kind == "main" and world.width - world.borders.left - world.borders.right or widget.w
+    if widget.scrollBar then
+      width = width - 16
     end
-    return math.floor(widget.w / (api.calcFontSize(widget.name)))
+    return math.floor(width / exactWidth(widget) + 0.5)
   end
 
   function api.setWindowWrap(name, columns)
