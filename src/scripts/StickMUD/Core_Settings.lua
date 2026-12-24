@@ -8,7 +8,7 @@ local version = 1
 -- "slots" comes before "front", which is checked against it.
 local keys = {
   "mode", "width", "theme", "accent", "matchGame", "gameColors", "slots", "front", "hidden", "textSize", "chat",
-  "watched",
+  "watched", "own",
 }
 
 local slotNames = { "sideTop", "sideBottom", "secondTop", "secondBottom" }
@@ -122,6 +122,24 @@ local clean = {
     return type(id) == "string" and on == true
   end),
 }
+
+-- What the player's window had before the layout changed it, and the lowest wrap the layout has set since.
+-- The limits are Mudlet's: a million for a border, any int from 1 for a wrap.
+local ownNumbers = entries(function(key, number)
+  if type(number) ~= "number" or number % 1 ~= 0 then
+    return false
+  elseif key == "wrap" or key == "lowered" then
+    return number >= 1 and number < 2 ^ 31
+  end
+  return (key == "right" or key == "bottom") and math.abs(number) <= 1000000
+end)
+
+function clean.own(value)
+  if value == nil then
+    return nil, true
+  end
+  return ownNumbers(value)
+end
 
 function clean.matchGame(value)
   if type(value) == "boolean" then
@@ -366,6 +384,8 @@ end
 function settings.reset()
   local before = settings.values
   settings.values = copy(defaults)
+  -- Not a choice, and nothing else knows it.
+  settings.values.own = before.own
   local changed = {}
   for _, key in ipairs(keys) do
     if not same(before[key], settings.values[key]) then

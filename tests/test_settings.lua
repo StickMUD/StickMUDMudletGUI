@@ -315,3 +315,33 @@ t.test("a file that cannot be written is reported once and raises nothing", func
   settings.set("mode", "quiet")
   t.eq(saved(m).mode, "quiet")
 end)
+
+local own = { wrap = 200, right = 30, bottom = 0, lowered = 80 }
+
+t.test("the player's own wrap and borders are kept, also over a reset", function()
+  local settings, m = start()
+  t.eq(settings.get("own"), nil)
+  settings.set("own", own)
+  settings.set("mode", "quiet")
+  local heard = topics()
+  settings.reset()
+  t.eq(heard, { "mode" })
+  t.eq(settings.get("own"), own)
+  settings.flush()
+  settings, m = start(m.files)
+  t.eq(settings.get("own"), own)
+  settings.set("own", nil)
+  settings.flush()
+  t.eq(start(m.files).get("own"), nil)
+end)
+
+t.test("impossible own values in the file are dropped, and refused when set", function()
+  local settings = start({ [path] = {
+    version = 1, own = { wrap = 0, right = "wide", bottom = 1000001, lowered = 80.5, left = 3 },
+  } })
+  t.eq(settings.get("own"), {})
+  t.eq(start({ [path] = { version = 1, own = "none" } }).get("own"), nil)
+  t.eq(start({ [path] = { version = 1, own = { wrap = 90, right = -5 } } }).get("own"), { wrap = 90, right = -5 })
+  t.ok(not pcall(StickMUD.settings.set, "own", { wrap = 0 }))
+  t.ok(not pcall(StickMUD.settings.set, "own", 7))
+end)

@@ -32,6 +32,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Core Layout"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Parts Basic"
     }
 ]
