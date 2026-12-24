@@ -692,22 +692,58 @@ function t.mudlet(options)
     return widget
   end
 
+  -- What keeps the mouse from the middle of a widget, or nil. A player can scroll to what is out of sight in a scroll
+  -- box, so what lies over the box counts only for what is in sight.
+  local function obstacle(widget)
+    if widget.w <= 1 or widget.h <= 1 then
+      return "has no size"
+    end
+    local x, y = widget.x + math.floor(widget.w / 2), widget.y + math.floor(widget.h / 2)
+    -- The same place in each window that the widget is in, and what of it lies there: itself, or the box around it.
+    local places, inside = {}, widget
+    while true do
+      places[inside.window] = { x = x, y = y, z = inside.z }
+      local box = world.widgets[inside.window]
+      if box.kind ~= "scrollbox" or x < 0 or y < 0 or x >= box.w or y >= box.h then
+        break
+      end
+      x, y, inside = x + box.x, y + box.y, box
+    end
+    if places.main and (x < 0 or y < 0 or x >= world.width or y >= world.height) then
+      return "is outside the window"
+    end
+    local over
+    for _, other in pairs(world.widgets) do
+      local at = other.shown and other.z and not other.clickthrough and places[other.window]
+      if at and other.z > at.z and at.x >= other.x and at.y >= other.y and at.x < other.x + other.w
+        and at.y < other.y + other.h and not (over and over.window == other.window and over.z > other.z) then
+        over = other
+      end
+    end
+    return over and "is covered by '" .. look(over).name .. "'"
+  end
+
   local function mouse(widget, button)
     local at = look(widget)
     local x, y = math.floor(at.w / 2), math.floor(at.h / 2)
     return { x = x, y = y, globalX = at.x + x, globalY = at.y + y, button = button, buttons = button and { button } }
   end
 
-  -- Presses and lets go, in the middle. The button is "LeftButton" unless another is named.
+  -- Presses and lets go, in the middle, where the mouse has to reach it. The button is "LeftButton" unless another is
+  -- named.
   function m.click(name, button)
     local widget = target("click", name)
+    local press, release = widget.callbacks.click, widget.callbacks.release
+    if widget.kind == "label" and not press and not release then
+      error("m.click: a click on '" .. name .. "' does nothing", 2)
+    end
+    local problem = obstacle(widget)
+    if problem then
+      error("m.click: '" .. name .. "' " .. problem, 2)
+    end
     if widget.kind == "commandline" then
       world.keyboard = name
       return
-    end
-    local press, release = widget.callbacks.click, widget.callbacks.release
-    if not press and not release then
-      error("m.click: a click on '" .. name .. "' does nothing", 2)
     end
     if press then
       guarded(press, mouse(widget, button or "LeftButton"))

@@ -636,6 +636,33 @@ t.test("every rail icon has a tooltip and the same accessible name", function()
   t.has(m.widget("sm_rail_map").tooltip, "Map")
 end)
 
+t.test("a click on each icon of the rail does what the icon stands for", function()
+  local m = window({ width = 1920, height = 1080 }, function()
+    for id in pairs(titles) do
+      stand(id)
+    end
+  end)
+  m.receive("Char.Name", { name = "Rowena" })
+  local clicked = 0
+  for _, name in ipairs({ "quiet", "balanced", "full" }) do
+    mode(m, name)
+    for id in pairs(titles) do
+      if id == "sound" then
+        m.click("sm_rail_sound")
+        m.click("sm_rail_sound", "RightButton")
+      elseif visible(m, "sm_rail_" .. id) then
+        clicked = clicked + 1
+        m.click("sm_rail_" .. id)
+      end
+      m.advance(0)
+      t.ok(StickMUD.panels.isVisible(id) or not visible(m, "sm_rail_" .. id), name .. ": " .. id)
+    end
+  end
+  t.eq({ clicked, #m.sent }, { 3 * 12, 3 })
+  m.click("sm_rail_mark")
+  t.eq(StickMUD.settings.get("mode"), "quiet")
+end)
+
 t.test("something new in a hidden panel shows on the rail until the panel is shown", function()
   local m = window({}, function(made)
     made.chat.topics = { "chat" }
@@ -1070,7 +1097,7 @@ t.test("a popup closes on Escape, on a click outside it, and when the window cha
   m.resize(1300, 900)
   t.ok(not m.widget("sm_popup"))
   open()
-  open()
+  StickMUD.parts.confirm("Sure?", "Yes", function() end)
   m.click("sm_over_outside")
   t.ok(not m.widget("sm_popup"), "one at a time")
   t.eq(table.size(m.commands), commands, "the first one left its Escape behind")

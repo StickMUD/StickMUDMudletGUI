@@ -29,14 +29,31 @@ local function receiveAll(m)
   m.advance(2)
 end
 
+local function ofPopup(name)
+  return name:find("^sm_over") or name:find("^sm_popup")
+end
+
+-- A click as a player can make it: a popup that lies over the widget is closed first.
+local function press(m, name)
+  local done, problem = pcall(m.click, name)
+  if not done and ofPopup(problem:match("is covered by '(.*)'") or "") and not ofPopup(name) then
+    m.command("Escape")
+    local now = m.widget(name)
+    if not (now and now.visible) then
+      return
+    end
+    done, problem = pcall(m.click, name)
+  end
+  t.ok(done or problem:find("does nothing", 1, true) or problem:find("the mouse goes through", 1, true), problem)
+end
+
 -- Left clicks on all that is on screen, or on the part with these names, and on what those clicks bring up.
 local function clickAll(m, names)
   for _ = 1, 2 do
     for _, one in ipairs(m.widgets()) do
       local now = one.name:find(names or "") and m.widget(one.name)
       if now and now.visible and now.kind == "label" then
-        local done, problem = pcall(m.click, one.name)
-        t.ok(done or problem:find("does nothing", 1, true) or problem:find("click", 1, true), problem)
+        press(m, one.name)
         m.advance(0.3)
       elseif now and now.visible and now.kind == "miniconsole" then
         for _, echo in ipairs(now.echoes) do
@@ -198,6 +215,7 @@ t.test("a player who is signed in during an install is never told that they are 
     t.ok(not (one.visible and tostring(one.text):lower():find("not signed in", 1, true)), one.name)
   end
   t.eq(m.widget("sm_strip_note").text:gsub("<[^>]*>", ""), "Waiting for the game")
+  m.command("Escape")
   receiveAll(m)
   m.click("sm_rail_sound")
   t.eq(m.sent, { "\\media off" })

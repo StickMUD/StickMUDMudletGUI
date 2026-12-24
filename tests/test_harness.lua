@@ -227,6 +227,58 @@ t.test("a click on what is hidden, gone or without a callback is an error", func
   t.ok(not pcall(m.click, "a"), "gone")
 end)
 
+t.test("a click on what the mouse cannot reach is an error that says why", function()
+  local m = t.mudlet{ width = 400, height = 300 }
+  local clicks = 0
+  local function label(name, x, y, w, h, parent)
+    local made = Geyser.Label:new({ name = name, x = x, y = y, width = w, height = h }, parent)
+    made:setClickCallback(function() clicks = clicks + 1 end)
+    return made
+  end
+  local function why(name)
+    local done, problem = pcall(m.click, name)
+    return not done and problem:match("'" .. name .. "' (.*)$") or nil
+  end
+  local a = label("a", 100, 100, 40, 40)
+  t.eq({ why("a"), clicks }, { nil, 1 })
+  a:resize(1, 40)
+  t.eq(why("a"), "has no size")
+  a:resize(40, 40)
+  a:move(390, 100)
+  t.eq(why("a"), "is outside the window")
+  a:move(100, 100)
+  local over = label("over", 119, 119, 40, 40)
+  t.eq(why("a"), "is covered by 'over'")
+  over:move(121, 119)
+  t.eq(why("a"), nil, "the middle is free")
+  over:move(119, 119)
+  over:enableClickthrough()
+  t.eq(why("a"), nil, "the mouse goes through")
+  over:disableClickthrough()
+  over:hide()
+  t.eq(why("a"), nil, "hidden")
+  over:show()
+  a:raise()
+  t.eq({ why("a"), why("over") }, { nil, "is covered by 'a'" })
+  a:delete()
+  over:delete()
+
+  local box = Geyser.ScrollBox:new({ name = "box", x = 50, y = 50, width = 100, height = 100 })
+  label("first", 0, 0, 100, 40, box)
+  label("last", 0, 500, 100, 40, box)
+  t.eq({ why("first"), why("last") }, { nil, nil }, "a player can scroll")
+  over = label("over", 50, 50, 100, 100)
+  t.eq({ why("first"), why("last") }, { "is covered by 'over'", nil })
+  box:raise()
+  t.eq({ why("first"), why("over") }, { nil, "is covered by 'box'" })
+  label("beside", 0, 500, 100, 40, box)
+  t.eq(why("last"), "is covered by 'beside'")
+  Geyser.CommandLine:new({ name = "line", x = 0, y = 50, width = 100, height = 20 })
+  t.eq(m.keyboard(), "main")
+  t.eq({ why("line"), m.keyboard() }, { nil, "line" })
+  m.click("first")
+end)
+
 t.test("the mouse leaves one label before it enters the next", function()
   local m = t.mudlet{}
   local got = {}
