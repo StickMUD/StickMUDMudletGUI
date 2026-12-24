@@ -18,6 +18,8 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
+from check_package import check
+
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT = REPO / "build" / "StickMUD.mpackage"
 
@@ -125,6 +127,7 @@ def build(root, output):
             entry.compress_type = zipfile.ZIP_DEFLATED
             entry.external_attr = 0o644 << 16
             archive.writestr(entry, content)
+    check(output, root)
     print(f"{output} {output.stat().st_size} bytes")
 
 
