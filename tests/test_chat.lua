@@ -778,6 +778,13 @@ t.test("there is no reply to a channel that only talks to the player", function(
   t.ok(piece(m, "Jord").command, "the name is a link all the same")
 end)
 
+t.test("there is no reply on the channel mort, whose command takes no words", function()
+  local m = window()
+  m.receive("Comm.Channel.List", { { name = "mort", caption = "Mort notification channel", command = "mort" } })
+  hear(m, "mort", "jord", "[M O R T !] Jord: is mortally wounded at Village square and requests your assistance!")
+  t.ok(not said(m):find("reply", 1, true))
+end)
+
 -- ---- Writing again --------------------------------------------------------------------------------------------
 
 t.test("a new line is added, and nothing is written again for it", function()

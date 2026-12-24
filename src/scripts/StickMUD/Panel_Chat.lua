@@ -170,7 +170,8 @@ local function closingFrom(text, from)
 end
 
 local function canReply(line)
-  if not line.command then
+  -- The command mort only calls for help, and takes no words.
+  if not line.command or line.channel == "mort" then
     return false
   end
   for _, channel in ipairs(state.channels) do

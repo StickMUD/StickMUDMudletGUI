@@ -377,6 +377,7 @@ end
 local function importFrom134()
   local path = getMudletHomeDir() .. "/Content_Preferences.lua"
   local data = read(path)
+  settings.read134 = data ~= nil
   local chat = data and data["GUI.ChatAllConsole"]
   if type(chat) ~= "table" then
     return

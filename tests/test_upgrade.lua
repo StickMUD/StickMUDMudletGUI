@@ -234,6 +234,13 @@ t.test("the restart line comes once, when a panel of 134 would not go", function
   t.eq(count(m.main().text, restartLine), 1)
 end)
 
+t.test("what a widget of 134 says when it would not go is in the Errors view", function()
+  local m = with134()
+  GUI.BoxGold.delete = function() error("stuck", 0) end
+  offer(m)
+  t.has(table.concat(m.debug, "\n"), "GUI.BoxGold: stuck")
+end)
+
 t.test("cleaning up counts the widgets that would not go", function()
   local m = with134()
   t.ok(StickMUD == nil)
@@ -360,6 +367,17 @@ t.test("134's files stay while ours cannot be read", function()
   m.start()
   m.advance(3)
   t.ok(m.files[layout], "gone, though ours may never have held what it told")
+end)
+
+t.test("134's preferences stay when they could not be read", function()
+  local prefs = t.home .. "/Content_Preferences.lua"
+  local m = t.mudlet{ files = { [prefs] = { ["GUI.ChatAllConsole"] = { fontSize = 18 } },
+    [t.home .. "/Layout_Settings.lua"] = "return {{}}" } }
+  m.unreadable[prefs] = true
+  m.start()
+  m.advance(2)
+  t.ok(m.files[prefs])
+  t.eq(m.files[m.home .. "/Layout_Settings.lua"], nil)
 end)
 
 -- ---- Start and stop ---------------------------------------------------------------------------------------------
@@ -604,6 +622,29 @@ t.test("a widget that would not go keeps none of the others", function()
   t.eq({ m.borders().right, m.borders().bottom }, { 30, 10 })
   t.ok(StickMUD == nil)
   t.has(m.debug[1], "stuck")
+end)
+
+t.test("a typed layout says so when there is none to change", function()
+  local none = "\nThe StickMUD GUI shows no panels here, so there is no layout to change.\n"
+  local function told(m)
+    local echoes = #m.main().echoes
+    m.enter("main", "gui layout full")
+    m.enter("main", "gui layout")
+    t.eq({ #m.main().echoes - echoes, m.main().echoes[echoes + 1].text, m.main().echoes[echoes + 2].text },
+      { 2, none, none })
+    t.eq(StickMUD.settings.get("mode"), "balanced")
+  end
+  local m = t.mudlet{ os = "android", width = 400, height = 760 }
+  m.start()
+  told(m)
+  m = t.mudlet{}
+  Geyser.Label.setAccessibleRole = nil
+  m.start()
+  told(m)
+  m = t.mudlet{}
+  breakStep("strip", "start")
+  m.start()
+  told(m)
 end)
 
 -- ---- On a phone -------------------------------------------------------------------------------------------------

@@ -121,6 +121,28 @@ t.test("every icon has a drawing Qt can show, in the one color a tint replaces",
   t.eq(there, wanted, "files in icons/")
 end)
 
+t.test("an icon in a color that could not be written whole is drawn as it came, and made again later", function()
+  for _, broken in ipairs({ "write", "close" }) do
+    local m = t.mudlet()
+    local parts, open = StickMUD.parts, io.open
+    io.open = function(name, mode)
+      local file, problem = open(name, mode)
+      if file and mode == "w" then
+        file[broken] = function() return nil, "No space left on device" end
+      end
+      return file, problem
+    end
+    t.eq(parts.tinted("map", "ink"), parts.iconPath("map"), broken)
+    for name in pairs(m.files) do
+      t.ok(not name:find("%.svg$"), broken .. " left " .. name)
+    end
+    io.open = open
+    local path = parts.tinted("map", "ink")
+    t.ok(path ~= parts.iconPath("map"))
+    t.has(m.files[path], StickMUD.theme.color("ink"))
+  end
+end)
+
 t.test("no two icons are the same drawing", function()
   t.mudlet()
   local seen = {}

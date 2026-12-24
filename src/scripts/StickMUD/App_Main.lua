@@ -23,6 +23,7 @@ end
 -- With no mode it takes the next one. The mark, the alias and Mudlet's menu all end here.
 function app.setMode(mode)
   if not app.running then
+    echo("main", "\nThe StickMUD GUI shows no panels here, so there is no layout to change.\n")
     return
   end
   local before, wasSmall = layout.r and layout.r.mode, rail.tooSmall()
@@ -79,7 +80,9 @@ local function deleteOldFiles()
   if io.exists(settings.path()) and not (settings.reported or settings.locked) then
     local home = getMudletHomeDir()
     os.remove(home .. "/Layout_Settings.lua")
-    os.remove(home .. "/Content_Preferences.lua")
+    if settings.read134 then
+      os.remove(home .. "/Content_Preferences.lua")
+    end
   end
 end
 

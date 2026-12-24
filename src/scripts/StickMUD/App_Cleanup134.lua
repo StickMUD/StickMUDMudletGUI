@@ -153,9 +153,13 @@ function cleanup134.run()
   -- player's own along.
   local left = 0
   for _, widget in ipairs(widgets()) do
-    if there(widget) and not pcall(widget.delete, widget) then
-      left = left + 1
-      pcall(widget.hide, widget)
+    if there(widget) then
+      local done, problem = pcall(widget.delete, widget)
+      if not done then
+        debugc(string.format("StickMUD: %s: %s", widget.name, tostring(problem)))
+        left = left + 1
+        pcall(widget.hide, widget)
+      end
     end
   end
   for key, value in pairs(GUI) do

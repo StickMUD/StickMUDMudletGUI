@@ -63,6 +63,28 @@ t.test("loading while connected declares at once", function()
   t.eq(m.gmcpSent, { declaration })
 end)
 
+t.test("when another package goes, the modules are declared again after what it withdrew", function()
+  local m, state = begin()
+  registerAnonymousEventHandler("sysUninstallPackage", function()
+    sendGMCP('Core.Supports.Remove ["Comm.Channel"]')
+  end)
+  m.raise("sysUninstallPackage", "mudlet-base-ui")
+  m.raise("sysUninstallPackage", "Another")
+  m.advance(0)
+  local withdrawn = 'Core.Supports.Remove ["Comm.Channel"]'
+  t.eq(m.gmcpSent, { declaration, withdrawn, withdrawn, declaration })
+  m.raise("sysUninstallPackage", "Another")
+  state.stop()
+  t.eq(m.timerCount(), 0)
+  m = begin()
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq({ m.timerCount(), m.gmcpSent }, { 0, { declaration } })
+  m = begin{ connected = false }
+  m.raise("sysUninstallPackage", "Another")
+  m.advance(0)
+  t.eq(m.gmcpSent, {})
+end)
+
 t.test("starting twice leaves one of each handler, and stop removes them", function()
   local m, state = begin{ connected = false }
   local handlers = m.handlerCount()

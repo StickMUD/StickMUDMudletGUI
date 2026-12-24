@@ -1416,6 +1416,10 @@ function state.stop()
   state.handlers = {}
   StickMUD.timers.stop("state")
   forgetRequests()
+  if state.declaring then
+    killTimer(state.declaring)
+    state.declaring = nil
+  end
 end
 
 -- With no lists it asks for all that the panels show. unused names what Mudlet's own list asks for in vain.
@@ -1435,6 +1439,15 @@ function state.start(wanted, unused)
     publish("connected", true)
   end)
   listen("sysDisconnectionEvent", lost)
+  -- On this event a package may withdraw what it asked for, as Mudlet's starter interface does with Comm.Channel.
+  listen("sysUninstallPackage", function(_, name)
+    if name ~= "StickMUD" and state.connected and not state.declaring then
+      state.declaring = tempTimer(0, function()
+        state.declaring = nil
+        declare()
+      end)
+    end
+  end)
 
   -- An install or update in mid-session sees no connection event. The game answers a declaration by sending
   -- the current data again.

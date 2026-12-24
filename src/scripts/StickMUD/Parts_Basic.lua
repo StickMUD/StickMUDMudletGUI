@@ -60,8 +60,11 @@ function parts.tinted(name, token)
   if not file then
     return plain
   end
-  file:write(drawing)
-  file:close()
+  local written = file:write(drawing)
+  if not (file:close() and written) then
+    os.remove(path)
+    return plain
+  end
   return path
 end
 
