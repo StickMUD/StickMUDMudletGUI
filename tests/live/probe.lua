@@ -52,9 +52,13 @@ local function find(name, inside)
   end
 end
 
+function liveFind(name)
+  return assert(find(name, Geyser), "there is no " .. name)
+end
+
 -- For the word "click" of a script.
 function liveClick(name)
-  local widget = assert(find(name, Geyser), "there is no " .. name)
+  local widget = liveFind(name)
   assert(widget.pressed, name .. " cannot be clicked")("LeftButton")
   return name
 end
@@ -79,6 +83,71 @@ function liveRow(panel, words, action)
     end
   end
   error("no row says " .. words .. (action and " with " .. action or ""))
+end
+
+local entities = { amp = "&", lt = "<", gt = ">", quot = '"', ["#39"] = "'", nbsp = " " }
+
+-- What can be read in a widget and all that is in it, from the top, and apart from that its tooltips and spoken names.
+local function gather(widget, texts, tips)
+  if widget.hidden or widget.auto_hidden then
+    return
+  end
+  local text = widget.html and widget.html:gsub("<br>", " "):gsub("<[^>]*>", ""):gsub("&([#%w]+);", entities) or ""
+  if widget.type == "miniConsole" then
+    text = table.concat(getLines(widget.name, 0, getLineCount(widget.name) + 1), "\n")
+  end
+  if text ~= "" then
+    texts[#texts + 1] = { x = widget:get_x(), y = widget:get_y(), text = text }
+  end
+  tips[#tips + 1] = widget.tipText
+  tips[#tips + 1] = widget.spoken
+  for _, inside in pairs(widget.windowList) do
+    gather(inside, texts, tips)
+  end
+end
+
+-- A place is a panel, which comes to the front if it is not there, or the strip, the rail, the card (any open popup) or
+-- the banner.
+function liveRead(place)
+  local panel, box = StickMUD.panels.defs[place], nil
+  if panel then
+    if not StickMUD.panels.isVisible(place) then
+      StickMUD.panels.open(place)
+    end
+    box = panel.box
+  elseif place == "card" then
+    box = StickMUD.parts.popupAt() and Geyser.windowList.sm_over.windowList.sm_popup
+  else
+    box = assert(({ strip = StickMUD.strip, rail = StickMUD.rail, banner = StickMUD.moments })[place],
+      "there is no " .. place).box
+  end
+  local texts, tips, words = {}, {}, {}
+  if box then
+    gather(box, texts, tips)
+  end
+  table.sort(texts, function(a, b) return a.y < b.y or a.y == b.y and a.x < b.x end)
+  for i, one in ipairs(texts) do
+    words[i] = one.text
+  end
+  return { text = table.concat(words, " | "), tips = table.concat(tips, " | ") }
+end
+
+-- Where a text is in what the state holds, by the names of its tables.
+function liveInState(words)
+  local found, seen = {}, {}
+  local function look(value, path)
+    if type(value) == "string" and value:lower():find(words:lower(), 1, true) then
+      found[#found + 1] = path
+    elseif type(value) == "table" and not seen[value] then
+      seen[value] = true
+      for key, item in pairs(value) do
+        look(key, path .. " key")
+        look(item, path .. "." .. tostring(key))
+      end
+    end
+  end
+  look(StickMUD.state, "state")
+  return found
 end
 
 registerAnonymousEventHandler("gmcp.Test.Run", function()

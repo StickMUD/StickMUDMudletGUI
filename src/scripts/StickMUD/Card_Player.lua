@@ -504,6 +504,12 @@ function card.open(name)
       card.close()
     end
   end)
+  -- The whole chat goes when another character signs in. What one has begun to tell stays, but not an empty box.
+  bus.on("chat", "card", function(tab)
+    if not tab and not (self.input and self.input.typed():find("[^ ]")) then
+      card.close()
+    end
+  end)
   bus.on("popup", "card", function()
     if popup.closed then
       bus.off("card")

@@ -1,0 +1,67 @@
+# 60 players, 20 effects, 50 things carried and 50 in the room with 20 people, a party of 8 and a long chat: nothing cut or
+# covered, and nobody left out. For 1440x900 and 1280x720, and in Quiet for 1000x700.
+fixture Char.Name
+fixture Char.Status
+fixture Char.Stats
+fixture Char.MaxStats
+gmcp Char.Vitals {"hp": 12345, "maxhp": 12345, "sp": 10205, "maxsp": 12600, "fp": 11810, "maxfp": 11900, "nl": 1202, "enemy": "The ancient dragon of the north", "enemyhealth": "not in good shape"}
+fixture Room.Info
+fixture players60 Game.Players.List
+fixture effects20 Char.Abilities.Add
+fixture Char.Afflictions.List
+fixture carried50 Char.Items.List
+fixture room50 Char.Items.List
+do local all = {} for i = 1, 20 do all[i] = { name = "person" .. string.char(96 + i), fullname = "Person " .. i .. " the Traveler of many lands is here" } end gmcp.Room.Players = all raiseEvent("gmcp.Room.Players") return #StickMUD.state.people
+do local all = {} for i = 1, 8 do all[i] = { name = "member" .. string.char(96 + i), info = { hp = 1000 * i, maxhp = 9999, sp = 10 * i, maxsp = 9999, fp = 9999, maxfp = 9999, lvl = 40 * i, here = i % 2 == 0 and "Yes" or "No" } } end gmcp.Group = { leader = "membera", members = all, groupname = "" } raiseEvent("gmcp.Group") return #StickMUD.state.party.members
+do for i = 1, 600 do gmcp.Comm = gmcp.Comm or {} gmcp.Comm.Channel = gmcp.Comm.Channel or {} gmcp.Comm.Channel.Text = { channel = i % 5 == 0 and "Tell" or "chat", talker = "alwyn", text = "{CHAT} Alwyn: line " .. i .. " of a long evening with a lot to say about dragons, ships and the price of bread" } raiseEvent("gmcp.Comm.Channel.Text") end return #StickMUD.state.chat.all
+wait 1
+tidy strip
+see strip +
+do local shown = StickMUD.strip.shownChips return { "effects on the strip", shown, "of", #StickMUD.state.effects }
+
+
+tidy players
+do local n = 0 for name, widget in pairs(StickMUD.panels.defs.players.list.windowList) do if name:find("_row%d+$") and not widget.hidden then n = n + 1 end end assert(n == 62, "rows: " .. n) return n
+tidy effects
+see effects Effect 20
+see effects Kistrike
+tidy bag
+see bag A dwarven
+see bag A Rowena's
+tidy room
+see room A dwarven pair of
+see room Persont
+tidy party
+see party Memberh
+tidy character
+tidy skills
+tidy events
+tidy help
+see chat line 600 of a long
+unseen chat line 100 of a long
+wait 1
+tidy strip
+shot crowd
+
+do StickMUD.layout.setMode("full")
+wait 1
+tidy strip
+tidy players
+tidy effects
+tidy bag
+tidy room
+shot crowdfull
+do StickMUD.layout.setMode("quiet")
+wait 1
+tidy strip
+tidy players
+tidy bag
+shot crowdquiet
+do for name, size in pairs({ players = 20, effects = 20, bag = 20, room = 20, party = 20 }) do local sizes = StickMUD.settings.get("textSize") sizes[name] = size StickMUD.settings.set("textSize", sizes) end
+wait 1
+tidy players
+tidy effects
+tidy bag
+tidy room
+tidy party
+lua check.lua

@@ -560,6 +560,21 @@ t.test("nothing but the player takes away the box, its text or the keyboard", fu
   end
 end)
 
+t.test("a card goes when another character signs in, unless a tell is begun on it", function()
+  for _, case in ipairs({ { "Rowena", "", true }, { "Orin", "", false }, { "Orin", "can you", true } }) do
+    local m = window()
+    card(m)
+    m.type(on("tell"), case[2])
+    m.disconnect()
+    m.connect()
+    m.advance(1)
+    t.ok(visible(m, on("tell")), "gone before the game named anybody")
+    m.receive("Char.Name", { name = case[1], fullname = case[1] })
+    m.advance(1)
+    t.eq(visible(m, on("tell")), case[3], case[1] .. " " .. case[2])
+  end
+end)
+
 t.test("a tell to somebody who has left stays in the box, and goes once they are back", function()
   local m = window()
   card(m)

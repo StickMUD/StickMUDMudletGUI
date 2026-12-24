@@ -1,0 +1,99 @@
+# The link drops in the middle of a fight, and another character signs in: nothing of the first one stays. The chat is
+# the first one's until the game names another, then it goes too. Last, the same character signs in again and keeps it.
+do StickMUD.layout.setMode("full")
+fixture Char.StatusVars
+gmcp Char.Name {"name": "Firstone", "fullname": "Firstone the Elder"}
+gmcp Char.Status {"align": "Good", "amulet": "No", "armour": "No", "bank": 98762, "belt": "No", "boots": "Damaged", "bracers": "No", "brave": "No (30%)", "class": "mage", "cloak": "No", "confused": "No", "dead": "No", "disguise": "No", "draincon": "No", "draindex": "No", "drainint": "No", "drainstr": "No", "drunk": "No", "frog": "No", "fullname": "Firstone the Elder", "gender": "female", "girdle": "No", "gloves": "No", "gold": 98761, "hallucinating": "No", "helmet": "No", "hunger": "No", "incentive_active": "Yes", "incentive_all_complete": "No", "incentive_base_complete": "No", "incentive_base_progress": 41, "incentive_eligible": "Yes", "incentive_m1_complete": "No", "incentive_m1_progress": 0, "incentive_m2_complete": "No", "incentive_m2_progress": 0, "incentive_m3_complete": "No", "incentive_m3_progress": 0, "incentive_next_milestone": 0, "incentive_time_remaining": 3600, "invis": "No", "leggings": "No", "level": 88, "mask": "No", "name": "Firstone", "necklace": "No", "nl": 1202, "pkable": "No", "poisoned": "Yes", "qp": 9876, "race": "elf", "rest": "No", "ring": "No", "ring2": "No", "session_login": "Sun Dec 20 22:59:45 2026", "session_rooms": 987, "shield": "No", "shoulders": "No", "sit": "No", "summonable": "Yes", "thirst": "No", "title": "the firsttitle", "xp": 0}
+gmcp Char.Stats {"str": 18, "dex": 17, "con": 16, "int": 15}
+gmcp Char.MaxStats {"maxstr": 18, "maxdex": 17, "maxcon": 16, "maxint": 15}
+gmcp Char.Vitals {"hp": 312, "maxhp": 987, "sp": 205, "maxsp": 986, "fp": 181, "maxfp": 985, "nl": 1202, "enemy": "Firstfoe", "enemyhealth": "in bad shape"}
+gmcp Char.Training.List [{"skill": "magic.firstskill", "name": "Firstskill", "rank": "Great", "percent": "50.00%", "active": "Yes"}]
+gmcp Char.Session.Training [{"skill": "magic.firstskill", "name": "Firstskill", "percent": "0.33%"}]
+gmcp Char.Help.List {"firsthelp": ["firstpage"]}
+gmcp Char.Guild.Help.List {"firstguild": ["firsttopic"]}
+gmcp Char.Abilities.Add {"name": "firstability", "monitor": {"id": "000000000000000000000000000000000000a001", "expires": 600, "warn": 0}}
+gmcp Char.Cooldowns.Add {"name": "firstcooldown", "cooldown": {"id": "000000000000000000000000000000000000a002", "duration": 600, "remaining": 600}}
+gmcp Char.Defenses.List [{"desc": "Firstdefense", "id": "000000000000000000000000000000000000a003", "name": "firstdefense"}]
+gmcp Char.Afflictions.List [{"desc": "Firstcurse", "cure": "A firstcure", "id": "000000000000000000000000000000000000a004", "name": "firstcurse", "time": 600, "type": "condition"}]
+gmcp Char.Buffs.List [{"desc": "Firstbuff", "id": "000000000000000000000000000000000000a005", "name": "firstbuff", "time": 600, "type": "condition"}]
+gmcp Char.Resistances.List [{"desc": "firstresist", "name": "resist_fire"}]
+gmcp Room.Info {"exits": {"north": 8}, "environment": "City", "map": "", "coords": "", "details": ["bank"], "name": "Firstroom", "num": 22, "area": "City of Eidolon"}
+gmcp Room.Players [{"name": "firstmate", "fullname": "Firstmate is here"}]
+gmcp Char.Items.List {"location": "inv", "items": [{"icon": 0, "attrib": "c", "name": "A firstsack", "id": "00000000000000000000000000000000000000b1"}]}
+gmcp Char.Items.List {"location": "room", "items": [{"icon": 0, "attrib": "m", "name": "A firstbeast", "id": "00000000000000000000000000000000000000b2"}]}
+gmcp Comm.Channel.List [{"name": "mage", "caption": "Mage firstchannel", "command": "mage"}]
+gmcp Comm.Channel.Players [{"name": "firstmate", "channels": ["mage"]}]
+gmcp Comm.Channel.Text {"channel": "mage", "talker": "firstmate", "text": "[Mage] Firstmate: hello guild"}
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": "firstmate", "text": "Firstmate tells you: a firstsecret"}
+gmcp Group {"count": 1, "leader": "firstone", "groupname": "The Firstparty", "exp": 0, "members": [{"name": "firstone", "info": {"lvl": 88, "here": "Yes", "hp": 1, "maxhp": 987, "sp": 2, "maxsp": 986, "fp": 3, "maxfp": 985}}]}
+gmcp Game.Players.List [{"name": "firstone", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "firstmate", "level": 87, "race": "dwarf", "guild": "mage", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+gmcp Game.Events.Active [{"type": 2, "id": "ZOMBIEAPOC", "name": "Firstevent", "start_time": "now-60", "end_time": "now+3600"}]
+gmcp Char.Events.Session [{"event_id": "ZOMBIEAPOC", "event_name": "Firstevent", "kills": 7, "rank": 1, "total_participants": 1}]
+
+see strip Firstfoe
+see bag A firstsack
+do return liveRow("bag", "A firstsack")
+gmcp Char.Items.List {"location": "00000000000000000000000000000000000000b1", "items": [{"icon": 0, "attrib": "t", "name": "A firstgem", "id": "00000000000000000000000000000000000000b3"}]}
+see bag A firstgem
+see room A firstbeast
+see chat a firstsecret
+see effects Firstcurse
+see party The Firstparty
+see events Firstevent You: 7 kills
+see help Firsthelp
+do return liveRow("help", "Firsthelp")
+see help Firstpage
+see skills Firstguild
+do return liveRow("skills", "Firstguild")
+do return liveRow("skills", "Firsttopic")
+gmcp Char.Guild.Help.Info {"topic": "firsttopic", "info": "# Firsttopic\n\nThe firstlore of the guild."}
+see skills The firstlore of the guild.
+do StickMUD.card.open("Firstmate")
+gmcp Game.Players.Info {"name": "firstmate", "level": 87, "race": "dwarf", "guild": "mage", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "alignment": "Good", "age": "firstage"}
+see card firstage
+do StickMUD.typing.press("media off")
+see sound Turned off
+shot first
+
+# Without a link nothing can be asked, so Mudlet looks for itself
+do tempTimer(1, function() liveRead("effects") end) tempTimer(2, function() liveDropped = { strip = liveRead("strip").text, room = liveRead("room").text, effects = liveRead("effects").text } reconnect() end)
+drop
+wait 1
+shot dropped
+back
+do assert(liveDropped.strip == "Not connected" and not (liveDropped.room .. liveDropped.effects):lower():find("first", 1, true), "something of the first") return liveDropped
+see strip Not signed in
+see chat a firstsecret
+see character Who you are shows here.
+
+gmcp Char.Name {"name": "Second", "fullname": "Second the Younger"}
+wait 1
+# The chat goes with this, before anything else is known of the second
+see chat Nobody has said anything yet.
+gmcp Char.Status {"align": "Neutral", "amulet": "No", "armour": "No", "bank": 6, "belt": "No", "boots": "No", "bracers": "No", "brave": "No (30%)", "class": "Adventurer", "cloak": "No", "confused": "No", "dead": "No", "disguise": "No", "draincon": "No", "draindex": "No", "drainint": "No", "drainstr": "No", "drunk": "No", "frog": "No", "fullname": "Second the Younger", "gender": "male", "girdle": "No", "gloves": "No", "gold": 5, "hallucinating": "No", "helmet": "No", "hunger": "No", "incentive_active": "No", "incentive_all_complete": "No", "incentive_base_complete": "No", "incentive_base_progress": 0, "incentive_eligible": "No", "incentive_m1_complete": "No", "incentive_m1_progress": 0, "incentive_m2_complete": "No", "incentive_m2_progress": 0, "incentive_m3_complete": "No", "incentive_m3_progress": 0, "incentive_next_milestone": 0, "incentive_time_remaining": 0, "invis": "No", "leggings": "No", "level": 2, "mask": "No", "name": "Second", "necklace": "No", "nl": 1202, "pkable": "No", "poisoned": "No", "qp": 0, "race": "dwarf", "rest": "No", "ring": "No", "ring2": "No", "session_login": "Sun Dec 20 22:59:45 2026", "session_rooms": 1, "shield": "No", "shoulders": "No", "sit": "No", "summonable": "Yes", "thirst": "No", "title": "the Newborn", "xp": 0}
+gmcp Char.Vitals {"hp": 60, "maxhp": 61, "sp": 50, "maxsp": 51, "fp": 40, "maxfp": 41, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+wait 1
+nowhere first
+nowhere 987
+nowhere Eidolon
+unseen sound Turned off
+see character Second | Level 2 dwarf adventurer
+unseen character Conditions
+unseen character Daily incentive
+see bag What you carry shows here.
+see effects What affects you shows here.
+do assert(StickMUD.strip.face.css:find("dwarf-male.png", 1, true), "not the second one's face")
+do assert(StickMUD.sound.known == nil, "the first one's sound choice")
+do for i, id in ipairs({ "ability", "defense", "affliction", "buff", "cooldown" }) do assert(#StickMUD.state.held[id] == 0, id) end
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": "orin", "text": "Orin tells you: secondsecret"}
+see chat secondsecret
+shot second
+
+do tempTimer(1, function() reconnect() end)
+drop
+back
+gmcp Char.Name {"name": "Second", "fullname": "Second the Younger"}
+wait 1
+see chat secondsecret
+nowhere first
+lua check.lua

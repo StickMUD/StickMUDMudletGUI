@@ -1,4 +1,4 @@
--- What the labels of some panels and of the open popup show, from the top: place, room, words. "wrong" names what a
+-- livePlace names one panel or the strip to look at. Without it: what the labels of some panels and of the open popup show, from the top: place, room, words. "wrong" names what a
 -- picture would show as cut or as lying over something else, by the size Mudlet itself gives for each text.
 local shown, wrong = {}, {}
 
@@ -52,13 +52,16 @@ local function report(id, inside, boxes)
 end
 
 local places = {}
-for _, id in ipairs({ "character", "effects", "skills", "players", "party", "events", "help", "sound",
+if livePlace == "strip" then
+  places[1] = { "strip", StickMUD.strip.box }
+end
+for _, id in ipairs(livePlace and { livePlace } or { "character", "effects", "skills", "players", "party", "events", "help", "sound",
   "support", "settings" }) do
-  if StickMUD.panels.isVisible(id) then
+  if StickMUD.panels.defs[id] and StickMUD.panels.isVisible(id) then
     places[#places + 1] = { id, StickMUD.panels.defs[id].box }
   end
 end
-if StickMUD.parts.popupAt() then
+if StickMUD.parts.popupAt() and not livePlace then
   places[#places + 1] = { "popup", Geyser.windowList.sm_over.windowList.sm_popup }
 end
 if StickMUD.phone.box then

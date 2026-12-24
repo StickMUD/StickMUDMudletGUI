@@ -8,6 +8,9 @@ as the game does, waits until Mudlet has installed it, and then plays the script
 comment.
 
     gmcp <Message> <json>   sends a GMCP message. "now+90" in it becomes the time 90 seconds from now, as a number.
+    fixture <name> [Message]
+                            sends an example from tests/fixtures.lua, which has the message's name. A list of examples
+                            that has a name of its own needs the message: one for each of effects20, else one for all.
     answer <Message> <json> from now on answers that request of Mudlet with a Char.Items.List. Without json it no longer
                             does, as the game to a character who cannot see.
     text <line>             sends a line of game text
@@ -15,10 +18,16 @@ comment.
     lua <file>              runs a file inside Mudlet (found beside the script) and prints what it returned
     do <code>               runs a line of Lua inside Mudlet and prints what it returned
     click <widget>          does what a click on one of the package's labels does, such as sm_panel_map_more
+    see <place> <words>     fails if these words do not come up there within 3 seconds. A place is a panel, which is
+                            brought to the front, or the strip, the rail, the card or the banner.
+    unseen <place> <words>  fails if they are there
+    nowhere <words>         fails if they are in any panel, the strip, the rail, a tooltip or the state
+    tidy <place>            fails if a text there is cut or lies over another, by the sizes that Mudlet gives
+    read <place>            prints all that can be read there
     press <x> <y>           clicks that point of the window with the mouse, counted from the corner of its title bar.
                             The real mouse stays where it is.
     type <words>            types into that Mudlet with the keyboard; \\n is Enter
-    shot <name>             takes a picture of the window: <name>.png in the --out folder
+    shot <name>             takes a picture of the window: <name>.png in the --out folder. None while the screen is locked.
     drop                    ends the connection
     back                    waits until Mudlet has connected again (a script calls reconnect() before the drop)
     gui <name>              offers build/<name>.mpackage and waits for it. In a script with this word StickMUD.mpackage is not
@@ -32,6 +41,7 @@ import functools
 import http.server
 import json
 import os
+import plistlib
 import re
 import socket
 import subprocess
@@ -214,7 +224,80 @@ class Game:
             raise Stop("pictures and clicks need --pid-file")
         return self.options.pid_file.read_text().strip()
 
+    def ask(self, code):
+        file = self.work / "line.lua"
+        file.write_text(code + "\n", "utf-8")
+        answer = self.run_lua(file)
+        if not answer["ok"]:
+            raise Stop(answer["result"])
+        return answer["result"]
+
+    def read_place(self, place):
+        return self.ask(f"return liveRead({json.dumps(place)})")
+
+    def fail(self, text):
+        self.failed = True
+        print("FAILED:", text)
+
+    def see(self, place, words):
+        until = time.monotonic() + 3
+        while words not in (there := self.read_place(place)["text"]):
+            if time.monotonic() > until:
+                return self.fail(f"{place} does not say \"{words}\" but: {there}")
+            time.sleep(0.1)
+        print(f"{place} says \"{words}\"")
+
+    def unseen(self, place, words):
+        self.read_place(place)
+        time.sleep(0.3)
+        there = self.read_place(place)["text"]
+        if words in there:
+            self.fail(f"{place} says \"{words}\": {there}")
+        else:
+            print(f"{place} does not say \"{words}\"")
+
+    def nowhere(self, words):
+        found = self.ask(f"return liveInState({json.dumps(words)})") or []
+        for place in ["strip", "rail", "card", *self.ask("return table.keys(StickMUD.panels.defs)")]:
+            self.read_place(place)
+            time.sleep(0.2)
+            there = self.read_place(place)
+            found += [f"{place}, {what}" for what in ("text", "tips") if words.lower() in there[what].lower()]
+        if found:
+            self.fail(f"\"{words}\" is still in: {'; '.join(found)}")
+        else:
+            print(f"\"{words}\" is nowhere")
+
+    def tidy(self, place):
+        self.read_place(place)
+        time.sleep(0.3)
+        look = "rows" if place in ("room", "bag") else "labels"
+        code = f'livePlace = "{place}" local made = dofile("{HERE / look}.lua") livePlace = nil return made'
+        there = self.ask(code)
+        if there["wrong"]:
+            self.fail(f"{place}: {'; '.join(there['wrong'])}")
+        else:
+            print(f"{place} is tidy: {there['shown'][-1]}")
+
+    def fixture(self, name, message):
+        code = ('package.path = arg[1] .. "/?.lua;" .. arg[1] .. "/lib/?.lua" '
+                'io.write(require("json").encode(require("fixtures")[arg[2]]))')
+        body = subprocess.run(["lua5.1", "-", str(HERE.parent), name], input=code, stdout=subprocess.PIPE, check=True,
+                              text=True, encoding="utf-8").stdout
+        if name == "effects20":
+            for one in json.loads(body):
+                self.send_gmcp(message, json.dumps(one))
+        else:
+            self.send_gmcp(message or name, body)
+
+    def locked(self):
+        found = subprocess.run(["ioreg", "-n", "Root", "-d1", "-a"], stdout=subprocess.PIPE, check=True).stdout
+        return plistlib.loads(found).get("IOConsoleLocked", False)
+
     def shot(self, name):
+        if self.locked():
+            print(f"no picture {name}: the screen is locked")
+            return
         window = subprocess.run(["swift", str(HERE / "window_id.swift"), self.pid()], stdout=subprocess.PIPE, check=True, text=True)
         picture = self.options.out / f"{name}.png"
         subprocess.run(["screencapture", "-x", "-o", "-l", window.stdout.strip(), str(picture)], check=True)
@@ -227,7 +310,22 @@ class Game:
             message, _, body = rest.partition(" ")
             body = re.sub(r'"now([+-]\d+)"', lambda found: str(int(time.time()) + int(found.group(1))), body)
             json.loads(body)
+            if "/files/" in body and not os.environ.get("LIVE_FILES"):
+                raise Stop("this needs the folder of files that LIVE_FILES names")
             self.send_gmcp(message, body)
+        elif word == "fixture":
+            self.fixture(*(rest.split() + [""])[:2])
+        elif word in ("see", "unseen"):
+            place, _, words = rest.partition(" ")
+            (self.see if word == "see" else self.unseen)(place, words.strip())
+        elif word == "nowhere":
+            self.nowhere(rest)
+        elif word == "tidy":
+            self.tidy(rest)
+        elif word == "read":
+            self.read_place(rest)
+            time.sleep(0.3)
+            print(place_text(rest, self.read_place(rest)))
         elif word == "answer":
             message, _, body = rest.partition(" ")
             if body:
@@ -266,6 +364,10 @@ class Game:
         else:
             raise Stop(f"\"{word}\" is not something a script can do")
         sys.stdout.flush()
+
+
+def place_text(place, there):
+    return f"{place}: {there['text']}\n  TIPS {there['tips']}"
 
 
 def main():

@@ -292,7 +292,7 @@ fixtures["Core.Goodbye"] = "Goodbye, adventurer"
 -- The page has no example of this one.
 fixtures["Client.Media.Stop"] = { key = "ambience", fadeaway = "true" }
 
--- A busy evening for the players list, and long lists of effects.
+-- A busy evening for the players list, and long lists of effects and things.
 
 local races = {
   "human", "elf", "dwarf", "hobbit", "dark elf", "half-orc", "troll", "gnome", "illithid", "tiefling", "ogre",
@@ -322,5 +322,24 @@ for i = 1, 20 do
     monitor = { id = string.format("%040x", i), expires = i % 5 == 0 and -1 or i * 15, warn = 0 },
   }
 end
+
+-- Two bodies of Char.Items.List: 50 things carried and 50 in a room, all with names of their own, some of them long.
+local things = {
+  "torch", "loaf of bread", "short sword", "leather sack", "iron ring", "kite shield (worn)", "jewelled dagger",
+  "scroll of protection from evil spirits", "pair of dusty old boots", "map <of> the \"northern\" & eastern coasts",
+}
+local owners = { "small", "Large", "faded", "Rowena's", "dwarven" }
+local function fifty(location, kinds, from)
+  local items = {}
+  for i = 1, 50 do
+    items[i] = {
+      icon = 0, id = string.format("%040x", from + i), attrib = kinds[i % #kinds + 1],
+      name = "A " .. owners[math.floor((i - 1) / 10) + 1] .. " " .. things[(i - 1) % 10 + 1],
+    }
+  end
+  return { location = location, items = items }
+end
+fixtures.carried50 = fifty("inv", { "t", "w", "l", "c", "W" }, 1000)
+fixtures.room50 = fifty("room", { "m", "t", "d", "c" }, 2000)
 
 return fixtures
