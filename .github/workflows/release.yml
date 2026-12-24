@@ -48,7 +48,7 @@ jobs:
         uses: demonnic/build-with-muddler@v1.4
         with:
           # Version of muddler to use
-          muddlerVersion: LATEST # optional, default is LATEST
+          muddlerVersion: '1.1.0' # optional, default is LATEST
           # What directory to run muddler in.
           #workingDir: # optional, default is ${{ github.workspace }}
 
