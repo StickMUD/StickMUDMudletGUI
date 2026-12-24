@@ -3,5 +3,15 @@
            "isActive": "yes",
            "isFolder": "no",
            "name": "Core Bus"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Theme"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Realms"
     }
 ]
