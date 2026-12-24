@@ -16,20 +16,25 @@ function parts.styleProfile()
   setProfileStyleSheet(css("scroll") .. css("mapper", parts.tinted("down", "dim")))
 end
 
--- options: rowHeight, empty (words for no rows), id, box ({ x, y, w, h }), size (of the text, in pixels).
--- A row: key, text and note (plain; the note is a second line), or html instead of both, right (plain), icon,
--- iconToken, portrait (a path), tip, name, onClick, onMenu (right-click), actions, heading, last (no line below), dim,
--- indent (in steps as wide as an icon).
--- An action: text, tip, onClick.
-function parts.list(parent, options)
-  local id = options.id or "list"
-  local box = options.box or { 0, 0, "100%", "100%" }
-  local list = Geyser.ScrollBox:new({ name = parent.name .. "_" .. id, x = box[1], y = box[2], width = box[3],
+-- A box whose content can be higher than itself. The names of the labels in it begin with its own.
+function parts.scroll(parent, id, box)
+  local scroll = Geyser.ScrollBox:new({ name = parent.name .. "_" .. id, x = box[1], y = box[2], width = box[3],
     height = box[4] }, parent)
-  list.size = options.size
-  local rows, free, last = {}, {}, nil
   parts.raisePopup()
   parts.styleProfile()
+  return scroll
+end
+
+-- options: rowHeight, empty (words for no rows), id, box ({ x, y, w, h }), size (of the text, in pixels). The words and
+-- the size are also the list's own fields, to change them.
+-- A row: key, text and note (plain; the note is a second line), wraps (the note takes as many lines, and the row as
+-- much height, as it needs), or html instead of both, right (plain), icon, iconToken, portrait (a path), tip, name,
+-- onClick, onMenu (right-click), actions, heading, last (no line below), dim, indent (in steps as wide as an icon).
+-- An action: text, tip, onClick.
+function parts.list(parent, options)
+  local list = parts.scroll(parent, options.id or "list", options.box or { 0, 0, "100%", "100%" })
+  list.size, list.empty = options.size, options.empty
+  local rows, free, last = {}, {}, nil
   local empty = parts.label(list, "empty", { 0, 0, "100%", 60 }, "dim")
   parts.style(empty, "dim", nil, "0px " .. inset .. "px")
   local count = 0
@@ -56,6 +61,26 @@ function parts.list(parent, options)
       parts.shown(part, false)
     end
     hideRest(row, 1)
+  end
+
+  -- The text above its note, as HTML, and how high that is.
+  local function twoLines(item, room, size)
+    local text = parts.escape(parts.shorten(tostring(item.text or ""), room, size, "text", true))
+    local note = item.wraps and parts.wrap(item.note, room, size - 1)
+      or parts.escape(parts.shorten(item.note, room, size - 1))
+    local html = string.format('<b>%s</b><br><span style="font-size: %dpx; color: %s;">%s</span>', text, size - 1,
+      StickMUD.theme.color("dim"), note)
+    return html, select(2, parts.width(html, size))
+  end
+
+  -- Only for a row with neither portrait nor actions.
+  local function wrappedHeight(item, w, size)
+    local side = math.floor(size * 1.3)
+    local room = w - 2 * inset - (item.indent or 0) * (side + 9) - (item.icon and side + 9 or 0)
+    if item.right and item.right ~= "" then
+      room = room - parts.width(parts.escape(item.right), size - 1, "mono") - 8
+    end
+    return select(2, twoLines(item, math.max(room, 0), size)) + 10
   end
 
   local function action(row, i, what, right, y, high, size)
@@ -139,11 +164,11 @@ function parts.list(parent, options)
     local html, whole = item.html, item.html and plain(item.html)
     if not html then
       whole = tostring(item.text or "")
-      html = parts.escape(parts.shorten(whole, room, big, kind, item.note ~= nil))
       if item.note then
-        html = string.format('%s<br><span style="font-size: %dpx; color: %s;">%s</span>', "<b>" .. html .. "</b>",
-          size - 1, StickMUD.theme.color("dim"), parts.escape(parts.shorten(item.note, room, size - 1)))
+        html = twoLines(item, room, size)
         whole = whole .. ", " .. item.note
+      else
+        html = parts.escape(parts.shorten(whole, room, big, kind))
       end
     end
     parts.shown(row.text, true)
@@ -166,12 +191,19 @@ function parts.list(parent, options)
     local w, h = list:get_width(), list:get_height()
     local high = math.floor(options.rowHeight * size / 14 + 0.5)
     local headingHigh = math.floor(size * 2.3)
-    local total = 0
-    for _, item in ipairs(items) do
-      total = total + (item.heading and headingHigh or high)
+    local function heights()
+      local all, total = {}, 0
+      for i, item in ipairs(items) do
+        local wrapped = item.note and item.wraps
+        all[i] = item.heading and headingHigh or wrapped and math.max(wrappedHeight(item, w, size), high) or high
+        total = total + all[i]
+      end
+      return all, total
     end
+    local tall, total = heights()
     if total > h then
       w = w - scrollBar
+      tall = heights()
     end
 
     local used, y = {}, 0
@@ -198,18 +230,37 @@ function parts.list(parent, options)
       end
       seen[key] = true
       local row = rows[key] or table.remove(free) or make()
-      rows[key] = row
-      local tall = item.heading and headingHigh or high
-      fill(row, item, y, w, tall, size)
-      y = y + tall
+      rows[key], row.item = row, item
+      fill(row, item, y, w, tall[i], size)
+      y = y + tall[i]
     end
 
-    local none = #items == 0 and options.empty ~= nil
+    local none = #items == 0 and list.empty ~= nil
     parts.shown(empty, none)
     if none then
-      local words, lines = parts.wrap(options.empty, w - 2 * inset, size)
+      local words, lines = parts.wrap(list.empty, w - 2 * inset, size)
       parts.write(empty, words, size)
       parts.place(empty, 0, 0, "100%", math.floor(lines * size * 1.5) + 16)
+    end
+  end
+
+  -- New values for the right end of rows, by key. The font is mono, so as long as a value keeps its length nothing
+  -- else has to be drawn.
+  function list.values(values)
+    local moved = false
+    for key, value in pairs(values) do
+      local row = rows[key]
+      local old = row and tostring(row.item.right or "")
+      if row and old ~= value then
+        moved = moved or #old ~= #value
+        row.item.right = value
+        if not moved then
+          parts.write(row.parts.right, parts.escape(value), (list.size or 14) - 1, "right")
+        end
+      end
+    end
+    if moved then
+      list.set(last)
     end
   end
 

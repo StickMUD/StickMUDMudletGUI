@@ -113,8 +113,27 @@ local function publish(key, value, topic)
   end
 end
 
+-- "None" is an answer too: the first one about a subject is news, also when it changes nothing.
+local function tell(key, value)
+  if state.told[key] then
+    publish(key, value)
+  else
+    state.told[key], state[key] = true, value
+    bus.emit(key)
+  end
+end
+
+local function endsIn(seconds)
+  seconds = number(seconds)
+  if seconds and seconds >= 0 then
+    return StickMUD.timers.now() + seconds
+  end
+end
+
 local function empty()
   return {
+    -- The subjects that the game has said something about: effects, training and gains.
+    told = {},
     vitals = {},
     status = { conditions = {}, equipment = {} },
     stats = { con = {}, int = {}, dex = {}, str = {} },
@@ -125,6 +144,8 @@ local function empty()
     missing = { inv = true, room = true },
     entered = false,
     effects = {},
+    -- The names of the abilities whose effect or cooldown the game told of since the sign-in, in their order.
+    abilitiesSeen = {},
     held = { affliction = {}, ability = {}, defense = {}, buff = {}, cooldown = {} },
     resists = {},
     channels = {},
@@ -160,7 +181,7 @@ function state.clear()
   for key, value in pairs(empty()) do
     state[key] = value
   end
-  state.party, state.unlistedSince = nil, nil
+  state.party, state.unlistedSince, state.signedIn = nil, nil, nil
   StickMUD.timers.stop("state")
   forgetRequests()
   for _, topic in ipairs(topics) do
@@ -236,9 +257,11 @@ local function incentive(body)
       complete = yes(body["incentive_" .. name .. "_complete"]),
     }
   end
+  local remaining = number(body.incentive_time_remaining)
   return {
     active = yes(body.incentive_active),
-    remaining = number(body.incentive_time_remaining),
+    remaining = remaining,
+    ends = remaining and remaining > 0 and endsIn(remaining) or nil,
     base = step("base"),
     milestones = { step("m1"), step("m2"), step("m3") },
     next = number(body.incentive_next_milestone),
@@ -280,6 +303,10 @@ on["Char.Status"] = function(body)
     end
   end
   ownChat(text(body.name))
+  -- The game names the sign-in by its own clock, without a zone. The first status after a connection comes with it.
+  if state.signingIn and status.login then
+    state.signedIn, state.signingIn = StickMUD.timers.now(), nil
+  end
   local newGuild = state.statusSeen and status.guild ~= state.status.guild
   state.statusSeen = true
   publish("status", status)
@@ -549,7 +576,7 @@ local function showEffects()
     end
   end
   countDown()
-  publish("effects", effects)
+  tell("effects", effects)
 end
 
 -- Only cooldowns end here. The game removes the rest itself, and may move an end without saying so.
@@ -574,13 +601,6 @@ function countDown()
   end
 end
 
-local function endsIn(seconds)
-  seconds = number(seconds)
-  if seconds and seconds >= 0 then
-    return StickMUD.timers.now() + seconds
-  end
-end
-
 local function effect(kind, id, body, seconds)
   return {
     id = id,
@@ -597,6 +617,14 @@ local function hold(kind, entry)
   local rows = state.held[kind]
   rows[position(rows, "id", entry.id) or #rows + 1] = entry
   showEffects()
+end
+
+local function used(name)
+  if text(name) and not table.contains(state.abilitiesSeen, name) then
+    local names = copy(state.abilitiesSeen)
+    names[#names + 1] = name
+    state.abilitiesSeen = names
+  end
 end
 
 local function drop(kind, id)
@@ -621,6 +649,7 @@ on["Char.Abilities.Add"] = function(body)
   local monitor = list(body.monitor)
   local id = text(monitor.id)
   if id then
+    used(body.name)
     hold("ability", effect("ability", id, body, monitor.expires))
   end
 end
@@ -650,6 +679,7 @@ on["Char.Cooldowns.Add"] = function(body)
   local cooldown = list(body.cooldown)
   local id, remaining = text(cooldown.id), number(cooldown.remaining)
   if id and remaining and remaining > 0 then
+    used(body.name)
     hold("cooldown", effect("cooldown", id, body, remaining))
   end
 end
@@ -1170,7 +1200,7 @@ on["Char.Training.List"] = function(body)
   table.sort(training, function(a, b)
     return table.concat(a.path, ".") < table.concat(b.path, ".")
   end)
-  publish("training", training)
+  tell("training", training)
 end
 
 on["Char.Session.Training"] = function(body)
@@ -1187,7 +1217,7 @@ on["Char.Session.Training"] = function(body)
     end
     return a.percent < b.percent
   end)
-  publish("gains", gains)
+  tell("gains", gains)
 end
 
 local function categories(body)
@@ -1273,7 +1303,10 @@ function state.start()
       declare()
     end
   end)
-  listen("sysConnectionEvent", function() publish("connected", true) end)
+  listen("sysConnectionEvent", function()
+    state.signingIn = true
+    publish("connected", true)
+  end)
   listen("sysDisconnectionEvent", lost)
 
   -- An install or update in mid-session sees no connection event. The game answers a declaration by sending

@@ -4,7 +4,8 @@ StickMUD.panels = StickMUD.panels or { defs = {} }
 StickMUD.card = StickMUD.card or { open = function() end }
 
 local panels = StickMUD.panels
-local bus, layout, parts, settings = StickMUD.bus, StickMUD.layout, StickMUD.parts, StickMUD.settings
+local bus, layout, parts = StickMUD.bus, StickMUD.layout, StickMUD.parts
+local settings, timers = StickMUD.settings, StickMUD.timers
 
 local slotNames = { "sideTop", "sideBottom", "secondTop", "secondBottom" }
 local slotWords = {
@@ -217,6 +218,7 @@ local function putAway(self)
     kept(self.id).shown = false
     parts.shown(self.box, false)
     parts.endPopup(kept(self.id).menu)
+    timers.stop("panel." .. self.id)
   end
 end
 
@@ -448,7 +450,7 @@ end
 -- Optional: options(self) -> menu items; available(self) -> boolean; tabs(self) -> list, front, with pickTab(self, id);
 -- note(self) -> a word for the tab row; badge, the number of new things, on its tab; news(self, topic, ...), for every
 -- event while the panel is hidden -> true when it has something new, which a badge tells by itself; guest, true for a
--- panel that comes and goes by itself.
+-- panel that comes and goes by itself. A panel's timer has the owner "panel." and its id, and ends when it is put away.
 function panels.register(def)
   local old = panels.defs[def.id]
   if old and old.box then
@@ -605,6 +607,7 @@ function panels.stop()
   panels.guest, panels.under = nil, nil
   for id, def in pairs(panels.defs) do
     bus.off("panel." .. id)
+    timers.stop("panel." .. id)
     def.box, def.w, def.h = nil, nil, nil
   end
 end

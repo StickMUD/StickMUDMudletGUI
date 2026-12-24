@@ -200,11 +200,38 @@ t.test("an eligible character has the daily incentive", function()
     incentive_next_milestone = 1,
   })
   t.eq(state.status.incentive, {
-    active = true, remaining = 600, next = 1, complete = false, base = { progress = 100, complete = true },
+    active = true, remaining = 600, ends = 1700000600, next = 1, complete = false, base = { progress = 100, complete = true },
     milestones = {
       { progress = 40, complete = false }, { progress = 0, complete = false }, { progress = 0, complete = false },
     },
   })
+end)
+
+t.test("an incentive whose time is up has no end", function()
+  local m, state = begin()
+  m.receive("Char.Status", status{ incentive_eligible = "Yes", incentive_active = "Yes", incentive_time_remaining = 0 })
+  t.eq(state.status.incentive.ends, nil)
+end)
+
+-- The game gives the sign-in as its own clock's time, without a zone.
+t.test("the sign-in is when the first status after a connection came, and only a new sign-in moves it", function()
+  local m, state = begin()
+  m.receive("Char.Status", status())
+  t.eq(state.signedIn, nil, "the GUI came later than the player")
+  m.disconnect()
+  m.connect()
+  m.advance(20)
+  m.receive("Char.Status", status{ session_login = "Sun Dec 20 23:10:00 2026" })
+  t.eq(state.signedIn, 1700000020)
+  m.advance(100)
+  m.receive("Char.Status", status{ session_login = "Sun Dec 20 23:10:00 2026", session_rooms = 5 })
+  t.eq(state.signedIn, 1700000020)
+  state.stop()
+  state.start()
+  m.receive("Char.Status", status{ session_login = "Sun Dec 20 23:10:00 2026", session_rooms = 6 })
+  t.eq(state.signedIn, 1700000020, "an update of the package")
+  m.disconnect()
+  t.eq(state.signedIn, nil)
 end)
 
 t.test("equipment keeps the three words the game sends", function()

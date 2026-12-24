@@ -91,6 +91,35 @@ t.test("an empty Abilities.Add clears the abilities only, and a negative expiry 
   t.eq(ids(state), { "b1" })
 end)
 
+t.test("abilities seen are kept by name in their order until the connection ends", function()
+  local m, state = begin()
+  t.eq(state.abilitiesSeen, {})
+  m.receive("Char.Abilities.Add", fixtures["Char.Abilities.Add"])
+  m.receive("Char.Cooldowns.Add", fixtures["Char.Cooldowns.Add"])
+  m.receive("Char.Abilities.Remove", fixtures["Char.Abilities.Remove"])
+  m.receive("Char.Abilities.Add", fixtures["Char.Abilities.Add"])
+  m.receive("Char.Abilities.Add", { monitor = { id = "a1", expires = 5 } })
+  t.eq(state.abilitiesSeen, { "ironmind", "crystalshaping" })
+  m.disconnect()
+  t.eq(state.abilitiesSeen, {})
+end)
+
+t.test("a first empty answer about effects, training and gains is news", function()
+  local m, state = begin()
+  for topic, message in pairs({ effects = "Char.Defenses.List", training = "Char.Training.List",
+    gains = "Char.Session.Training" }) do
+    local calls = heard(topic)
+    t.ok(not state.told[topic], topic)
+    m.receive(message, {})
+    t.ok(state.told[topic], topic)
+    t.eq(#calls, 1, topic)
+    m.receive(message, {})
+    t.eq(#calls, 1, topic)
+  end
+  m.disconnect()
+  t.eq(state.told, {})
+end)
+
 t.test("a cooldown runs out on its own, raising effects once, and the timer then stops", function()
   local m, state = begin()
   m.receive("Char.Cooldowns.Add", { name = "shape", cooldown = { id = "c1", duration = 9, remaining = 5 } })

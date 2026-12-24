@@ -14,6 +14,9 @@ there was a Lua error. Only for macOS, as it uses `screencapture`, which takes n
 | `chatclick.txt` | real clicks on a name, "reply" and a tab, and typing after each |
 | `room.txt` | the Room panel: a room not known yet, empty, with a shop and a bank, crowded, in the dark, when light returns, blind |
 | `bag.txt` | the Bag panel: before the first list, empty, full, a container open, both questions, 60 things |
+| `character.txt` | the Character panel: nothing known, a mage, a lowered stat, the daily incentive, all of it damaged, long words, large text |
+| `effects.txt` | the Effects panel: none, each kind, an ability used again, a long cure, 40 that count down |
+| `skills.txt` | the Skills panel: the tree closed and open, gains, three real guild pages, one of them very long, 300 skills |
 | `map.txt` | the map in each place, a room it does not have, more exits than fit |
 | `mapwindow.txt` | the map open in Mudlet's own window at the start |
 | `mapbutton.txt` | the Map button on Mudlet's toolbar while the GUI runs, in each layout |
@@ -25,6 +28,9 @@ there was a Lua error. Only for macOS, as it uses `screencapture`, which takes n
 | `videogone.txt` | the GUI stopped, updated and uninstalled during a video |
 | `moments.txt` | the banners |
 | `stage2.txt` | what a script can do with a video: pause, go on, volume, stop; and that it cannot with the game's |
+
+`labels.lua` reads back every label of these three with its place, and names what is cut or covered. So they tell much
+also while the screen is locked: take the `shot` lines out then.
 
 Some scripts need files that are not in this repository. Put them in a folder and name it: `LIVE_FILES=/some/folder`.
 The stand-in game serves them at `http://127.0.0.1:4178/files/`.

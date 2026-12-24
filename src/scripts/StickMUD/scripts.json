@@ -67,6 +67,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Parts Page"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core Sound"
     },
     {
@@ -118,6 +123,21 @@
            "isActive": "yes",
            "isFolder": "no",
            "name": "Panel Chat"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Character"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Effects"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Skills"
     },
     {
            "isActive": "yes",

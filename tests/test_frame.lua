@@ -296,7 +296,7 @@ t.test("a panel that is not there is left out, and so is one that is not availab
   end)
   t.ok(visible(m, "sm_sideTop_tab_map"))
   t.ok(not m.widget("sm_sideTop_tab_watch"))
-  t.ok(not m.widget("sm_rail_skills"))
+  t.ok(not m.widget("sm_rail_help"))
   t.ok(not visible(m, "sm_rail_players"))
   mode(m, "full")
   t.eq(StickMUD.panels.front("secondBottom"), nil)
@@ -441,6 +441,42 @@ t.test("a list with a box in pixels takes its rows and its empty words along", f
   t.ok(not visible(m, "sm_box_list_row1"))
 end)
 
+t.test("a note that wraps is shown in full, makes its row higher, and leaves the others as they are", function()
+  local m = t.mudlet{}
+  local list = listOf(m)
+  local note = ("Ask a priest for it. "):rep(6) .. "<Now>"
+  list.set({ { key = "a", text = "A", note = note, wraps = true, right = "5s", icon = "bad" }, { key = "b", text = "B" } })
+  local text = m.widget("sm_box_list_row1_text")
+  t.eq((text.text:gsub("<br>", " "):gsub("<[^>]*>", "")), "A " .. StickMUD.parts.escape(note))
+  t.ok(select(2, getLabelSizeHint("sm_box_list_row1_text")) <= text.h)
+  for line in text.text:match("<span[^>]*>(.*)</span>"):gmatch("[^<>]+") do
+    t.ok(line == "br" or StickMUD.parts.width(line, 13) <= text.w, line)
+  end
+  t.ok(text.x + text.w <= m.widget("sm_box_list_row1_right").x)
+  t.eq(m.widget("sm_box_list_row2").y, text.y + text.h)
+  t.eq(m.widget("sm_box_list_row2").h, 30)
+  list.set({ { key = "a", text = "A", wraps = true }, { key = "b", text = "B" } })
+  t.eq(m.widget("sm_box_list_row1").h, 30, "no note, no more height")
+  list.set({ { key = "a", text = "A", note = "B", wraps = true } })
+  t.ok(m.widget("sm_box_list_row1").h >= 14 * 1.4 + 13 * 1.4, "room for two lines at least")
+end)
+
+t.test("new values alone write no more than that, until one needs another width", function()
+  local m = t.mudlet{}
+  local list = listOf(m)
+  list.set({ { key = "a", text = "A", right = "12s" }, { key = "b", text = "B", right = "30s" }, { key = "c", text = "C" } })
+  t.eq(changesDuring(m, function() list.values({ a = "11s", b = "30s" }) end), 1)
+  t.has(m.widget("sm_box_list_row1_right").text, ">11s<")
+  local wide = m.widget("sm_box_list_row1_right").w
+  list.values({ a = "9s", b = "", gone = "1s" })
+  t.has(m.widget("sm_box_list_row1_right").text, ">9s<")
+  t.ok(m.widget("sm_box_list_row1_right").w < wide)
+  t.ok(not visible(m, "sm_box_list_row2_right"))
+  t.eq(m.widget("sm_box_list_row1").w, 300)
+  StickMUD.parts.place(list, 0, 0, 200, 400)
+  t.has(m.widget("sm_box_list_row1_right").text, ">9s<")
+end)
+
 -- ---- Modes --------------------------------------------------------------------------------------------------
 
 t.test("the mark steps through the modes", function()
@@ -579,7 +615,7 @@ t.test("every rail icon has a tooltip and the same accessible name", function()
       t.eq(widget.accessibleName, widget.tooltip, widget.name)
     end
   end
-  t.eq(seen, 8)
+  t.eq(seen, 10)
   t.has(m.widget("sm_rail_map").tooltip, "Map")
 end)
 

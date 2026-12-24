@@ -1,5 +1,5 @@
 -- Stand-in panels with believable content, for those that do not exist yet. Never in the package.
-local parts, panels, theme = StickMUD.parts, StickMUD.panels, StickMUD.theme
+local parts, panels = StickMUD.parts, StickMUD.panels
 
 local function listPanel(id, title, icon, rowHeight, rows, more)
   local def = { id = id, title = title, icon = icon, topics = {} }
@@ -17,39 +17,6 @@ local function listPanel(id, title, icon, rowHeight, rows, more)
 end
 
 local function nothing() end
-
-panels.register{
-  id = "character", title = "Character", icon = "character", topics = { "stats" },
-  build = function(self, box)
-    self.sheet = {}
-    for i, stat in ipairs({ { "Str", 18 }, { "Dex", 21 }, { "Con", 16 }, { "Int", 12 } }) do
-      local share = (i - 1) * 25 .. "%"
-      local word = parts.label(box, "stat" .. i, { share, 10, "25%", 20 }, "dim")
-      parts.style(word, "dim", nil, "0px 0px 0px 14px")
-      parts.write(word, stat[1], 14)
-      local number = parts.label(box, "number" .. i, { share, 30, "25%", 24 }, "mono")
-      parts.style(number, "mono", nil, "0px 0px 0px 14px")
-      parts.write(number, "<b>" .. stat[2] .. "</b>", 17)
-    end
-    self.level = parts.gauge(box, { 14, 68, 200, 32 },
-      { id = "level", token = "or_fill", label = "Level 34 elf ninja" })
-    self.theme = parts.switch(box, { 14, 118, 240, 28 }, { id = "theme", name = "Theme", value = "auto", options = {
-      { id = "auto", text = "Auto" }, { id = "day", text = "Day" }, { id = "night", text = "Night" } } })
-    parts.button(box, { 14, 160, 110, 30 }, { text = "Next level", main = true, surface = "field", onClick = function()
-      parts.confirm("Drop the brass lantern? Somebody else may pick it up before you come back.", "Drop it", nothing)
-    end })
-    parts.button(box, { "100%-124", 160, 110, 30 }, { text = "Quests", icon = "quest", onClick = nothing })
-  end,
-  draw = function(self)
-    parts.place(self.level, 14, 68, self.w - 28, 32)
-    self.level.set(62, 100, "62% to 35")
-  end,
-}
-listPanel("effects", "Effects", "effects", 34, {
-  { key = "a", icon = "poisoned", iconToken = "fire_tint", text = "Poisoned", right = "45s" },
-  { key = "b", icon = "shield", iconToken = "earth_tint", text = "Shadow ward", right = "2m 10s" },
-})
-listPanel("skills", "Skills", "skills", 34, {})
 
 local people = {}
 for i, one in ipairs({

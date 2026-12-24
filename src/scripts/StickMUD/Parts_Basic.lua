@@ -81,7 +81,7 @@ end
 
 local widths, known = {}, 0
 
--- How wide a piece of HTML is drawn, in pixels. The style is that of the label it is meant for.
+-- How wide and how high a piece of HTML is drawn, in pixels. The style is that of the label it is meant for.
 function parts.width(html, size, kind)
   kind = kind or "text"
   local key = table.concat({ kind, size or 14, html }, "|")
@@ -95,10 +95,11 @@ function parts.width(html, size, kind)
       parts.style(label, kind)
     end
     Geyser.windowList[ruler]:rawEcho(sized(html, size))
-    widths[key] = getLabelSizeHint(ruler) or 0
+    local wide, high = getLabelSizeHint(ruler)
+    widths[key] = { wide or 0, high or 0 }
     known = known + 1
   end
-  return widths[key]
+  return widths[key][1], widths[key][2]
 end
 
 local function lettersOf(text)
@@ -124,7 +125,7 @@ local function most(letters, fits)
 end
 
 -- Spaces are named one by one: "%s" goes by the computer's language, and may take the second byte of "à" for one.
-local spaces, noSpaces = "[ \t\r\n]+", "[^ \t\r\n]+"
+local spaces = "[ \t\r\n]+"
 
 -- Cuts plain text to a width and ends it with an ellipsis. What comes back is still plain.
 function parts.shorten(text, width, size, kind, bold)
@@ -143,37 +144,92 @@ function parts.shorten(text, width, size, kind, bold)
   return cut(table.concat(letters, "", 1, most(letters, function(some) return fitting(cut(some)) end)))
 end
 
+local styles = { b = "<b>%s</b>", i = "<i>%s</i>", bi = "<b><i>%s</i></b>" }
+
+local function styled(piece)
+  local html = parts.escape(piece.text)
+  if piece.style == "code" then
+    return string.format('<span style="font-family: \'%s\';">%s</span>', theme.font("mono"), html)
+  end
+  return piece.style and (styles[piece.style]:gsub("%%s", function() return html end)) or html
+end
+
 -- Labels do not wrap. This escapes plain text and breaks it into lines of at most a width. The text's own lines
--- stay, and a word that is wider than a line is cut.
+-- stay, and a word that is wider than a line is cut. Instead of a text it takes a list of pieces { text =, style = },
+-- where a style is "b", "i", "bi" or "code".
 function parts.wrap(text, width, size, kind)
-  local function wide(word)
-    return parts.width(parts.escape(word), size, kind)
+  local function wide(piece)
+    return (parts.width(styled(piece), size, kind))
   end
-  local space = wide("a a") - wide("aa")
-  local lines = {}
-  for paragraph in (tostring(text):gsub(spaces .. "$", "") .. "\n"):gmatch("(.-)\n") do
-    local line, used = "", 0
-    for word in paragraph:gmatch(noSpaces) do
-      local long = wide(word)
-      if used > 0 and used + space + long > width then
-        lines[#lines + 1] = line
-        line, used = "", 0
-      end
-      while used == 0 and long > width do
-        local letters = lettersOf(word)
-        if #letters == 1 then
-          break
-        end
-        local fit = math.max(most(letters, function(some) return wide(some) <= width end), 1)
-        lines[#lines + 1] = parts.escape(table.concat(letters, "", 1, fit))
-        word = table.concat(letters, "", fit + 1)
-        long = wide(word)
-      end
-      line = line .. (used > 0 and " " or "") .. parts.escape(word)
-      used = used + (used > 0 and space or 0) + long
-    end
+  local space = wide({ text = "a a" }) - wide({ text = "aa" })
+  local lines, line, used, word = {}, "", 0, {}
+  local function endLine()
     lines[#lines + 1] = line
+    line, used = "", 0
   end
+  local function add(piece, long)
+    line, used = line .. styled(piece), used + long
+  end
+  local function cut(piece)
+    local letters = lettersOf(piece.text)
+    while letters[1] do
+      local function fits(some)
+        return used + wide({ text = some, style = piece.style }) <= width
+      end
+      local all = table.concat(letters)
+      local fit = fits(all) and #letters or most(letters, fits)
+      if fit == 0 and used > 0 then
+        endLine()
+      else
+        fit = math.max(fit, 1)
+        local first = { text = table.concat(letters, "", 1, fit), style = piece.style }
+        add(first, wide(first))
+        letters = { unpack(letters, fit + 1) }
+        if letters[1] then
+          endLine()
+        end
+      end
+    end
+  end
+  local function endWord()
+    if not word[1] then
+      return
+    end
+    local long = 0
+    for _, piece in ipairs(word) do
+      long = long + wide(piece)
+    end
+    if used > 0 and used + space + long > width then
+      endLine()
+    elseif used > 0 then
+      line, used = line .. " ", used + space
+    end
+    for _, piece in ipairs(word) do
+      if long > width then
+        cut(piece)
+      else
+        add(piece, wide(piece))
+      end
+    end
+    word = {}
+  end
+  local pieces = type(text) == "table" and text or { { text = tostring(text):gsub(spaces .. "$", "") } }
+  for _, piece in ipairs(pieces) do
+    for gap, token, ended in piece.text:gmatch("([ \t\r]*)([^ \t\r\n]*)(\n?)") do
+      if gap ~= "" then
+        endWord()
+      end
+      if token ~= "" then
+        word[#word + 1] = { text = token, style = piece.style }
+      end
+      if ended ~= "" then
+        endWord()
+        endLine()
+      end
+    end
+  end
+  endWord()
+  endLine()
   return table.concat(lines, "<br>"), #lines
 end
 
@@ -466,6 +522,10 @@ function parts.gauge(parent, box, options)
     local full = part and math.max(math.min(part, 1), 0) or 0
     parts.shown(fill, full * w >= 0.5)
     parts.place(fill, 0, text + 2, share(full), 9)
+  end
+
+  function gauge.tip(tip)
+    parts.tip(value, tip)
   end
 
   -- With no greatest value there is no bar, only the text.
