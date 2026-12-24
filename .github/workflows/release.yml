@@ -81,7 +81,8 @@ jobs:
         # see https://github.com/marketplace/actions/create-release
         if: steps.release.outputs.done != 'yes'
         with:
-          artifacts: "build/${{env.mfile_package}}.mpackage,version.txt"
+          # They are uploaded in this order up to the first error, so where the package is, version.txt is too.
+          artifacts: "version.txt,build/${{env.mfile_package}}.mpackage"
           artifactErrorsFailBuild: true
           allowUpdates: true
           body: |
