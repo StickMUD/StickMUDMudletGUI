@@ -415,6 +415,11 @@ function parts.notch(name, parent, box, fill, surface, id)
   return notch
 end
 
+-- How wide the notch of a button is, whose drawing is 9 by 30 and keeps its shape.
+function parts.notchWidth(high)
+  return math.ceil(high * 9 / 30)
+end
+
 -- A person on paper: black ink, by day and by night.
 function parts.portrait(parent, box, id)
   local portrait = parts.label(parent, id or "portrait", box, "page")
@@ -490,12 +495,14 @@ function parts.button(parent, box, options)
   local text, tip = options.text, options.tip
   local icon = options.icon
     and parts.icon(options.icon, button, { 0, 0, 10, 10 }, options.main and "on" or "ink", "icon")
-  if options.main then
-    parts.notch("button_notch", button, { "100%-9", 0, 9, "100%" }, "fill", options.surface or "raised", "notch")
-  end
+  local notch = options.main
+    and parts.notch("button_notch", button, { 0, 0, 10, 10 }, "fill", options.surface or "raised", "notch")
   function button.fit()
     local html = parts.escape(text)
-    local left, right = 0, options.main and 9 or 0
+    local left, right = 0, notch and parts.notchWidth(button:get_height()) or 0
+    if notch then
+      parts.place(notch, "100%-" .. right, 0, right, "100%")
+    end
     if icon then
       local side = math.max(math.min(math.floor(button:get_height()) - 8, 18), 1)
       left = side + (text and 6 or 0)

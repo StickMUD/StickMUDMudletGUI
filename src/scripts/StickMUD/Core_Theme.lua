@@ -179,7 +179,10 @@ local styles = {
   block = function(token) return label(c(token), c("ink")) end,
   icon = function(path) return picture("transparent", path) end,
   -- The end of a pennant: the picture is what is left of the banner, the background what lies behind it.
-  notch = function(detail) return picture(c(detail.surface), detail.path) end,
+  -- When it is a little wider than its picture, the gap must not be between the two.
+  notch = function(detail)
+    return picture(c(detail.surface), detail.path, "border: none; image-position: left center;")
+  end,
   -- By day the paper is so close to the page that only a line shows where the tile ends.
   portrait = function(path)
     local border = c(theme.mode == "day" and "line" or "paper")

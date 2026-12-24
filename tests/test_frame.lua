@@ -1358,6 +1358,22 @@ t.test("a button has a name, and a main one a notch in the color of what it sits
   t.has(notch, "background-color: " .. StickMUD.theme.color("field"))
 end)
 
+t.test("the notch of a main button is as high as the button, whatever its height", function()
+  local m = t.mudlet{}
+  local box = Geyser.Container:new({ name = "sm_box", x = 0, y = 0, width = 300, height = 100 })
+  local button = StickMUD.parts.button(box, { 0, 0, 200, 30 }, { text = "Go", main = true, id = "go" })
+  t.eq(m.widget("sm_box_go_notch").w, 9)
+  for high = 20, 60 do
+    StickMUD.parts.place(button, 10, 5, 200, high)
+    local notch = m.widget("sm_box_go_notch")
+    t.eq({ notch.x + notch.w, notch.y, notch.h }, { 210, 5, high })
+    -- The drawing is 9 by 30 and keeps its shape, so in less width it would be lower than the button.
+    t.ok(notch.w >= high * 9 / 30 and notch.w < high * 9 / 30 + 1, high .. " high, " .. notch.w .. " wide")
+    t.has(m.widget("sm_box_go").style, "padding: 3px " .. notch.w .. "px 0px 0px")
+  end
+  t.has(m.widget("sm_box_go_notch").style, "image-position: left center;")
+end)
+
 -- Each control, made at { 0, 0, 120, 30 } in a container of 300 by 100.
 local function controls(m)
   local parts = StickMUD.parts

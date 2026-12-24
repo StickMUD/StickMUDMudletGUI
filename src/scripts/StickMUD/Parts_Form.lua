@@ -15,7 +15,8 @@ function parts.form(parent, id, box)
 
   local function buttonWide(text, main)
     local html = parts.escape(text)
-    return parts.width(main and "<b>" .. html .. "</b>" or html, size) + (main and 33 or 24)
+    return parts.width(main and "<b>" .. html .. "</b>" or html, size) + 24
+      + (main and parts.notchWidth(buttonHigh()) or 0)
   end
 
   local function put(what, x, w)

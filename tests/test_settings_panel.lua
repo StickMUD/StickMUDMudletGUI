@@ -976,6 +976,17 @@ t.test("match: without the player's wish the window's color is never set", funct
   t.eq(set, 0)
 end)
 
+t.test("the words on the banner button have the same room at both sides at each text size", function()
+  local m = window("support")
+  for size = 10, 24 do
+    StickMUD.settings.set("textSize", { support = size })
+    m.advance(0)
+    local name = "sm_panel_support_form_page_patreon"
+    local button, notch = m.widget(name), m.widget(name .. "_notch")
+    t.eq(button.w - notch.w - StickMUD.parts.width("<b>Support on Patreon</b>", size), 24, size)
+  end
+end)
+
 -- ---- Room for it all --------------------------------------------------------------------------------------------
 
 t.test("everything has a name and stays inside, narrow and wide, with large text, by day and by night", function()
