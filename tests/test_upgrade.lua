@@ -520,6 +520,92 @@ t.test("a video that is streamed has no file, and is stopped too", function()
   t.eq(m.calls.purgeMediaCache, 1)
 end)
 
+-- What a step does before its error, if it does anything, is there to be cleaned away.
+local function breakStep(where, name, late)
+  local real = StickMUD[where][name]
+  StickMUD[where][name] = function(...)
+    if late then
+      real(...)
+    end
+    error("boom in " .. where .. "." .. name, 0)
+  end
+end
+
+local failed = "\nThe StickMUD GUI could not start. The details are in the Errors view of Mudlet's script editor.\n"
+
+local function playersOwn(system)
+  local m = t.mudlet{ width = 1100, bg = { 10, 20, 30 }, os = system }
+  setBorderSizes(0, 30, 10, 0)
+  return m
+end
+
+local function has(m)
+  return { m.borders().right, m.borders().bottom, m.main().wrap, m.main().background, #m.widgets(), m.timerCount(),
+    table.size(m.commands) }
+end
+
+local before = { 30, 10, 100, { 10, 20, 30, 255 }, 0, 0, 0 }
+
+t.test("when a step of the start fails, nothing stays on the screen and the player is told", function()
+  for _, case in ipairs({
+    { "settings", "load" }, { "cleanup134", "run" }, { "match", "start" }, { "match", "apply" }, { "state", "start" },
+    { "sound", "start" }, { "typing", "start" }, { "rail", "start" }, { "strip", "start" }, { "layout", "start" },
+    { "watch", "start" }, { "map", "start" }, { "panels", "start" }, { "moments", "start" }, { "rail", "draw" },
+    { "strip", "draw" }, { "phone", "start", "android" },
+  }) do
+    for _, late in ipairs({ false, true }) do
+      local note = table.concat({ case[1], case[2], tostring(late) }, " ")
+      local m = playersOwn(case[3])
+      breakStep(case[1], case[2], late)
+      m.raise("sysLoadEvent", true)
+      m.advance(2)
+      t.eq(has(m), before, note)
+      t.eq(StickMUD.app.running or false, false, note)
+      t.eq({ #m.main().echoes, m.main().echoes[1].text }, { 1, failed }, note)
+      t.eq(#m.debug, 1, note)
+      t.has(m.debug[1], "boom in " .. case[1] .. "." .. case[2])
+      m.raise("sysUninstallPackage", "StickMUD")
+      t.ok(StickMUD == nil, note)
+    end
+  end
+end)
+
+t.test("when a step of the stop fails, the others still run", function()
+  for _, case in ipairs({
+    { "moments", "stop" }, { "parts", "closePopup" }, { "chat", "stop" }, { "typing", "stop" }, { "watch", "stop" },
+    { "map", "stop" }, { "panels", "stop" }, { "rail", "stop" }, { "strip", "stop" }, { "sound", "stop" },
+    { "state", "stop" }, { "layout", "stop" }, { "match", "stop" }, { "settings", "stop" }, { "phone", "stop", "ios" },
+  }) do
+    local where, name, system = unpack(case)
+    local m = playersOwn(system)
+    m.raise("sysInstallPackage", "StickMUD", "/x")
+    StickMUD.settings.set("matchGame", true)
+    m.advance(2)
+    t.ok(m.borders().bottom ~= 10)
+    -- The step does its own work: all that the others do is looked at.
+    breakStep(where, name, true)
+    m.raise("sysUninstallPackage", "StickMUD")
+    t.eq(has(m), before, where)
+    t.eq(m.handlerCount(), 0, where)
+    t.ok(StickMUD == nil, where)
+    t.eq(#m.debug, 1, where)
+    t.has(m.debug[1], "boom in " .. where)
+  end
+end)
+
+t.test("a widget that would not go keeps none of the others", function()
+  local m = playersOwn()
+  m.raise("sysInstallPackage", "StickMUD", "/x")
+  Geyser.windowList.sm_rail.delete = function() error("stuck", 0) end
+  m.raise("sysUninstallPackage", "StickMUD")
+  for _, widget in ipairs(m.widgets()) do
+    t.has(widget.name, "sm_rail")
+  end
+  t.eq({ m.borders().right, m.borders().bottom }, { 30, 10 })
+  t.ok(StickMUD == nil)
+  t.has(m.debug[1], "stuck")
+end)
+
 -- ---- On a phone -------------------------------------------------------------------------------------------------
 
 local function phone(m)

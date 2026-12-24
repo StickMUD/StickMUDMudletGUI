@@ -52,6 +52,15 @@ local function addCommands()
   end
 end
 
+-- One step that fails must not keep the next ones from what they give back to the player.
+local function attempt(step, ...)
+  local done, problem = pcall(step, ...)
+  if not done then
+    debugc("StickMUD: " .. tostring(problem))
+  end
+  return done
+end
+
 local function deleteWidgets()
   local ours = {}
   for name, widget in pairs(Geyser.windowList) do
@@ -60,7 +69,7 @@ local function deleteWidgets()
     end
   end
   for _, widget in ipairs(ours) do
-    widget:delete()
+    attempt(widget.delete, widget)
   end
 end
 
@@ -74,8 +83,7 @@ local function deleteOldFiles()
   end
 end
 
-function app.start(afterReset)
-  app.stop()
+local function start(afterReset)
   settings.load()
   StickMUD.cleanup134.run()
   if phone.here() then
@@ -140,40 +148,36 @@ end
 
 function app.stop()
   if phone.running then
-    phone.stop()
+    attempt(phone.stop)
     deleteWidgets()
   end
-  if not app.running then
-    settings.stop()
-    return
+  if app.running then
+    app.running = false
+    for _, id in ipairs(app.handlers) do
+      killAnonymousEventHandler(id)
+    end
+    for id in pairs(app.commands) do
+      removeCommand(id)
+    end
+    app.handlers, app.commands = {}, {}
+    bus.off("app")
+    timers.stop("app")
+    drawer.id = nil
+    for _, step in ipairs({ moments.stop, parts.closePopup, chat.stop, typing.stop, watch.stop, map.stop, panels.stop,
+      rail.stop, strip.stop, sound.stop, state.stop, layout.stop, match.stop, deleteWidgets }) do
+      attempt(step)
+    end
+    setProfileStyleSheet("")
   end
-  app.running = false
-  for _, id in ipairs(app.handlers) do
-    killAnonymousEventHandler(id)
+  attempt(settings.stop)
+end
+
+function app.start(afterReset)
+  app.stop()
+  if not attempt(start, afterReset) then
+    app.stop()
+    echo("main", "\nThe StickMUD GUI could not start. The details are in the Errors view of Mudlet's script editor.\n")
   end
-  for id in pairs(app.commands) do
-    removeCommand(id)
-  end
-  app.handlers, app.commands = {}, {}
-  bus.off("app")
-  timers.stop("app")
-  drawer.id = nil
-  moments.stop()
-  parts.closePopup()
-  chat.stop()
-  typing.stop()
-  watch.stop()
-  map.stop()
-  panels.stop()
-  rail.stop()
-  strip.stop()
-  sound.stop()
-  state.stop()
-  layout.stop()
-  match.stop()
-  settings.stop()
-  deleteWidgets()
-  setProfileStyleSheet("")
 end
 
 -- These stay for as long as the package is installed. Running this script again must not add them again, and after
