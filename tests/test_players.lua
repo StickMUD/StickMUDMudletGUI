@@ -628,7 +628,7 @@ t.test("Find, Invite and More send their commands", function()
   local m = window()
   m.receive("Room.Players", { { name = "bob", fullname = "Bob the mage" } })
   card(m)
-  t.eq({ said(m, "find"), said(m, "invite"), said(m, "more") }, { "Find", "Invite", "More" })
+  t.eq({ said(m, "find"), said(m, "invite"), said(m, "more") }, { "Find (28 sp)", "Invite", "More" })
   t.eq(m.widget(on("find")).tooltip, "Find (costs 28 spell points)")
   t.eq(m.widget(on("invite")).tooltip, "Ask Bob to join your party")
   t.eq(m.widget(on("more")).tooltip, "See all that the game tells about Bob")
@@ -637,6 +637,27 @@ t.test("Find, Invite and More send their commands", function()
   end
   t.eq(sent(m), { "\\where bob", "\\party invite bob", "\\finger bob" })
   t.ok(visible(m, on("name")))
+end)
+
+t.test("the button of Find names the price when it has the room for it", function()
+  local seen = {}
+  for _, size in ipairs({ 14, 17, 20, 24 }) do
+    for _, near in ipairs({ true, false }) do
+      local m = window()
+      StickMUD.settings.set("textSize", { players = size })
+      m.receive("Room.Players", near and { { name = "bob", fullname = "Bob the mage" } } or {})
+      open(m, "bob")
+      local label = m.widget(on("find"))
+      local wide = StickMUD.parts.width("<b>Find (28 sp)</b>", size)
+      t.eq(said(m, "find"), wide + 8 <= label.w and "Find (28 sp)" or "Find", size .. " " .. tostring(near))
+      seen[said(m, "find")] = true
+      t.eq(label.tooltip, "Find (costs 28 spell points)")
+    end
+  end
+  t.ok(seen["Find (28 sp)"])
+  local m = window(nil, { row("bob", 40, "elf", "mage") })
+  open(m, "bob")
+  t.eq(said(m, "find"), "Find", "it is free")
 end)
 
 t.test("Find is there only for whom the game would find, and tells the true price", function()

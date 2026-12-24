@@ -176,7 +176,7 @@ local function mayInvite(key)
   return false
 end
 
-local function actions(self)
+local function actions(self, wide)
   local made, key = {}, self.key
   local function add(id, text, tip, command)
     made[#made + 1] = { id = id, text = text, tip = tip, command = command }
@@ -186,6 +186,7 @@ local function actions(self)
     if cost then
       add("find", "Find", cost == 0 and "Find (free)" or string.format("Find (costs %d spell point%s)", cost,
         cost == 1 and "" or "s"), "where " .. key)
+      made[1].price = cost > 0 and string.format("Find (%d sp)", cost) or nil
     end
     if mayInvite(key) then
       add("invite", "Invite", "Ask " .. self.name .. " to join your party", "party invite " .. key)
@@ -193,6 +194,10 @@ local function actions(self)
   end
   if self.valid and (self.player or state.met[key]) then
     add("more", "More", "See all that the game tells about " .. self.name, "finger " .. key)
+  end
+  local find = made[1]
+  if find and find.price and parts.width("<b>" .. find.price .. "</b>", self.size) + 8 <= math.floor(wide / #made) then
+    find.text = find.price
   end
   return made
 end
@@ -404,7 +409,7 @@ local function draw(self)
   end
   -- The box stays once it is there. Without it the rest of a tell would go to the game as a command.
   local writes = self.input or self.player and self.valid and not self.own and not tellWords[self.key]
-  local buttons = actions(self)
+  local buttons = actions(self, wide)
   local above = list[1] and 14 or 0
   local tellHigh = writes and above + drawTell(self, nil, wide) or 0
   local buttonsHigh = buttons[1] and math.floor(self.size * 1.4) + 18 or 0
