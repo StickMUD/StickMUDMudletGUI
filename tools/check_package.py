@@ -16,6 +16,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MOST_BYTES = 8 * 1024 * 1024
+# The build puts the package's name and version in their place.
+TOKENS = ("__PKGNAME__", "__VERSION__")
 
 
 def read(file):
@@ -56,8 +58,9 @@ def xml_problems(text, root):
             if [name for name in has if name in listed] != [name for name in listed if name in has]:
                 found.append(f"has its {folder} in another order than {file.relative_to(root)}, or one twice")
         found += [f"has the {kind.lower()} {name}, which is not in src/{folder}" for name in has if name not in wanted]
-        if kind == "Script":
-            found += [f"has nothing in the script {name}" for name, script in items if not script.strip()]
+        found += [f"has nothing in the {kind.lower()} {name}" for name, script in items if not script.strip()]
+        found += [f"still has {token} in the {kind.lower()} {name}" for name, script in items for token in TOKENS
+                  if token in script]
     return found
 
 
