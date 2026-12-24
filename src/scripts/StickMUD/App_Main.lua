@@ -83,6 +83,12 @@ function app.start(afterReset)
     deleteOldFiles()
     return
   end
+  -- Mudlet before 5.1 has none of the functions for screen readers. 134's files stay for the start in a newer one.
+  if not Geyser.Label.setAccessibleRole then
+    echo("main", "\nThis StickMUD GUI needs Mudlet 5.1 or newer, and this is Mudlet " .. getMudletVersion("string")
+      .. ". You can get the newest one at https://www.mudlet.org/download\n")
+    return
+  end
   app.running = true
   match.start()
   chooseTheme()

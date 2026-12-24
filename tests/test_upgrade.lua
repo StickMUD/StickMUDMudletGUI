@@ -246,6 +246,24 @@ t.test("cleaning up counts the widgets that would not go", function()
   t.eq(StickMUD.cleanup134.run(), 0)
 end)
 
+t.test("a Mudlet older than 5.1 gets an empty window and is told why, and 134's files wait for a newer one", function()
+  local prefs = t.home .. "/Content_Preferences.lua"
+  local m = with134({ files = { [prefs] = { ["GUI.ChatAllConsole"] = { fontSize = 18 } } } })
+  for _, name in ipairs({ "setAccessibleName", "setAccessibleRole", "setLiveRegion" }) do
+    Geyser.Label[name] = nil
+  end
+  getMudletVersion = function() return "5.0.2" end
+  offer(m)
+  t.eq(m.takeErrors(), {})
+  t.eq(old(m), {})
+  t.eq(named(m, "^sm_"), {})
+  t.eq(m.borders(), { top = 0, right = 0, bottom = 0, left = 0 })
+  t.eq(count(m.main().text, "This StickMUD GUI needs Mudlet 5.1 or newer, and this is Mudlet 5.0.2."), 1)
+  t.ok(m.files[prefs])
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq(m.takeErrors(), {})
+end)
+
 t.test("without 134 the clean-up touches nothing", function()
   local m = t.mudlet{}
   local updates = 0
