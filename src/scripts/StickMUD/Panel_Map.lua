@@ -316,9 +316,9 @@ function panel:draw()
   end
 end
 
--- Mudlet's own answer to its Map button is a second window that takes the map away from the panel. It forgets this
--- choice with the session. After a profile reset it still has ours, but no handler is left for it. The same choice by
--- another package cannot be told from ours then, and is taken over.
+-- Mudlet's own answer to its Map button would hide the map in our panel, or open a second one that takes it away. It
+-- forgets this choice with the session. After a profile reset it still has ours, but no handler is left for it. The
+-- same choice by another package cannot be told from ours then, and is taken over.
 function map.start(afterReset)
   map.stop()
   -- Mudlet's map outlives an update, but our fonts do not: they go with the old package and come back with the new one.
@@ -331,7 +331,21 @@ function map.start(afterReset)
   end
 end
 
--- Nothing can delete Mudlet's map, so it has to be hidden before the panel is deleted.
+-- Nothing can delete Mudlet's map, and without the GUI Mudlet's Map button only shows and hides it. So it is left hidden
+-- at a size that can be used. Geyser hides it by making it 0 by 0, but what gets another parent is hidden as it is.
+local function leave()
+  map.widget:hide()
+  map.widget = nil
+  local wide, high = getMainWindowSize()
+  local x, y = math.floor(wide * 0.6), math.floor(high * 0.05)
+  if createMapper("main", x, y, math.floor(wide * 0.35), math.floor(high * 0.45)) then
+    createScrollBox("main", "sm_map_away", 0, 0, 10, 10)
+    setWindow("sm_map_away", "mapper", 0, 0, false)
+    setWindow("main", "mapper", x, y, false)
+    deleteScrollBox("sm_map_away")
+  end
+end
+
 function map.stop()
   timers.stop("map")
   if map.handler then
@@ -343,8 +357,7 @@ function map.stop()
   end
   map.wanted, map.lost = nil, nil
   if map.widget then
-    map.widget:hide()
-    map.widget = nil
+    leave()
     paint(theme.mudletMap.ground, theme.mudletMap.lines)
   end
 end

@@ -148,7 +148,7 @@ return function(world)
     return create("createCommandLine", "commandline", { ... }, 0)
   end
 
-  -- One map to a profile. It is hidden by making it 0 by 0, and nothing can delete it.
+  -- One map to a profile, and nothing can delete it. This always shows it, if only 0 by 0.
   function api.createMapper(...)
     local args = { ... }
     local parent = "main"
@@ -170,7 +170,7 @@ return function(world)
       world.widgets.mapper = map
     end
     map.x, map.y, map.w, map.h = args[1], args[2], args[3], args[4]
-    map.shown = map.w > 0 or map.h > 0
+    map.shown = true
     return true
   end
 
@@ -370,10 +370,9 @@ return function(world)
     if not widget or widget.kind == "container" then
       return nil, string.format("element '%s' not found", name)
     end
+    -- Qt hides what gets another parent.
+    widget.shown = show ~= false or widget.shown and widget.window == window
     widget.window, widget.x, widget.y, widget.z = window, x or 0, y or 0, onTop()
-    if show ~= false then
-      widget.shown = true
-    end
     return true
   end
 

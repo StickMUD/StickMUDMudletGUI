@@ -308,10 +308,42 @@ t.test("Mudlet's own Map button brings our map up, and opens no second one", fun
   m.advance(0)
   t.ok(visible(m, "sm_map") and visible(m, "sm_drawer"))
   StickMUD.app.stop()
-  t.eq(getConfig("mapperButton"), "default")
-  m.pressMapButton()
-  t.ok(m.toolbarMap(), "without the GUI it is Mudlet's again")
+  t.eq(getConfig("mapperButton"), "default", "without the GUI it is Mudlet's again")
   t.eq(m.calls.setConfig, 2)
+end)
+
+-- Mudlet's button only shows and hides the map that is in the main window, and nothing can take that away.
+t.test("after an uninstall Mudlet's Map button shows a map that can be used, and hides it", function()
+  for _, front in ipairs({ "map", "room", "nothing" }) do
+    local m = window()
+    if front == "nothing" then
+      mode(m, "quiet")
+    else
+      StickMUD.panels.show(front)
+      m.advance(0)
+    end
+    m.raise("sysUninstallPackage", "StickMUD")
+    m.advance(1)
+    t.eq(m.widgets(), {}, "the map waits until the player asks for it")
+    m.pressMapButton()
+    local map = m.widgets()[1]
+    t.ok(map and map.visible and map.window == "main", front)
+    t.ok(map.w >= 300 and map.h >= 200, map.w .. "x" .. map.h)
+    local w, h = getMainWindowSize()
+    t.ok(inside(map, { x = 0, y = 0, w = w, h = h }))
+    m.pressMapButton()
+    t.eq(m.widgets(), {})
+  end
+end)
+
+t.test("a map that Mudlet's button brought back goes into the panel of the next GUI", function()
+  local m = window()
+  StickMUD.app.stop()
+  m.pressMapButton()
+  t.ok(m.widgets()[1].visible)
+  m.start()
+  m.advance(0)
+  t.ok(visible(m, "sm_map") and inside(m.widget("sm_map"), m.widget("sm_panel_map")))
 end)
 
 t.test("what another package made of the Map button stays", function()

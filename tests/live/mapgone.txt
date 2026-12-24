@@ -1,0 +1,72 @@
+# Mudlet's own Map button after the GUI is gone, and the map in the panel after an update. Mudlet tells no script how
+# large its map is, so its painting is counted, and clicks inside and beside the place where it has to be. For 1440x900
+# with LIVE_INI="toolBarVisibility=2", which puts the button at 602 54. Needs build/next.mpackage (see videogone.txt).
+do uninstallPackage("generic_mapper")
+gui StickMUD
+wait 1
+lua rooms.lua
+gmcp Room.Info {"num": 112, "name": "Myth Street 112", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116}}
+do paints, presses = 0, 0 registerAnonymousEventHandler("sysMapWindowMousePressEvent", function() presses = presses + 1 end) registerMapInfo("Probe", function() paints = paints + 1 return "probe" end) enableMapInfo("Probe") function liveMap(words, seen, clicks) local was = { painted = paints > 0, clicks = presses } paints, presses = 0, 0 updateMap() assert(was.painted == seen and was.clicks == clicks, words .. ": " .. yajl.to_string(was)) return words end
+wait 1
+do paints = 0 updateMap() return { getMainWindowSize() }
+press 1200 200
+wait 1
+do return liveMap("in the panel", true, 1)
+
+gui next
+wait 2
+do paints = 0 updateMap() return getPackageInfo("StickMUD").version
+press 1200 200
+wait 1
+do return liveMap("in the panel after an update", true, 1)
+
+do uninstallPackage("StickMUD") return { getConfig("mapperButton"), getBorderSizes() }
+wait 1
+do paints = 0 updateMap()
+press 1200 300
+wait 1
+do return liveMap("hidden after the uninstall", false, 0)
+press 602 54
+wait 1
+do return { "painted when shown", paints }
+do paints, presses = 0, 0 updateMap()
+press 1200 300
+wait 1
+do return liveMap("shown by the button", true, 1)
+# Its corners, then beside each edge: it is 504 by 366, and begins at 864 125 of the window.
+press 872 135
+press 1360 135
+wait 1
+do return liveMap("inside its upper corners", true, 2)
+press 856 300
+press 1376 300
+press 1200 117
+press 1200 500
+wait 1
+do return liveMap("beside each edge", true, 0)
+shot shown
+press 602 54
+wait 1
+do paints, presses = 0, 0 updateMap()
+press 1200 300
+wait 1
+do return liveMap("hidden by the button", false, 0)
+press 602 54
+wait 1
+do paints, presses = 0, 0 updateMap()
+press 1200 300
+wait 1
+do return liveMap("and shown again", true, 1)
+
+# A GUI that comes back takes it into its panel
+gui StickMUD
+wait 2
+gmcp Room.Info {"num": 113, "name": "Myth Street 113", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116}}
+do paints, presses = 0, 0 updateMap() return { getConfig("mapperButton"), getPackageInfo("StickMUD").version }
+press 1200 200
+wait 1
+do return liveMap("in the panel of the next GUI", true, 1)
+do paints, presses = 0, 0 updateMap()
+press 900 300
+wait 1
+do return liveMap("and not where the button had it", true, 0)

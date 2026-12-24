@@ -488,11 +488,13 @@ function t.mudlet(options)
     world.mapWindow = open ~= false
   end
 
-  -- The Map button on Mudlet's toolbar, and "Show map" in its menu. Mudlet's own answer is a second window for the
-  -- map, which takes the map from the panel, and which no script can see or close.
+  -- The Map button on Mudlet's toolbar, and "Show map" in its menu. Mudlet's own answer shows or hides the map in the
+  -- main window, of whatever size it is. Without one it is a window that no script can see or close.
   function m.pressMapButton()
     if world.mapperButton == "scripted" then
       world.raise("sysMapperButtonAction")
+    elseif world.mapperButton == "default" and world.widgets.mapper then
+      world.widgets.mapper.shown = not world.widgets.mapper.shown
     elseif world.mapperButton == "default" then
       world.toolbarMap = true
     end
@@ -557,6 +559,7 @@ function t.mudlet(options)
       x, y, visible = x + outside.x, y + outside.y, visible and outside.visible
     end
     local isMap = widget.kind == "mapper"
+    visible = visible and not (isMap and (widget.w <= 0 or widget.h <= 0))
     return {
       name = isMap and world.mapOwner or widget.name, kind = (widget.type or widget.kind):lower(),
       x = x, y = y, w = widget.w or 0, h = widget.h or 0, z = widget.z, visible = visible, window = widget.window,
@@ -578,7 +581,7 @@ function t.mudlet(options)
   function m.widgets()
     local list = {}
     for _, widget in pairs(world.widgets) do
-      if widget.kind ~= "main" and (widget.kind ~= "mapper" or world.mapOwner or widget.shown) then
+      if widget.kind ~= "main" and (widget.kind ~= "mapper" or world.mapOwner or look(widget).visible) then
         list[#list + 1] = look(widget)
       end
     end

@@ -33,6 +33,7 @@ there was a Lua error, or when something a script looks for is not there. Only f
 | `mapwindow.txt` | the map open in Mudlet's own window at the start |
 | `mapbutton.txt` | the Map button on Mudlet's toolbar while the GUI runs, in each layout |
 | `mapbuttonfirst.txt` | that button pressed before the GUI is there |
+| `mapgone.txt` | that button after an uninstall, and the map in the panel after an update and in the next GUI |
 | `video.txt` | a video from start to end, and what can happen during it |
 | `videodrop.txt` | the connection drops during a video |
 | `again.txt` | the same video asked for again, and one that repeats, while the player looks at the map |
@@ -73,8 +74,8 @@ The stand-in game serves them at `http://127.0.0.1:4178/files/`.
 - `bell.wav`: any short sound. `everything.txt` needs it and `clip5.mp4`.
 - `mudlet-mapper.xml`: the mapper that Mudlet installs for StickMUD, from `src/` of Mudlet's source.
 
-`LIVE_INI=toolBarVisibility=2` shows Mudlet's toolbar, which the two scripts for its Map button need. The word `press`
-clicks a point of the window, so those two are for 1440x900.
+`LIVE_INI=toolBarVisibility=2` shows Mudlet's toolbar, which the three scripts for its Map button need. The word `press`
+clicks a point of the window, so those three are for 1440x900.
 
 With that mapper `map.txt` ends with 1. For a room without a number, as in the wilderness, the mapper itself raises
 errors (`mmp.centerRoominfo`, `mmp.speedwalking`), also after this package is uninstalled.
@@ -110,10 +111,14 @@ Worth knowing:
 
 ## Mudlet's Map button
 
-The button on Mudlet's toolbar, "Show map" in its menu and their shortcut open a second window for the map. That window
-takes the map away from the panel, and no script can see or close it. While the GUI runs they bring up our Map panel
-instead: `setConfig("mapperButton", "scripted")` makes Mudlet raise `sysMapperButtonAction`. Mudlet forgets that with
-the session, and the GUI sets it back when it stops.
+The button on Mudlet's toolbar, "Show map" in its menu and their shortcut show or hide the map that is in the main
+window. When there is none they open a second window for it, which no script can see or close, and which takes the map
+away from a panel that comes later. While the GUI runs they bring up our Map panel instead:
+`setConfig("mapperButton", "scripted")` makes Mudlet raise `sysMapperButtonAction`. Mudlet forgets that with the
+session, and the GUI sets it back when it stops.
+
+Mudlet keeps the map that was in the panel until it is closed, so after an uninstall the button shows and hides that
+one. The GUI leaves it hidden, in the upper right of the main window. `mapgone.txt` shows it.
 
 A window that was opened before the GUI started stays. The panel then says so and offers "Bring it here". After that the
 panel has the live map, and the window, if it is still open, stands still until the player closes it.
