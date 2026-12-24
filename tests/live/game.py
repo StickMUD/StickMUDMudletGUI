@@ -27,11 +27,12 @@ comment.
     press <x> <y>           clicks that point of the window with the mouse, counted from the corner of its title bar.
                             The real mouse stays where it is.
     type <words>            types into that Mudlet with the keyboard; \\n is Enter
-    shot <name>             takes a picture of the window: <name>.png in the --out folder. None while the screen is locked.
+    shot <name>             takes a picture of the window: <name>.png in the --out folder. None while the screen is
+                            locked.
     drop                    ends the connection
     back                    waits until Mudlet has connected again (a script calls reconnect() before the drop)
-    gui <name>              offers build/<name>.mpackage and waits for it. In a script with this word StickMUD.mpackage is not
-                            offered first, so it can start with 134 and then upgrade.
+    gui <name>              offers build/<name>.mpackage and waits for it. In a script with this word StickMUD.mpackage
+                            is not offered first, so it can start with 134 and then upgrade.
     hand                    installs build/StickMUD.mpackage as a player does with a file. Not offered first either.
 
 Everything Mudlet sends goes to sent.log. Ends with 1 if there was a Lua error, or a line could not be played.

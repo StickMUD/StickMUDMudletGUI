@@ -5,10 +5,15 @@
 
 `run.sh` makes a new profile, starts Mudlet with it and plays a script to it. Pictures and logs land in
 `build/live/<script>-<size>-<day|night>/`. The words a script can use are at the top of `game.py`. It ends with 1 when
-there was a Lua error. Only for macOS, as it uses `screencapture`, which takes no pictures while the screen is locked.
+there was a Lua error, or when something a script looks for is not there. Only for macOS, as it uses `screencapture`.
 
 | Script | Shows |
 |---|---|
+| `everything.txt` | all panels and icons, and every message with its example from `fixtures.lua`: what it says is found on the screen |
+| `crowd.txt` | 60 players, 20 effects, 50 things carried and 50 in the room with 20 people, a party of 8, a long chat: nobody left out, nothing cut or covered. Also for 1000x700 |
+| `empty.txt` | what the game sends when there is nothing, at the sign-in and after all was full |
+| `reconnect.txt` | the connection drops in a fight and another character signs in: nothing of the first one stays |
+| `speed.txt` | how long an update of the vitals takes, with little data and with much, and what is done while nothing happens |
 | `first.txt` | the frame in each mode |
 | `chat.txt` | each tab, times, text sizes, strange texts, a party that comes and goes |
 | `chatclick.txt` | real clicks on a name, "reply" and a tab, and typing after each |
@@ -40,8 +45,12 @@ there was a Lua error. Only for macOS, as it uses `screencapture`, which takes n
 | `phone.txt` | 134's bar and ours in a Mudlet that is told it runs on a phone |
 | `stage2.txt` | what a script can do with a video: pause, go on, volume, stop; and that it cannot with the game's |
 
-`labels.lua` reads back every label of the card and of the panels but Map, Watch, Room, Bag and Chat, with its place, and
-names what is cut or covered. So their scripts tell much also while the screen is locked: take the `shot` lines out then.
+While the screen is locked there are no pictures, so `shot` says so and the script goes on. A video then plays, but does
+not come to its end.
+
+`probe.lua` and `labels.lua` read the window back without a picture, for the words `see`, `unseen`, `nowhere`, `tidy` and
+`read`. `labels.lua` gives every label with its place, and names what is cut or covered.
+Run by itself it leaves out Map, Watch, Room, Bag and Chat; `tidy` looks at the one panel it is given.
 `card.txt` is also for 800x600.
 
 `left.lua` tells what is in Mudlet at that moment, for the scripts from `upgrade.txt` on: borders, widgets of ours and of
@@ -58,7 +67,7 @@ The stand-in game serves them at `http://127.0.0.1:4178/files/`.
 
 - `clip5.mp4` and `clip20.mp4`: test videos of 5 and 20 seconds, 1280x720, H.264 and AAC. A frame counter in the
   picture shows whether a video went on or began again.
-- `bell.wav`: any short sound.
+- `bell.wav`: any short sound. `everything.txt` needs it and `clip5.mp4`.
 - `mudlet-mapper.xml`: the mapper that Mudlet installs for StickMUD, from `src/` of Mudlet's source.
 
 `LIVE_INI=toolBarVisibility=2` shows Mudlet's toolbar, which the two scripts for its Map button need. The word `press`
@@ -78,7 +87,7 @@ Tried on 23 December 2026 with `video.txt`, `videodrop.txt` and `stage2.txt`. Wi
 | Does the sound go on when the label is hidden? | The video plays on: the counter had moved on when the label was shown again, and the end came on time. That the sound is heard meanwhile was not checked by ear. |
 | And when the connection drops? | It plays on to its end. |
 | And when the GUI goes: stopped, updated or uninstalled? | The GUI ends it with `purgeMediaCache()`, `sysMediaFinished` comes at once, and the game can ask for the same video again. Without that it would play on unseen to its end. |
-| Can a script pause, stop or change a video **of the game**? | `pauseVideos`, `stopVideos` and `getPlayingVideos` know only the videos that a script started. `purgeMediaCache()` ends all that plays, sounds and music too, and deletes the media folder, so the GUI puts that folder aside for the call. The game can, with `Client.Media.Pause` and `Client.Media.Stop` (read in Mudlet's source, not tried). |
+| Can a script pause, stop or change a video **of the game**? | `pauseVideos`, `stopVideos` and `getPlayingVideos` know only the videos that a script started. `purgeMediaCache()` ends all that plays, sounds and music too, and deletes the media folder, so the GUI puts that folder aside for the call. The game can: `Client.Media.Stop` with the type and the key ends it, as `everything.txt` shows. `Client.Media.Pause` is only read in Mudlet's source, not tried. |
 
 The rest is for a video that a script started with `playVideoFile`:
 

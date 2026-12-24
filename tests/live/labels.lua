@@ -1,5 +1,6 @@
--- livePlace names one panel or the strip to look at. Without it: what the labels of some panels and of the open popup show, from the top: place, room, words. "wrong" names what a
--- picture would show as cut or as lying over something else, by the size Mudlet itself gives for each text.
+-- What the labels of some panels and of the open popup show, from the top: place, room, words. livePlace names one
+-- panel or the strip to look at in place of those. "wrong" names what a picture would show as cut or as lying over
+-- something else, by the size Mudlet itself gives for each text.
 local shown, wrong = {}, {}
 
 -- What is in a scroll box counts from the box and may be out of sight, so each box is a list of its own.
@@ -55,8 +56,8 @@ local places = {}
 if livePlace == "strip" then
   places[1] = { "strip", StickMUD.strip.box }
 end
-for _, id in ipairs(livePlace and { livePlace } or { "character", "effects", "skills", "players", "party", "events", "help", "sound",
-  "support", "settings" }) do
+for _, id in ipairs(livePlace and { livePlace } or { "character", "effects", "skills", "players", "party", "events",
+  "help", "sound", "support", "settings" }) do
   if StickMUD.panels.defs[id] and StickMUD.panels.isVisible(id) then
     places[#places + 1] = { id, StickMUD.panels.defs[id].box }
   end
