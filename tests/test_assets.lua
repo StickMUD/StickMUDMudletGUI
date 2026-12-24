@@ -271,7 +271,21 @@ t.test("the text font has figures as high as capitals, and is whole after the ch
 end)
 
 t.test("the art says whose it is", function()
-  t.eq(read(root .. "/src/resources/art/NOTICE.md"):sub(1, 25), "DRAFT, Michael to confirm")
+  local notice = read(root .. "/src/resources/art/NOTICE.md")
+  t.eq(notice:match("^[^\n]*"), "# The pictures in this folder")
+  t.has(notice, "belong to StickMUD Entertainment, LLC")
+end)
+
+t.test("each text on the licenses has all the icons under MIT, and the pictures and fonts not", function()
+  for _, name in ipairs({ "README.md", "CREDITS.md", "LICENSE" }) do
+    local text = read(root .. "/" .. name):gsub("%s+", " ")
+    t.has(text, "the mark and the signs of the five realms")
+    t.has(text, name == "LICENSE" and "It does not cover the pictures" or "not under the MIT License")
+    t.has(text, name == "LICENSE" and "or the fonts" or "SIL Open Font License 1.1")
+    for _, word in ipairs({ "website", "except", "exception" }) do
+      t.ok(not text:find(word, 1, true), name .. " says " .. word)
+    end
+  end
 end)
 
 t.test("the resources stay under 8 MB", function()

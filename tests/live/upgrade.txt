@@ -40,6 +40,7 @@ gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "
 gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": ["shop"], "name": "Market square", "num": 22, "area": "City of Eidolon"}
 wait 1
 lua left.lua
+do assert(not table.concat(getLines("main", 0, getLineCount("main") + 1), "\n"):find("Restart Mudlet", 1, true), "it asks for a restart") return "no line about a restart"
 shot new
 do raiseEvent("sysWindowResizeEvent", 1000, 800, "main") return getBorderSizes()
 gui next

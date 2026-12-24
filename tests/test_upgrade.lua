@@ -212,8 +212,18 @@ t.test("the video that 134 showed is stopped", function()
   t.eq(m.calls.purgeMediaCache, 1)
 end)
 
-t.test("the restart line comes once, when something is left", function()
+t.test("no restart line comes when every panel of 134 is gone, whatever else it leaves", function()
   local m = with134()
+  t.ok(GUI.ScrollStyle)
+  offer(m)
+  m.advance(5)
+  t.eq(old(m), {})
+  t.eq(count(m.main().text, restartLine), 0)
+end)
+
+t.test("the restart line comes once, when a panel of 134 would not go", function()
+  local m = with134()
+  GUI.BoxGold.delete = function() error("stuck", 0) end
   offer(m)
   t.eq(count(m.main().text, restartLine), 1)
   m.advance(3)
@@ -224,7 +234,7 @@ t.test("the restart line comes once, when something is left", function()
   t.eq(count(m.main().text, restartLine), 1)
 end)
 
-t.test("cleaning up counts what is left: the scroll bars' style, and a widget that would not go", function()
+t.test("cleaning up counts the widgets that would not go", function()
   local m = with134()
   t.ok(StickMUD == nil)
   m.loadScripts()
@@ -234,13 +244,6 @@ t.test("cleaning up counts what is left: the scroll bars' style, and a widget th
   t.eq(old(m), {})
   t.eq(named(m, "^GUI%.Box"), { "GUI.BoxGold" })
   t.eq(StickMUD.cleanup134.run(), 0)
-end)
-
-t.test("nothing is left of a 134 that did not touch the scroll bars, so no line comes", function()
-  local m = with134()
-  GUI.ScrollStyle = nil
-  offer(m)
-  t.eq(count(m.main().text, restartLine), 0)
 end)
 
 t.test("without 134 the clean-up touches nothing", function()

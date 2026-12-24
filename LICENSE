@@ -22,6 +22,6 @@ SOFTWARE.
 
 ---
 
-This license covers the code, and the icons in src/resources/icons except mark.svg, fire.svg, water.svg, earth.svg,
-wind.svg and spirit.svg. It does not cover the pictures in src/resources/art or the fonts in src/resources/fonts, which
-have their own licenses beside them. CREDITS.md has the details.
+This license covers the code, and the icons in src/resources/icons with the mark and the signs of the five realms. It
+does not cover the pictures in src/resources/art or the fonts in src/resources/fonts, which have their own licenses
+beside them. CREDITS.md has the details.

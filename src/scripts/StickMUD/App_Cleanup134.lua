@@ -127,7 +127,7 @@ local function ran()
     or GUI.ScrollStyle ~= nil and type(on_content_box_press) == "function")
 end
 
--- Takes a version up to 134 off the screen when it ran in this session, and answers how much of it would not go.
+-- Takes a version up to 134 off the screen when it ran in this session, and answers how many widgets would not go.
 function cleanup134.run()
   if not ran() then
     return 0
@@ -149,8 +149,9 @@ function cleanup134.run()
   if isWidget(GUI.MapperConsole) then
     GUI.MapperConsole:hide()
   end
-  -- 134 set a style for all of Mudlet's scroll bars. To take it back would take the player's own along.
-  local left = GUI.ScrollStyle and 1 or 0
+  -- 134 also set a style for all of Mudlet's scroll bars. It stays until a restart: to take it back would take the
+  -- player's own along.
+  local left = 0
   for _, widget in ipairs(widgets()) do
     if there(widget) and not pcall(widget.delete, widget) then
       left = left + 1

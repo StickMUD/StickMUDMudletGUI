@@ -644,10 +644,11 @@ t.test("about: version, credits, licenses and links", function()
   local m = window("settings", "about")
   local said = all(m, "settings")
   for _, part in ipairs({ "Version " .. StickMUD.app.version, "MIT License", "StickMUD Entertainment, LLC",
-    "except the mark and the signs of the five realms", "Vollkorn",
+    "The icons, with the mark and the signs of the five realms, are under the same license.", "Vollkorn",
     "Grenze Gotisch", "Commit Mono", "SIL Open Font License 1.1", "https://discord.gg/BduazjAKxR" }) do
     t.has(said, part)
   end
+  t.ok(not said:find("website", 1, true))
   press(m, "settings", "Discord")
   t.eq(m.opened, { "https://discord.gg/BduazjAKxR" })
   press(m, "settings", "Support StickMUD")

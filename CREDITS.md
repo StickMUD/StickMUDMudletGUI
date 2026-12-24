@@ -8,9 +8,8 @@ MIT License, Copyright (c) 2020-2026 StickMUD. See [LICENSE](LICENSE).
 
 ## Icons
 
-The icons in [src/resources/icons](src/resources/icons) were drawn for this package and are under the same MIT License,
-with six exceptions: the mark (`mark.svg`) and the signs of the five realms (`fire.svg`, `water.svg`, `earth.svg`,
-`wind.svg` and `spirit.svg`) come from StickMUD's website.
+The icons in [src/resources/icons](src/resources/icons) are under the same MIT License, with the mark and the signs of
+the five realms.
 
 ## Pictures
 

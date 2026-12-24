@@ -1,5 +1,3 @@
-DRAFT, Michael to confirm
-
 # The pictures in this folder
 
 The race portraits in `races/` and the realm scenes in `scenes/` belong to StickMUD Entertainment, LLC.

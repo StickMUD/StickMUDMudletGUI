@@ -138,8 +138,7 @@ function pages.about(form)
   form.heading("licenses", "Credits and licenses")
   form.words("code", "The code: MIT License, Copyright (c) 2020-2026 StickMUD.")
   form.gap(6)
-  form.words("icons", "The icons were drawn for this package and are under the same license, except the mark and the "
-    .. "signs of the five realms. Those come from StickMUD's website.")
+  form.words("icons", "The icons, with the mark and the signs of the five realms, are under the same license.")
   form.gap(6)
   form.words("art", "The race portraits and the realm scenes belong to StickMUD Entertainment, LLC. They are not under "
     .. "the MIT License. You may use them only as part of this package. For any other use, ask StickMUD Entertainment, "
