@@ -275,6 +275,9 @@ local function replace()
 end
 
 local function write()
+  if settings.locked then
+    return
+  end
   local data = { version = version }
   for _, key in ipairs(keys) do
     data[key] = settings.values[key]
@@ -391,10 +394,30 @@ local function findOurs()
   return data
 end
 
+-- Whether the file is there but the computer does not let us read it. A damaged file can be read.
+local function unreadable()
+  local file = io.open(settings.path(), "rb")
+  local text = file and file:read("*a")
+  if file then
+    file:close()
+  end
+  return not text and io.exists(settings.path())
+end
+
 function settings.load()
   -- A second start loads again, and a waiting change must reach the file before it is read.
   settings.flush()
   settings.values = copy(defaults)
+  -- What is in it may be read another time, so nothing is saved over it.
+  settings.locked = unreadable()
+  if settings.locked then
+    if not settings.told then
+      settings.told = true
+      echo("main", "\nYour choices for the GUI could not be read, so it uses its own for now. What you choose until "
+        .. "you restart Mudlet is not saved. They are in this file: " .. settings.path() .. "\n")
+    end
+    return
+  end
   local data = findOurs()
   if not data then
     importFrom134()

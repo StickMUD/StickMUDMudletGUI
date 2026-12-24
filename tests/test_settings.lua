@@ -552,3 +552,46 @@ t.test("a file of another version still says what the player's window had", func
   settings = start({ [path] = { version = 99, own = { right = "wide", wrap = 90 }, gameColors = "red" } })
   t.eq({ settings.get("own"), settings.get("gameColors") }, { { wrap = 90 } })
 end)
+
+t.test("a file that is there but cannot be read is left alone for the session, and the player hears it once", function()
+  for _, how in ipairs({ "open", "read" }) do
+    local m = t.mudlet{ files = { [path] = firstBuilds, [path .. ".old"] = "older", [old] = {
+      ["GUI.ChatAllConsole"] = { fontSize = 12, timestamp = true } } } }
+    local settings = StickMUD.settings
+    local open, load = io.open, table.load
+    io.open = function(name, mode)
+      if name ~= path or mode and mode:find("w") then
+        return open(name, mode)
+      elseif how == "open" then
+        return nil, name .. ": Permission denied"
+      end
+      return { read = function() return nil, "Input/output error" end, close = function() return true end }
+    end
+    table.load = function(name, into)
+      if name ~= path then
+        return load(name, into)
+      end
+      return nil, "cannot open " .. name
+    end
+    local before = t.copy(m.files)
+    settings.load()
+    isDefault(settings)
+    t.eq(#m.main().echoes, 1)
+    t.has(m.main().echoes[1].text, "Your choices for the GUI could not be read")
+    settings.set("mode", "quiet")
+    m.advance(2)
+    settings.set("width", "wide")
+    settings.flush()
+    settings.reset()
+    settings.flush()
+    settings.load()
+    t.eq(#m.main().echoes, 1)
+    t.eq(m.files, before, how)
+    io.open, table.load = open, load
+    settings.load()
+    t.eq(chosen(settings), firstChoices, "at the next start it can be read")
+    settings.set("mode", "quiet")
+    settings.flush()
+    t.eq(chosen(start(m.files)), with{ mode = "quiet" })
+  end
+end)

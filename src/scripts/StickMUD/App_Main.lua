@@ -65,9 +65,9 @@ local function deleteWidgets()
 end
 
 -- 134's files are read once, for the chat's text size and for the borders it left. Only when what they told is on the
--- disk may they go. After a save that failed the file can be an older one.
+-- disk may they go. After a save that failed the file can be an older one, as can one that could not be read.
 local function deleteOldFiles()
-  if io.exists(settings.path()) and not settings.reported then
+  if io.exists(settings.path()) and not (settings.reported or settings.locked) then
     local home = getMudletHomeDir()
     os.remove(home .. "/Layout_Settings.lua")
     os.remove(home .. "/Content_Preferences.lua")
