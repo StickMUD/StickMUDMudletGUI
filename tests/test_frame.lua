@@ -903,6 +903,26 @@ t.test("three effects and a count fit at 1000 when there is no enemy", function(
   t.eq(plainText(m.widget("sm_strip_more")), "+2")
 end)
 
+t.test("effects give way until ten letters of the enemy's name can be read, or all of a shorter one", function()
+  for width = 700, 1920, 61 do
+    local m = window({ width = width })
+    for name, least in pairs({ ["The troll king of the north"] = "The troll ", Troll = "Troll",
+      ["Zoë Zoë Zoë"] = "Zoë Zoë Zo" }) do
+      m.receive("Char.Vitals", vitals({ hp = 12345, maxhp = 20000, enemy = name, enemyhealth = "not in good shape" }))
+      effects(20, 65)
+      m.advance(0)
+      local said, note = plainText(m.widget("sm_strip_enemy_label")), width .. ": "
+      local chips = visible(m, "sm_strip_effect1")
+      if chips or width > 900 then
+        t.ok(said:sub(1, #least) == least or said == least:gsub(" $", "") .. "…", note .. said)
+      end
+      local right = m.widget("sm_strip_enemy").x + m.widget("sm_strip_enemy").w
+      t.ok(right <= (chips and m.widget("sm_strip_effect1").x or m.widget("sm_strip_more").x), note .. "it is covered")
+      t.ok(m.widget("sm_strip_health").w >= 96, note .. m.widget("sm_strip_health").w)
+    end
+  end
+end)
+
 t.test("effects count down once a second, and only while one has an end", function()
   local m = window()
   m.receive("Char.Vitals", vitals())

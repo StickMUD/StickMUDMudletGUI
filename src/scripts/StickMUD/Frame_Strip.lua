@@ -118,6 +118,17 @@ local function drawChips(right, count, y)
   return x
 end
 
+-- The least width for the enemy: ten letters of the name or all of a shorter one, beside what the health is.
+local function enemyWidth(enemy)
+  local ten = enemy.name:match("^" .. ("[%z\1-\127\194-\244][\128-\191]*"):rep(10))
+  local name = parts.width(parts.escape(enemy.name), size)
+  if ten then
+    name = math.min(name, (parts.width(parts.escape(ten) .. "…", size)))
+  end
+  local health = parts.width("<b>" .. parts.escape(enemy.phrase or "") .. "</b>", size)
+  return math.max(leastEnemy, math.min(mostEnemy, name + 6 + health))
+end
+
 -- ---- The whole ----------------------------------------------------------------------------------------------------
 
 local function hideAll()
@@ -168,7 +179,8 @@ function strip.draw()
 
   -- The gauges and the enemy keep their least width. The effects get what is left.
   local enemy = vitals.enemy
-  local least = 3 * leastGauge + 2 * gap + (enemy and leastEnemy + gap or 0)
+  local enemyLeast = enemy and enemyWidth(enemy) or 0
+  local least = 3 * leastGauge + 2 * gap + (enemy and enemyLeast + gap or 0)
   local room = r.w - left - edge - least - gap
   local all = #state.effects
   local count, used = 0, 0
@@ -203,7 +215,8 @@ function strip.draw()
   end
 
   local free = right - left - 2 * gap - (enemy and gap or 0)
-  local wide = math.max(leastGauge, math.min(mostGauge, math.floor(free / (enemy and 4.5 or 3))))
+  local wide = math.floor(math.min(free / (enemy and 4.5 or 3), (free - enemyLeast) / 3))
+  wide = math.max(leastGauge, math.min(mostGauge, wide))
   local y = math.floor((r.h + 1 - gaugeHeight) / 2)
   -- "312 / 400" on all three, or "312" on all three when one of them has no room.
   local short = false
