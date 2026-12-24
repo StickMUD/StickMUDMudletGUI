@@ -144,11 +144,19 @@ function parts.shorten(text, width, size, kind, bold)
   return cut(table.concat(letters, "", 1, most(letters, 1, function(some) return fitting(cut(some)) end)))
 end
 
+-- What looks like a link. The click is the label's.
+function parts.link(text)
+  return string.format('<span style="color: %s; text-decoration: underline;">%s</span>', theme.color("or_tint"),
+    parts.escape(text))
+end
+
 local styles = { b = "<b>%s</b>", i = "<i>%s</i>", bi = "<b><i>%s</i></b>" }
 
 local function styled(piece)
   local html = parts.escape(piece.text)
-  if piece.style == "code" then
+  if piece.style == "link" then
+    return parts.link(piece.text)
+  elseif piece.style == "code" then
     return string.format('<span style="font-family: \'%s\';">%s</span>', theme.font("mono"), html)
   end
   return piece.style and (styles[piece.style]:gsub("%%s", function() return html end)) or html
@@ -156,7 +164,7 @@ end
 
 -- Labels do not wrap. This escapes plain text and breaks it into lines of at most a width. The text's own lines
 -- stay, and a word that is wider than a line is cut. Instead of a text it takes a list of pieces { text =, style = },
--- where a style is "b", "i", "bi" or "code".
+-- where a style is "b", "i", "bi", "code" or "link".
 function parts.wrap(text, width, size, kind)
   local function wide(piece)
     return (parts.width(styled(piece), size, kind))
@@ -415,6 +423,47 @@ function parts.portrait(parent, box, id)
   return portrait
 end
 
+-- Labels on a box that is drawn again and again, by id. Each is made when a drawing first asks for it, and finish()
+-- hides those that the last drawing did not ask for.
+function parts.sheet(box)
+  local sheet, made, used = {}, {}, {}
+
+  function sheet.take(id, make)
+    made[id] = made[id] or make()
+    used[id] = true
+    parts.shown(made[id], true)
+    return made[id]
+  end
+
+  function sheet.label(id, kind, x, y, w, h, html, size, align)
+    local label = sheet.take(id, function() return parts.label(box, id, { x, y, w, h }, kind) end)
+    parts.style(label, kind)
+    parts.place(label, x, y, w, h)
+    parts.write(label, html or "", size, align)
+    return label
+  end
+
+  -- A square of one color, which lets clicks through.
+  function sheet.block(id, token, x, y, w, h)
+    local block = sheet.take(id, function()
+      local new = parts.label(box, id, { x, y, w, h }, "block", token)
+      new:enableClickthrough()
+      return new
+    end)
+    parts.style(block, "block", token)
+    parts.place(block, x, y, w, h)
+  end
+
+  function sheet.finish()
+    for id, widget in pairs(made) do
+      parts.shown(widget, used[id] == true)
+    end
+    used = {}
+  end
+
+  return sheet
+end
+
 -- ---- Controls -------------------------------------------------------------------------------------------------
 
 -- A part of the whole as Geyser writes it. Some languages write 33.3 with a comma, which Geyser does not read.
@@ -536,4 +585,37 @@ function parts.gauge(parent, box, options)
     gauge.fit()
   end
   return gauge
+end
+
+-- A line to type in. options: hint, which stands in it while it is empty, name, for a screen reader, if that needs more
+-- words (both without quotes), size, and onEnter(text), which gets all that was typed as one line. Only the player's
+-- click brings the keyboard there. Hide it before it is deleted: only then the keyboard goes back to the game's line.
+function parts.input(parent, id, box, options)
+  local input = Geyser.CommandLine:new({ name = parent.name .. "_" .. id, x = box[1], y = box[2], width = box[3],
+    height = box[4] }, parent)
+  parts.raisePopup()
+
+  function input.setSize(size)
+    parts.style(input, "input", { hint = options.hint, name = options.name or options.hint, size = size })
+  end
+
+  function input.typed()
+    return (input:getText():gsub("[%z\1-\31\127]+", " "))
+  end
+
+  -- Mudlet calls this once for each line of the text, with all of it still there. If the player has set that command
+  -- lines empty themselves, the text goes after that.
+  input:setAction(function()
+    options.onEnter(input.typed())
+    local left = input:getText()
+    if left ~= "" then
+      tempTimer(0, function()
+        if parent.windowList[input.name] == input and input:getText() == "" then
+          input:print(left)
+        end
+      end)
+    end
+  end)
+  input.setSize(options.size or 14)
+  return input
 end

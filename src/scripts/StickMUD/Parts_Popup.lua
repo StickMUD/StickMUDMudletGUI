@@ -10,7 +10,10 @@ function parts.closePopup()
       removeCommand(popup.command)
       killAnonymousEventHandler(popup.handler)
     end
+    -- What is hidden gives the keyboard back, what is deleted takes it along.
+    popup.whole:hide()
     popup.whole:delete()
+    popup.closed = true
     bus.emit("popup")
   end
   if raising and not parts.banner then
@@ -22,6 +25,15 @@ end
 -- Closes this popup, unless it is gone already and another one may be open.
 function parts.endPopup(popup)
   if popup and popup == open then
+    parts.closePopup()
+  end
+end
+
+-- For a window that changed: a popup that knows a new place for itself moves there, any other closes.
+function parts.movePopup()
+  if open and open.moved then
+    open.moved()
+  else
     parts.closePopup()
   end
 end
@@ -65,12 +77,18 @@ local function closeOnEscape(popup)
   end
 end
 
--- Under the anchor, else above it, else beside it, and always inside the window.
-local function beside(anchor, w, h)
+-- Under the anchor, else above it, else beside it, and always inside the window. With side it stands at the left of the
+-- anchor or else at its right, and no lower than the anchor's end.
+local function near(anchor, w, h, side)
   local width, height = Geyser:get_width(), Geyser:get_height()
   local x, y
   if not anchor then
     x, y = math.floor((width - w) / 2), math.floor((height - h) / 3)
+  elseif side then
+    x, y = anchor.x - w, math.min(anchor.y, anchor.y + anchor.h - h)
+    if x < 0 and anchor.x + anchor.w + w <= width then
+      x = anchor.x + anchor.w
+    end
   else
     x, y = anchor.x + anchor.w - w, anchor.y + anchor.h
     if y + h > height then
@@ -83,20 +101,55 @@ local function beside(anchor, w, h)
   return math.max(0, math.min(x, width - w)), math.max(0, math.min(y, height - h))
 end
 
--- The anchor is { x, y, w, h } in the window, or nil for the middle. build(box, popup) fills it.
-function parts.popup(anchor, w, h, build)
+-- All around what stays free for clicks, or all over the window.
+local function around(free)
+  if not free then
+    return { { 0, 0, "100%", "100%" } }
+  end
+  local right, below = free.x + free.w, free.y + free.h
+  local width, height = Geyser:get_width(), Geyser:get_height()
+  return { { 0, 0, width, free.y }, { 0, free.y, free.x, free.h }, { right, free.y, width - right, free.h },
+    { 0, below, width, height - below } }
+end
+
+-- The anchor is { x, y, w, h } in the window, or nil for the middle. build(box, popup) fills it. options: side, true to
+-- stand beside the anchor; moved(), after the window changed.
+-- popup.place(anchor, w, h, free) gives it a new place and size, and popup.closed says that it is gone. With side, free
+-- is a part of the window that a click still reaches.
+function parts.popup(anchor, w, h, build, options)
+  options = options or {}
   parts.closePopup()
   local whole = Geyser.Container:new({ name = "sm_over", x = 0, y = 0, width = "100%", height = "100%" })
-  local popup = { whole = whole }
+  local popup = { whole = whole, moved = options.moved }
   open = popup
-  local outside = parts.label(whole, "outside", { 0, 0, "100%", "100%" }, "text")
-  parts.tip(outside, nil, "Close")
-  parts.click(outside, parts.closePopup)
-  outside:resetCursor()
-  local x, y = beside(anchor, w, h)
-  popup.at = { x = x, y = y, w = w, h = h }
-  parts.label(whole, "card", { x, y, w, h }, "popup")
-  popup.box = parts.container("sm_popup", whole, { x + 1, y + 1, w - 2, h - 2 })
+  local outside = {}
+  for i = 1, options.side and 4 or 1 do
+    outside[i] = parts.label(whole, "outside" .. (i > 1 and i or ""), { 0, 0, 10, 10 }, "text")
+    parts.tip(outside[i], nil, "Close")
+    parts.click(outside[i], parts.closePopup)
+    outside[i]:resetCursor()
+  end
+  local card = parts.label(whole, "card", { 0, 0, w, h }, "popup")
+  popup.box = parts.container("sm_popup", whole, { 0, 0, w - 2, h - 2 })
+
+  function popup.place(to, wide, high, free)
+    local areas = around(free)
+    for i, label in ipairs(outside) do
+      parts.shown(label, areas[i] ~= nil)
+      if areas[i] then
+        parts.place(label, unpack(areas[i]))
+      end
+    end
+    local x, y = near(to, wide, high, options.side)
+    local at = popup.at
+    popup.at = { x = x, y = y, w = wide, h = high }
+    parts.place(card, x, y, wide, high)
+    parts.place(popup.box, x + 1, y + 1, wide - 2, high - 2)
+    if at then
+      bus.emit("popup")
+    end
+  end
+  popup.place(anchor, w, h)
   closeOnEscape(popup)
   build(popup.box, popup)
   bus.emit("popup")

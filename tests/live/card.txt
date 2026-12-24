@@ -1,0 +1,84 @@
+# The player card: from the list, with all the game tells of Bob, everything filled, large text, the own card, a player who left, a creature, staff, a new player, a window without the list. For 1440x900, 1000x700 and 800x600.
+text The obvious exits are north, east, south, west.
+lua panels.lua
+gmcp Char.Name {"name": "Rowena", "fullname": "Rowena"}
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "elf", "gender": "female", "level": 60, "class": "mage", "title": "the Weaver of Storms", "align": "Good", "xp": 900000000, "nl": 2050000, "qp": 412, "gold": 1204, "bank": 35000, "session_rooms": 124, "dead": "No", "hunger": "No", "incentive_eligible": "No"}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 2050000, "enemy": "None", "enemyhealth": "0"}
+gmcp Char.Stats {"con": 18, "int": 21, "dex": 15, "str": 12}
+gmcp Char.MaxStats {"maxcon": 18, "maxint": 21, "maxdex": 15, "maxstr": 12}
+gmcp Game.Players.Info {"name": "rowena", "level": 60, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "alignment": "good", "age": "58d 4h"}
+do StickMUD.layout.setMode("full")
+do if not StickMUD.panels.isVisible("players") then StickMUD.panels.open("players") end
+gmcp Game.Players.List [{"name": "tamarindo", "level": 1, "race": "human", "guild": "none", "gender": "male", "coder": 400, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "copilot", "level": 1, "race": "human", "guild": "none", "gender": "male", "coder": 400, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 60, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 812000}, {"name": "bob", "level": 88, "race": "half-elf", "guild": "druid", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 1200345}, {"name": "orin", "level": 61, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "mira", "level": 47, "race": "tiefling", "guild": "healer", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "jord", "level": 40, "race": "half-orc", "guild": "necromancer", "gender": "male", "coder": 0, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "rina", "level": 29, "race": "human", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "tam", "level": 3, "race": "hobbit", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "veda", "level": 54, "race": "aasimar", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "ulf", "level": 23, "race": "giant", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "silvana", "level": 123, "race": "dark elf", "guild": "necromancer", "gender": "female", "coder": 0, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "bramblefoot", "level": 212, "race": "deep gnome", "guild": "psionicist", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "ky", "level": 5, "race": "gnome", "guild": "thief", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+gmcp Room.Players [{"name": "bob", "fullname": "Bob the Baroness of Tristeza"}]
+wait 1
+lua cardof.lua
+wait 1
+do return liveCard("Bob")
+wait 1
+shot asked
+lua labels.lua
+gmcp Game.Players.Info {"name": "bob", "level": 88, "race": "half-elf", "guild": "druid", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Tristeza", "noble_title": "Baroness", "top_rankings": {"cast": 2, "1h axe": 5}, "top_sailing": [{"route": "Tristeza to Chios", "rank": 1, "num": 4}]}
+wait 1
+shot bob
+lua labels.lua
+click sm_popup_facts_kingdom1
+click sm_popup_facts_clan
+click sm_popup_facts_rank2
+click sm_popup_facts_sail1
+click sm_popup_facts_deity
+click sm_popup_find
+click sm_popup_invite
+click sm_popup_more
+do local box = Geyser.windowList.sm_over.windowList.sm_popup.windowList.sm_popup_tell; box:print("hello"); box.actionFunc(); return { "told", box:getText() }
+do local box = Geyser.windowList.sm_over.windowList.sm_popup.windowList.sm_popup_tell; box:print("see you; at the gate"); box.actionFunc(); return { "told", box:getText() }
+do local box = Geyser.windowList.sm_over.windowList.sm_popup.windowList.sm_popup_tell; box:print("hello;;drop all"); box.actionFunc(); return { "told", box:getText() }
+wait 1
+shot refused
+lua labels.lua
+do local box = Geyser.windowList.sm_over.windowList.sm_popup.windowList.sm_popup_tell; box:print("half a sen")
+gmcp Game.Players.List [{"name": "tamarindo", "level": 1, "race": "human", "guild": "none", "gender": "male", "coder": 400, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "copilot", "level": 1, "race": "human", "guild": "none", "gender": "male", "coder": 400, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 60, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 812000}, {"name": "bob", "level": 88, "race": "half-elf", "guild": "druid", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 1200345}, {"name": "orin", "level": 61, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "mira", "level": 47, "race": "tiefling", "guild": "healer", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "jord", "level": 40, "race": "half-orc", "guild": "necromancer", "gender": "male", "coder": 0, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "rina", "level": 29, "race": "human", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "tam", "level": 3, "race": "hobbit", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "veda", "level": 54, "race": "aasimar", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "ulf", "level": 23, "race": "giant", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "silvana", "level": 123, "race": "dark elf", "guild": "necromancer", "gender": "female", "coder": 0, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "bramblefoot", "level": 212, "race": "deep gnome", "guild": "psionicist", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 1, "exprate_hour": 0}]
+wait 1
+do local box = Geyser.windowList.sm_over.windowList.sm_popup.windowList.sm_popup_tell; return { "typed text after a refresh", box:getText(), getCmdLineStyleSheet("sm_popup_tell") }
+do return liveCard("Silvana")
+gmcp Game.Players.Info {"name": "silvana", "level": 123, "race": "dark elf", "guild": "necromancer", "gender": "female", "coder": 0, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0, "alignment": "neutral evil", "age": "312d 6h", "clan": "most_honor", "clan_name": "The Most Honorable <Lanternwrights> NE", "clan_leader": 1, "deity": "seth", "kingdom": ["Asahi", "Chios", "Ered-Mithrin"], "noble_title": "Unreasonably Long Winded and Supreme King of Kings of the North and of the South", "top_rankings": {"1h axe": 1, "2h edged": 2, "unarmed": 3, "cast": 4, "reel": 5}, "top_sailing": [{"route": "Tristeza to Chios", "rank": 1, "num": 4}, {"route": "Asahi to Chios", "rank": 2, "num": 5}, {"route": "Round the world by way of the Northern Passage", "rank": 3, "num": 6}]}
+wait 1
+shot everything
+lua labels.lua
+do StickMUD.settings.set("textSize", { players = 20 })
+wait 1
+shot large
+lua labels.lua
+do StickMUD.settings.set("textSize", {})
+do return liveCard("Rowena")
+wait 1
+shot own
+lua labels.lua
+do return liveCard("Tamarindo")
+gmcp Game.Players.Info {"name": "tamarindo", "level": 1, "race": "human", "guild": "none", "gender": "male", "coder": 400, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "alignment": "neutral", "age": "900d"}
+wait 1
+shot staff
+lua labels.lua
+do return liveCard("Tam")
+gmcp Game.Players.Info {"name": "tam", "level": 3, "race": "hobbit", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "alignment": "neutral", "age": "2h"}
+wait 1
+shot beginner
+lua labels.lua
+do return liveCard("Orin")
+gmcp Game.Players.List [{"name": "tamarindo", "level": 1, "race": "human", "guild": "none", "gender": "male", "coder": 400, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "copilot", "level": 1, "race": "human", "guild": "none", "gender": "male", "coder": 400, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 60, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 812000}, {"name": "bob", "level": 88, "race": "half-elf", "guild": "druid", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 1200345}, {"name": "mira", "level": 47, "race": "tiefling", "guild": "healer", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "jord", "level": 40, "race": "half-orc", "guild": "necromancer", "gender": "male", "coder": 0, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "rina", "level": 29, "race": "human", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "tam", "level": 3, "race": "hobbit", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "veda", "level": 54, "race": "aasimar", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "ulf", "level": 23, "race": "giant", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "silvana", "level": 123, "race": "dark elf", "guild": "necromancer", "gender": "female", "coder": 0, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "bramblefoot", "level": 212, "race": "deep gnome", "guild": "psionicist", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "ky", "level": 5, "race": "gnome", "guild": "thief", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+wait 1
+shot left
+lua labels.lua
+do return liveCard("Silas the old lamplighter of Eidolon")
+wait 1
+shot creature
+lua labels.lua
+do StickMUD.card.close()
+do return { "after closing", StickMUD.parts.popupAt() or "no popup", Geyser.windowList.sm_over ~= nil, (getCmdLine("sm_popup_tell")) or "no box" }
+do StickMUD.layout.setMode("quiet")
+do StickMUD.drawer.close()
+do return liveCard("Bob")
+wait 1
+shot alone
+lua labels.lua
+do StickMUD.card.close()

@@ -272,6 +272,9 @@ return function(world)
         return false, string.format("%s '%s' does not exist", kind, name)
       end
       world.widgets[name] = nil
+      if world.keyboard == name then
+        world.keyboard = nil
+      end
       for child, other in pairs(world.widgets) do
         if other.window == name then
           world.widgets[child] = nil
@@ -312,6 +315,10 @@ return function(world)
         return nil, string.format("window '%s' not found", name)
       end
       widget.shown = shown
+      -- One that hides hands the keyboard back.
+      if not shown and world.keyboard == name then
+        world.keyboard = "main"
+      end
       return true
     end
   end

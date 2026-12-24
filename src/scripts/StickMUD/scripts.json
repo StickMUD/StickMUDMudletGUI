@@ -142,6 +142,21 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Panel Players"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Card Player"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Party"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "App Main"
     }
 ]

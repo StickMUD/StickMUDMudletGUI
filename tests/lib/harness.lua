@@ -292,7 +292,7 @@ local function newWorld(options)
     now = 1700000000, borders = { top = 0, right = 0, bottom = 0, left = 0 }, fonts = {}, files = {},
     widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
     debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, denied = false,
-    mapperButton = "default", toolbarMap = false,
+    mapperButton = "default", toolbarMap = false, keyboard = "main", autoClear = options.autoClear == true,
     mapColors = { ground = { 0, 0, 0, 255 }, lines = { 192, 192, 192 } }, rooms = {},
   }
   for _, font in ipairs(options.fonts or { "Bitstream Vera Sans Mono" }) do
@@ -310,7 +310,7 @@ function t.mudlet(options)
   options = options or {}
   for name in pairs(options) do
     if not ({ width = 1, height = 1, bg = 1, charWidth = 1, dpi = 1, files = 1, os = 1, fonts = 1,
-      connected = 1 })[name] then
+      connected = 1, autoClear = 1 })[name] then
       error("t.mudlet: there is no option '" .. tostring(name) .. "'", 2)
     end
   end
@@ -635,6 +635,10 @@ function t.mudlet(options)
   -- Presses and lets go, in the middle. The button is "LeftButton" unless another is named.
   function m.click(name, button)
     local widget = target("click", name)
+    if widget.kind == "commandline" then
+      world.keyboard = name
+      return
+    end
     local press, release = widget.callbacks.click, widget.callbacks.release
     if not press and not release then
       error("m.click: a click on '" .. name .. "' does nothing", 2)
@@ -694,7 +698,20 @@ function t.mudlet(options)
     end
   end
 
-  -- Types a text into a command line and presses Enter. "main" is the game's, where the text stays, selected.
+  -- The command line that has the keyboard: "main", or the name of the one that was clicked. nil when that one was
+  -- deleted while it had it, because then no line has.
+  function m.keyboard()
+    return world.keyboard
+  end
+
+  -- Types a text into a command line, in place of what is there, and does not press Enter.
+  function m.type(name, text)
+    target("type", name).text = text
+  end
+
+  -- Types a text into a command line and presses Enter. "main" is the game's, where the text stays, selected. For
+  -- another the action runs for each line of the text, which is still in the box then, and stays unless the player has
+  -- set that a command line empties itself.
   function m.enter(name, text)
     if name == "main" then
       world.widgets.main.commandLine = text
@@ -707,8 +724,15 @@ function t.mudlet(options)
     if widget.kind ~= "commandline" or not widget.callbacks.enter then
       error("m.enter: '" .. name .. "' is not a command line with an action", 2)
     end
-    widget.text = ""
-    guarded(widget.callbacks.enter, text)
+    widget.text = text
+    for line in (text .. "\n"):gmatch("(.-)\n") do
+      if widget.callbacks.enter then
+        guarded(widget.callbacks.enter, line)
+      end
+    end
+    if world.autoClear then
+      widget.text = ""
+    end
   end
 
   -- Picks a command that addCommand added, or presses its shortcut.

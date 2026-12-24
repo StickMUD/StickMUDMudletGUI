@@ -297,6 +297,35 @@ t.test("a command line runs its action with the text", function()
   t.eq(got, "me: hello")
 end)
 
+t.test("a command line runs its action for each line, with all of the text still in it", function()
+  local m = t.mudlet{}
+  local line, got = Geyser.CommandLine:new({ name = "a" }), {}
+  line:setAction(function(text) got[#got + 1] = text .. " of " .. line:getText() end)
+  m.enter("a", "one\ntwo")
+  t.eq(got, { "one of one\ntwo", "two of one\ntwo" })
+  t.eq(line:getText(), "one\ntwo")
+  m = t.mudlet{ autoClear = true }
+  line = Geyser.CommandLine:new({ name = "a" })
+  line:setAction(function() end)
+  m.enter("a", "one")
+  t.eq(line:getText(), "")
+end)
+
+t.test("a command line has the keyboard after a click, and gives it back when it hides but not when it is deleted",
+  function()
+    local m = t.mudlet{}
+    local line = Geyser.CommandLine:new({ name = "a" })
+    t.eq(m.keyboard(), "main")
+    m.click("a")
+    t.eq(m.keyboard(), "a")
+    line:hide()
+    t.eq(m.keyboard(), "main")
+    line:show()
+    m.click("a")
+    line:delete()
+    t.eq(m.keyboard(), nil)
+  end)
+
 t.test("the map hides by size and refuses to work beside a map window", function()
   local m = t.mudlet{}
   local map = Geyser.Mapper:new({ name = "map", x = 0, y = 0, width = 100, height = 80 })

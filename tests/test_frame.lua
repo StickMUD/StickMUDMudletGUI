@@ -293,6 +293,7 @@ end)
 t.test("a panel that is not there is left out, and so is one that is not available", function()
   local m = window({}, function(made)
     made.players.available = function() return false end
+    StickMUD.panels.defs.party = nil
   end)
   t.ok(visible(m, "sm_sideTop_tab_map"))
   t.ok(not m.widget("sm_sideTop_tab_watch"))
@@ -1063,6 +1064,37 @@ t.test("a new effect and a new icon stay under an open popup", function()
   t.ok(m.widget("sm_popup_item1").z > m.widget("sm_over_card").z)
 end)
 
+t.test("a popup beside something leaves that free, and can take a new place when the window changes", function()
+  local m = window()
+  local free, moves, popup = { x = 900, y = 200, w = 300, h = 400 }, 0, nil
+  popup = StickMUD.parts.popup(free, 200, 100, function() end, { side = true, moved = function()
+    moves = moves + 1
+  end })
+  popup.place(free, 200, 100, free)
+  local function card()
+    local at = m.widget("sm_over_card")
+    return { at.x, at.y, at.w, at.h }
+  end
+  t.eq(card(), { 700, 200, 200, 100 })
+  local covered = 0
+  for i = 1, 4 do
+    local side = m.widget("sm_over_outside" .. (i > 1 and i or ""))
+    t.ok(side.x + side.w <= 900 or side.x >= 1200 or side.y + side.h <= 200 or side.y >= 600, side.name)
+    covered = covered + side.w * side.h
+  end
+  t.eq(covered, 1440 * 900 - 300 * 400)
+  popup.place(free, 200, 450, free)
+  t.eq(card(), { 700, 150, 200, 450 }, "no lower than what it stands beside")
+  popup.place({ x = 100, y = 200, w = 300, h = 400 }, 200, 100, nil)
+  t.eq(card(), { 400, 200, 200, 100 }, "at the right when the left has no room")
+  t.ok(not visible(m, "sm_over_outside2"))
+  t.eq({ m.widget("sm_over_outside").w, m.widget("sm_over_outside").h }, { 1440, 900 })
+  m.resize(1300, 900)
+  t.eq({ moves, popup.closed or false }, { 1, false })
+  m.click("sm_over_outside")
+  t.ok(popup.closed and not m.widget("sm_popup"))
+end)
+
 t.test("a question runs its answer once, and Cancel does nothing", function()
   local m = window()
   local asked = 0
@@ -1180,6 +1212,7 @@ end)
 t.test("a place without a panel has no menu button", function()
   local m = window({}, function(made)
     made.players.available = function() return false end
+    StickMUD.panels.defs.party = nil
   end)
   mode(m, "full")
   t.ok(not visible(m, "sm_secondBottom_menu") and visible(m, "sm_secondTop_menu"))
@@ -1192,6 +1225,50 @@ t.test("text from the game cannot bring markup of its own", function()
   t.eq(StickMUD.parts.escape([[<b>"Rock" & 'Roll'</b>]]), "&lt;b&gt;&quot;Rock&quot; &amp; &#39;Roll&#39;&lt;/b&gt;")
   t.eq(StickMUD.parts.escape(12), "12")
   t.eq(StickMUD.parts.escape(nil), "")
+end)
+
+local function box(m)
+  return m, Geyser.Container:new({ name = "sm_box", x = 0, y = 0, width = 200, height = 100 })
+end
+
+t.test("an input gives all its lines as one, and is emptied only by who uses it", function()
+  for _, autoClear in ipairs({ false, true }) do
+    local m, parent = box(t.mudlet{ autoClear = autoClear })
+    local got, input, clears = {}, nil, false
+    input = StickMUD.parts.input(parent, "a", { 0, 0, 200, 34 }, { hint = "Tell Orin", onEnter = function(text)
+      got[#got + 1] = text
+      if clears then
+        input:clear()
+      end
+    end })
+    t.has(m.widget("sm_box_a").style, 'qproperty-placeholderText: "Tell Orin"; qproperty-accessibleName: "Tell Orin"')
+    m.enter("sm_box_a", "one\r\n\ttwo")
+    m.advance(0)
+    t.eq({ got[1], input:getText() }, { "one two", "one\r\n\ttwo" })
+    got, clears = {}, true
+    m.enter("sm_box_a", "one\ntwo")
+    m.advance(0)
+    t.eq({ got, input:getText() }, { { "one two", "" }, "" })
+    clears = false
+    m.enter("sm_box_a", "three")
+    input:hide()
+    input:delete()
+    m.advance(0)
+    t.eq(m.widget("sm_box_a"), nil)
+  end
+end)
+
+t.test("a sheet makes each label once, and hides what a drawing does not ask for", function()
+  local m, parent = box(t.mudlet{})
+  local sheet = StickMUD.parts.sheet(parent)
+  local first = sheet.label("a", "text", 0, 0, 50, 20, "one", 14)
+  sheet.block("b", "line", 0, 20, 50, 1)
+  sheet.finish()
+  t.ok(sheet.label("a", "dim", 5, 0, 50, 20, "two", 14) == first)
+  sheet.finish()
+  t.eq({ m.widget("sm_box_a").x, m.widget("sm_box_a").visible, m.widget("sm_box_b").visible }, { 5, true, false })
+  t.ok(m.widget("sm_box_b").clickthrough)
+  t.eq((StickMUD.parts.wrap({ { text = "<a>", style = "link" } }, 200, 14)), StickMUD.parts.link("<a>"))
 end)
 
 t.test("a tooltip reads as written, with the same words for a screen reader", function()

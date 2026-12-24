@@ -132,7 +132,7 @@ end
 
 local function empty()
   return {
-    -- The subjects that the game has said something about: effects, training and gains.
+    -- The subjects that the game has said something about: effects, players, training and gains.
     told = {},
     vitals = {},
     status = { conditions = {}, equipment = {} },
@@ -154,6 +154,8 @@ local function empty()
     members = {},
     players = {},
     details = {},
+    -- Whom the game has named as signed in since the sign-in, by name.
+    met = {},
     asked = {},
     pending = {},
     statusSeen = false,
@@ -931,10 +933,14 @@ end
 on["Game.Players.List"] = function(body)
   local players = {}
   for _, row in ipairs(list(body)) do
-    players[#players + 1] = player(row)
+    local one = player(row)
+    players[#players + 1] = one
+    if one then
+      state.met[lower(one.name)] = true
+    end
   end
   table.sort(players, byStanding)
-  publish("players", players)
+  tell("players", players)
 end
 
 local function details(body)
@@ -989,6 +995,7 @@ on["Game.Players.Info"] = function(body)
   if name then
     found = details(body)
     name = lower(name)
+    state.met[name] = true
     local at = position(state.pending, "name", name)
     if at then
       table.remove(state.pending, at)

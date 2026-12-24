@@ -252,14 +252,18 @@ local styles = {
       -- This card has a sheet of its own with the system's color, which wins over ours. So its words take the system's.
       .. "dlgMapper QFrame#emptyStateOverlay QLabel{color: palette(window-text);}"
   end,
-  input = function()
-    return string.format('QPlainTextEdit{background-color: %s; color: %s; border: 2px solid %s; font-family: "%s";}'
-      .. "QPlainTextEdit:focus{border: 3px solid %s;}", c("raised"), c("ink"), c("ink"), fonts.mono, c("focus"))
+  -- No script can give a command line a name for screen readers or a hint while it is empty, but its sheet can.
+  input = function(detail)
+    local hint = detail and string.format('qproperty-placeholderText: "%s"; qproperty-accessibleName: "%s";'
+      .. " placeholder-text-color: %s; font-size: %dpx; padding: 2px 4px 0px 4px;", detail.hint, detail.name, c("dim"),
+      detail.size) or ""
+    return string.format('QPlainTextEdit{background-color: %s; color: %s; border: 2px solid %s; font-family: "%s"; %s}'
+      .. "QPlainTextEdit:focus{border: 3px solid %s;}", c("raised"), c("ink"), c("ink"), fonts.mono, hint, c("focus"))
   end,
 }
 
 -- The detail is a color's token for "block", a picture's path for "icon", "portrait" and "mapper" (the arrow of its
--- list), and both for "notch": { path =, surface = }.
+-- list), and both for "notch": { path =, surface = }. For "input" it is { hint =, name =, size = }.
 function theme.css(kind, detail)
   local style = styles[kind] or unknown("style", kind)
   return style(detail)

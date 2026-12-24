@@ -81,7 +81,7 @@ function app.start(afterReset)
       chooseTheme()
     end
   end)
-  bus.on("layout", "app", parts.closePopup)
+  bus.on("layout", "app", parts.movePopup)
   rail.start(app.setMode)
   strip.start()
   layout.start()

@@ -30,7 +30,7 @@ end
 -- A row: key, text and note (plain; the note is a second line), wraps (the note takes as many lines, and the row as
 -- much height, as it needs), or html instead of both, right (plain), icon, iconToken, portrait (a path), tip, name,
 -- onClick, onMenu (right-click), actions, heading, last (no line below), dim, indent (in steps as wide as an icon).
--- An action: text, tip, onClick.
+-- An action: text, tip, onClick, and mark, true for a sign that only takes the click along.
 function parts.list(parent, options)
   local list = parts.scroll(parent, options.id or "list", options.box or { 0, 0, "100%", "100%" })
   list.size, list.empty = options.size, options.empty
@@ -89,6 +89,7 @@ function parts.list(parent, options)
       label = parts.label(list, row.id .. "_action" .. i, { 0, 0, 10, 10 }, "button")
       row.actions[i] = label
     end
+    parts.style(label, what.mark and "chip" or "button")
     local tall = math.min(high - 8, math.floor(size * 1.75))
     local wide = parts.width(parts.escape(what.text), size - 1) + 16
     parts.shown(label, true)
