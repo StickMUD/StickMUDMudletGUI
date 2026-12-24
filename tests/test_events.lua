@@ -369,6 +369,15 @@ t.test("the alias may be gone by the time of the click", function()
   t.eq({ m.went, m.sent }, { {}, {} })
 end)
 
+t.test("the link may drop just before the click", function()
+  local m = window{ mapper = true }
+  hunt(m, belt)
+  local row = find(m, "Black leather belt").name
+  m.disconnect()
+  m.click(row)
+  t.eq({ m.went, m.sent }, { {}, {} })
+end)
+
 t.test("only an area that the alias takes for one goes into it", function()
   local m = window{ mapper = true, separator = "South" }
   local function goes(area)

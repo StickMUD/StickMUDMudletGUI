@@ -154,7 +154,7 @@ function strip.draw()
   parts.shown(strip.note, not ready)
   if not ready then
     parts.place(strip.note, edge, 1, math.max(r.w - 2 * edge, 1), r.h - 1)
-    parts.write(strip.note, state.connected and "Not signed in" or "Not connected", 14)
+    parts.write(strip.note, state.standing(), 14)
     return hideAll()
   end
 

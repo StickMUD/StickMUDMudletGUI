@@ -41,6 +41,7 @@ local function words(m, name)
 end
 
 local function enter(m, changes)
+  m.receive("Char.Name", fixtures["Char.Name"])
   m.receive("Room.Info", t.copy(fixtures["Room.Info"], changes))
   m.advance(0)
 end

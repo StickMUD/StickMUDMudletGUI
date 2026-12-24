@@ -254,7 +254,7 @@ local function targetRow(event, target)
     note = area and "Target in " .. area or "Target", wraps = true, right = targetTime(target),
     tip = goes and target.name .. ". Go to " .. area or nil,
     onClick = goes and function()
-      if mapGoes() then
+      if mapGoes() and StickMUD.typing.mayGo() then
         expandAlias("goto " .. area)
       end
     end or nil,

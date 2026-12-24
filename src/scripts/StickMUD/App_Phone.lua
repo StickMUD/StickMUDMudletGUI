@@ -65,7 +65,7 @@ function phone.draw()
   parts.shown(phone.note, not ready)
   if not ready then
     parts.place(phone.note, side, 1, math.max(w - 2 * side, 1), tall - 1)
-    parts.write(phone.note, state.connected and "Not signed in" or "Not connected", text)
+    parts.write(phone.note, state.standing(), text)
   end
   local short = ready and isShort(wide, text)
   for i, gauge in ipairs(gauges) do

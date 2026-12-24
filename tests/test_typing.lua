@@ -9,6 +9,7 @@ local function window(options)
   local m = t.mudlet(options)
   m.start()
   m.connect()
+  m.receive("Char.Name", fixtures["Char.Name"])
   m.receive("Room.Info", t.copy(fixtures["Room.Info"], { exits = { north = 8 } }))
   m.advance(0)
   return m

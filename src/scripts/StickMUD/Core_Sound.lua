@@ -47,8 +47,8 @@ end
 
 local function sent(_, command)
   local turn = tostring(command):lower():match("^%s*\\?media%s+(%a+)%s*$")
-  -- Mudlet tells of a command also when there is no game to hear it.
-  if StickMUD.state.connected and (turn == "on" or turn == "off") then
+  -- Mudlet tells of a command also when there is no game to hear it, or only one that asks for a name.
+  if not StickMUD.state.notSignedIn() and (turn == "on" or turn == "off") then
     know(turn)
     StickMUD.typing.note("all sound", "Turned " .. turn)
   end

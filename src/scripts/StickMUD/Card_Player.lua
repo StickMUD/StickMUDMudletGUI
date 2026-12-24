@@ -70,7 +70,7 @@ local function who(self)
   elseif state.told.players or state.details[self.key] then
     return "No player called " .. name .. " is signed in."
   end
-  return "You are not signed in."
+  return state.notSignedIn() or "Asking the game about " .. name .. "."
 end
 
 -- Rankings at sea come as the first three, those in skills as the first five.

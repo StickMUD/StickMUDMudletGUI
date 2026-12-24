@@ -1035,7 +1035,7 @@ function state.player(name)
   end
   name = lower(name)
   local now = StickMUD.timers.now()
-  if state.connected and now - (state.asked[name] or 0) >= askAgainAfter then
+  if not state.notSignedIn() and now - (state.asked[name] or 0) >= askAgainAfter then
     state.asked[name] = now
     state.pending[#state.pending + 1] = { name = name, at = now }
     sendGMCP("Game.Players.Info " .. yajl.to_string(name))
@@ -1362,8 +1362,25 @@ end
 
 -- ---- The connection -------------------------------------------------------------------------------------------
 
+-- Why nothing may go to the game, or nil while a character is signed in. At its prompts the game takes every line for a
+-- name or a password. After an install or update in mid-session it takes up to five seconds to say who is signed in.
+function state.notSignedIn()
+  if state.connected and state.status.name then
+    return nil
+  end
+  return state.unsure and "The game has not said yet who you are." or "You are not signed in."
+end
+
+-- What stands in the place of the vitals while there are none.
+function state.standing()
+  if not state.connected then
+    return "Not connected"
+  end
+  return (state.unsure or state.status.name) and "Waiting for the game" or "Not signed in"
+end
+
 local function lost()
-  state.connected = false
+  state.connected, state.unsure = false, nil
   state.clear()
 end
 
@@ -1414,7 +1431,7 @@ function state.start(wanted, unused)
     end
   end)
   listen("sysConnectionEvent", function()
-    state.signingIn = true
+    state.signingIn, state.unsure = true, nil
     publish("connected", true)
   end)
   listen("sysDisconnectionEvent", lost)
@@ -1429,6 +1446,7 @@ function state.start(wanted, unused)
     publish("room", fresh.room)
     publish("items", fresh.items)
     countDown()
+    state.unsure = true
     publish("connected", true)
     declare()
   else
