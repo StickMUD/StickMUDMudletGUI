@@ -27,6 +27,11 @@ end
 -- puts each piece in the global "command", which an alias may then turn into something else. An alias entered once more
 -- is known by the first command it made.
 local function sending(_, data)
+  if typing.showing == data then
+    typing.showing = nil
+    denyCurrentSend()
+    return
+  end
   local line, entered = getCmdLine(), _G.command
   if entered ~= typing.entered then
     typing.entered, typing.made = entered, data
@@ -65,6 +70,42 @@ function typing.lead(command)
   end
   typing.put = lead
   printCmdLine(typed)
+end
+
+-- Sends a command of ours, or gives the reason why not. The backslash keeps the game from changing it by what the
+-- player has set there: a sign that splits a line, an alias, or a command put in front of each line. With show the
+-- player sees the command, without the backslash: Mudlet prints a line before it asks sysDataSendRequest, so one that
+-- is turned down there is only seen.
+function typing.send(command, show)
+  local line, separator = "\\" .. command, getCommandSeparator()
+  if separator ~= "" and line:find(separator, 1, true) then
+    return string.format("Not sent. Mudlet splits a line at “%s”.", separator)
+  end
+  local mode = getConfig("showSentText", true)
+  if show or mode == "always" then
+    typing.showing = command
+    send(command)
+    -- Without our handler it has gone out as it is.
+    if typing.showing then
+      typing.showing = nil
+      return
+    end
+  end
+  if mode == "always" then
+    setConfig("showSentText", "never")
+  end
+  send(line, false)
+  if mode == "always" then
+    setConfig("showSentText", mode)
+  end
+end
+
+-- What a click on a button does with its command.
+function typing.press(command, show)
+  local problem = typing.send(command, show)
+  if problem then
+    echo("main", "\n" .. problem .. "\n")
+  end
 end
 
 function typing.start()

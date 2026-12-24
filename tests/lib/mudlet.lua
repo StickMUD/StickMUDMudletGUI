@@ -247,15 +247,17 @@ return function(world)
   -- Only what the GUI sets: whether a command line empties itself after Enter, and what Mudlet's own buttons for the
   -- map do, which Mudlet forgets with the session.
   local function needKnownKey(caller, key)
-    if key ~= "mapperButton" and key ~= "autoClearInputLine" then
+    if key ~= "mapperButton" and key ~= "autoClearInputLine" and key ~= "showSentText" then
       error(caller .. ": the stand-in does not know '" .. tostring(key) .. "'", 3)
     end
   end
 
-  function api.getConfig(key)
+  function api.getConfig(key, inWords)
     needKnownKey("getConfig", key)
     if key == "autoClearInputLine" then
       return world.autoClear
+    elseif key == "showSentText" then
+      return inWords and world.showSentText or not inWords and world.showSentText ~= "never"
     end
     return world.mapperButton
   end
@@ -267,6 +269,12 @@ return function(world)
         error("setConfig: bad argument #2 type (value as boolean expected)", 2)
       end
       world.autoClear = value
+      return true
+    elseif key == "showSentText" then
+      if value ~= "never" and value ~= "always" and value ~= "script" then
+        return nil, "invalid showSentText"
+      end
+      world.showSentText = value
       return true
     elseif value ~= "default" and value ~= "scripted" and value ~= "disabled" then
       return nil, "invalid mapperButton"
@@ -1032,18 +1040,24 @@ return function(world)
   -- ---- The game and the outside world -----------------------------------------------------------------------
 
   function api.getCommandSeparator()
-    return ";;"
+    return world.separator
   end
 
-  function api.send(command)
+  -- Host::send: Mudlet prints the line, splits it, and only then asks the handlers about each piece.
+  function api.send(command, show)
     command = needString("send", 1, command)
-    local outer = world.denied
-    world.denied = false
-    world.raise("sysDataSendRequest", command)
-    if not world.denied then
-      world.sent[#world.sent + 1] = command
+    if world.showSentText == "always" or world.showSentText == "script" and show ~= false then
+      world.printed[#world.printed + 1] = command
     end
-    world.denied = outer
+    for _, piece in ipairs(world.pieces(command)) do
+      local outer = world.denied
+      world.denied = false
+      world.raise("sysDataSendRequest", piece)
+      if not world.denied then
+        world.sent[#world.sent + 1] = piece
+      end
+      world.denied = outer
+    end
     return true
   end
 

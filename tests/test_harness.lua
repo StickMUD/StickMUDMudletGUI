@@ -410,6 +410,23 @@ t.test("send, sendGMCP and openUrl are kept, and nothing goes out when not conne
   t.eq(sendGMCP("Char.Items.Inv"), true)
 end)
 
+t.test("a sent line is printed whole, then split, and each piece may be turned down", function()
+  local m = t.mudlet{ separator = ";", showSentText = "script" }
+  registerAnonymousEventHandler("sysDataSendRequest", function(_, piece)
+    if piece == "b" then
+      denyCurrentSend()
+    end
+  end)
+  send("a;;b;c")
+  send("quiet", false)
+  t.eq({ m.sent, m.printed }, { { "a", "c", "quiet" }, { "a;;b;c" } })
+  setConfig("showSentText", "always")
+  send("quiet", false)
+  setConfig("showSentText", "never")
+  send("a")
+  t.eq({ m.printed, getConfig("showSentText") }, { { "a;;b;c", "quiet" }, false })
+end)
+
 t.test("yajl writes an empty table as a list, as Mudlet's does", function()
   t.mudlet{}
   t.eq(yajl.to_string({ a = {}, b = { 1.5, "x\"y", true } }), '{"a":[],"b":[1.5,"x\\"y",true]}')

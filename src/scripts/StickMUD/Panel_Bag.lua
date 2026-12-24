@@ -21,7 +21,7 @@ end
 
 local function deposit()
   parts.confirm(string.format("Deposit all your gold, %s? This works only in a bank.", amount(state.status.gold or 0)),
-    "Deposit all", function() send("deposit all", false) end)
+    "Deposit all", function() StickMUD.typing.press("deposit all") end)
 end
 
 local function moneyRows()
@@ -33,7 +33,8 @@ local function moneyRows()
   end
   if bank then
     rows[#rows + 1] = { key = "bank", text = "Bank", right = amount(bank), actions = {
-      { text = "Balance", tip = "Ask what is in your accounts", onClick = function() send("balance", false) end },
+      { text = "Balance", tip = "Ask what is in your accounts",
+        onClick = function() StickMUD.typing.press("balance") end },
     } }
   end
   return rows

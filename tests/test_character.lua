@@ -191,6 +191,21 @@ t.test("each stat has its greatest value, and a lowered one says so in a word", 
   t.eq({ said(m, "str_number"), said(m, "str_mark") }, { "14/12", "raised" })
 end)
 
+t.test("the character's clan is found in every language of the computer", function()
+  local m = window("character", { name = "Iris" })
+  local lower = string.lower
+  -- As in Turkish: i and I are two different letters.
+  string.lower = function(text) return (lower((text:gsub("I", "\253")))) end
+  local done, problem = pcall(function()
+    m.receive("Game.Players.Info", t.copy(fixtures["Game.Players.Info"], { name = "iris",
+      clan_name = "The Ember Court" }))
+    m.advance(0)
+    t.eq(said(m, "clan_value"), "The Ember Court")
+  end)
+  string.lower = lower
+  t.ok(done, problem)
+end)
+
 t.test("title, alignment, clan, kingdom and quest points each have a row", function()
   local m = window("character")
   t.eq({ said(m, "title_word"), said(m, "title_value") }, { "Title", "the Weaver of Storms" })
@@ -230,7 +245,7 @@ t.test("a click on the title, the quest points and the headings does what it say
   m.click(on("quests"))
   m.click(on("equipment"))
   m.click(on("session"))
-  t.eq(sent(m), { "quests", "equipment", "session status" })
+  t.eq(sent(m), { "\\quests", "\\equipment", "\\session status" })
   m.click(on("title"))
   t.eq(getCmdLine(), "title ")
   t.eq(sent(m), {})
@@ -255,7 +270,7 @@ t.test("conditions are an icon and a word each, and there is no heading without 
   t.ok(visible(m, on("condition_poisoned_icon")))
   sent(m)
   m.click(on("condition_hunger"))
-  t.eq(sent(m), { "conditions" })
+  t.eq(sent(m), { "\\conditions" })
   m.receive("Char.Status", status{ hunger = "Yes" })
   m.advance(0)
   t.ok(not visible(m, on("condition_poisoned")) and visible(m, on("condition_hunger")))
@@ -272,7 +287,7 @@ t.test("equipment: what is worn, what is not, and what is damaged, which has a m
   t.ok(m.widget(on("slot_helmet")).style ~= m.widget(on("slot_belt")).style)
   sent(m)
   m.click(on("slot_boots"))
-  t.eq(sent(m), { "equipment" })
+  t.eq(sent(m), { "\\equipment" })
   m.receive("Char.Status", status{ boots = "Yes", helmet = "Yes" })
   m.advance(0)
   t.eq(m.widget(on("slot_boots")).tooltip, "Boots: worn")
@@ -552,7 +567,7 @@ t.test("an ability that ran out waits with a word, and a click uses it again", f
   t.eq(m.widget(row.name).tooltip, "Use Ironmind")
   sent(m)
   m.click(row.name)
-  t.eq(sent(m), { "ironmind" })
+  t.eq(sent(m), { "\\ironmind" })
 end)
 
 t.test("a click between two drawings sends nothing for an ability that runs or cools down by then", function()
@@ -595,7 +610,7 @@ t.test("an ability is offered as the game takes it: with another verb, or with r
   t.eq(shown(m, "effects"), { "Abilities", "Light | ready", "Wall | ready" })
   sent(m)
   m.click(find(m, "effects", "Light").name)
-  t.eq(sent(m), { "cast light" })
+  t.eq(sent(m), { "\\cast light" })
   m.click(find(m, "effects", "Wall").name)
   t.eq(sent(m), {})
   t.eq(getCmdLine(), "wall ")
@@ -624,15 +639,15 @@ end
 
 t.test("no click attacks a room, uses up a corpse, or plays for everybody who is there", function()
   -- Without a target a fan of knives goes at everyone, other players too.
-  t.eq(clicks("thief", { "fan of knives", "demon_flame" }), { { "Demon flame", "dflame", "" } })
+  t.eq(clicks("thief", { "fan of knives", "demon_flame" }), { { "Demon flame", "\\dflame", "" } })
   -- Bare, these take the first corpse in the room, whosever it is.
   t.eq(clicks("necromancer", { "absorblife", "animatedead", "deathshroud" }),
     { { "Absorblife", "", "absorblife " }, { "Animatedead", "", "animatedead " },
-      { "Deathshroud", "deathshroud", "" } })
+      { "Deathshroud", "\\deathshroud", "" } })
   -- Bare, these help every player who listens, and helping one who may be attacked opens the bard to attacks.
   t.eq(clicks("bard", { "inspiration", "fortification", "relaxation", "darkness" }),
     { { "Inspiration", "", "inspiration " }, { "Fortification", "", "fortification " },
-      { "Relaxation", "", "relaxation " }, { "Darkness", "darkness", "" } })
+      { "Relaxation", "", "relaxation " }, { "Darkness", "\\darkness", "" } })
 end)
 
 t.test("an ability without any training yet that ran without a cooldown is taken for somebody else's", function()

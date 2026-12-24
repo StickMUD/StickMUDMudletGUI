@@ -204,24 +204,18 @@ end
 
 -- ---- Tells ------------------------------------------------------------------------------------------------------
 
--- Sends what was typed as one tell, or gives the reason why not. The backslash keeps the game from changing the line by
--- what the player has set there: a sign that splits it, an alias, or a command put in front of each line. Mudlet splits
--- it at a separator of its own.
+-- Sends what was typed as one tell, or gives the reason why not.
 local function tell(self, typed)
   local words = typed:match("^ *(.-) *$")
   if words == "" then
     return nil
   end
-  local command = string.format("\\tell %s %s", self.key, words)
-  local separator = getCommandSeparator()
   if not self.player then
     return "Not sent. " .. who(self)
   elseif select(2, words:gsub("[^\128-\191]", "")) > longestTell then
     return "Not sent. This is longer than 1,000 letters."
-  elseif separator ~= "" and command:find(separator, 1, true) then
-    return string.format("Not sent. Mudlet splits a line at “%s”.", separator)
   end
-  send(command, false)
+  return StickMUD.typing.send(string.format("tell %s %s", self.key, words))
 end
 
 -- ---- Drawing ----------------------------------------------------------------------------------------------------
@@ -327,7 +321,7 @@ local function drawFacts(self, list)
     parts.tip(base, command and tip or nil, (word ~= "" and word .. ": " or "") .. name .. more)
     parts.click(base, command and function(which)
       if which == "LeftButton" then
-        send(command, false)
+        StickMUD.typing.press(command)
       end
     end or nil)
     y = y + fact.high
@@ -379,7 +373,7 @@ local function drawActions(self, list, y, wide, high)
     parts.tip(label, one.tip)
     parts.click(label, function(which)
       if which == "LeftButton" then
-        send(one.command, false)
+        StickMUD.typing.press(one.command)
       end
     end)
     if i > 1 then

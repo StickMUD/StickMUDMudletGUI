@@ -26,7 +26,7 @@ local panel = { id = "character", title = "Character", icon = "character",
 local function command(words)
   return function(which)
     if which == "LeftButton" then
-      send(words, false)
+      StickMUD.typing.press(words)
     end
   end
 end
@@ -204,7 +204,7 @@ local function standing(details)
 end
 
 local function drawFacts(self, status, y)
-  local clan, kingdom = standing(status.name and state.details[status.name:lower()] or {})
+  local clan, kingdom = standing(status.name and state.details[state.lower(status.name)] or {})
   if status.title then
     local may = (status.level or 0) >= titleLevel
     y = row(self, "title", "Title", status.title, y, may and "Write a new title" or nil, may and function(which)
@@ -239,7 +239,7 @@ local function drawConditions(self, status, y)
     local id = "condition_" .. condition.id
     local chip = take(self, id, function()
       return parts.button(self.page, { 0, 0, 10, 10 }, { id = id, text = condition.word, icon = condition.id,
-        size = size, onClick = function() send("conditions", false) end })
+        size = size, onClick = function() StickMUD.typing.press("conditions") end })
     end)
     local wide = parts.width(condition.word, size) + 18 + 6 + 20
     if x > inset and x + wide > inset + self.inner then
@@ -369,7 +369,7 @@ function panel:draw(topic, who)
   if topic == "vitals" and self.used.level and state.vitals.nl then
     drawLevel(self)
     return
-  elseif topic == "player" and who and who ~= (status.name or ""):lower() then
+  elseif topic == "player" and who and who ~= state.lower(status.name or "") then
     return
   end
   -- A gauge and a button keep the text size they were made with.

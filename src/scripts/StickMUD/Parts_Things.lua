@@ -71,7 +71,7 @@ function parts.thingRow(group, names, now, from)
     local function act()
       for _, item in ipairs(now()) do
         if table.contains(group.ids, item.id) and item.kind == group.kind and item.name == group.name then
-          send(command .. " " .. item.id .. (from and " from " .. from or ""), false)
+          StickMUD.typing.press(command .. " " .. item.id .. (from and " from " .. from or ""))
           return
         end
       end

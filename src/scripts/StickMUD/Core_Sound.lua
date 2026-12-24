@@ -13,7 +13,7 @@ end
 
 -- What it sends comes by sent() below, like the same command from the player.
 function sound.toggle()
-  send("media " .. (sound.known == "off" and "on" or "off"))
+  StickMUD.typing.press("media " .. (sound.known == "off" and "on" or "off"), true)
 end
 
 local function at(name, key)
@@ -45,7 +45,7 @@ local function finished(_, name, _, _, key)
 end
 
 local function sent(_, command)
-  local turn = tostring(command):lower():match("^%s*media%s+(%a+)%s*$")
+  local turn = tostring(command):lower():match("^%s*\\?media%s+(%a+)%s*$")
   -- Mudlet tells of a command also when there is no game to hear it.
   if StickMUD.state.connected and (turn == "on" or turn == "off") then
     know(turn)

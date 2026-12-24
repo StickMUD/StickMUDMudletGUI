@@ -134,7 +134,7 @@ function panel:draw()
     self.sheet.label("none", "dim", inset, 14, self.w - 2 * inset, high, html, size)
     local help = self.sheet.take("help", function()
       return parts.button(self.page, { 0, 0, 10, 10 }, { id = "help", text = "Party help", size = size,
-        onClick = function() send("party help", false) end })
+        onClick = function() StickMUD.typing.press("party help") end })
     end)
     parts.place(help, inset, 14 + high + 10, parts.width("Party help", size) + 28, math.floor(size * 2.1))
   end

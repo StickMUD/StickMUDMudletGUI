@@ -293,6 +293,7 @@ local function newWorld(options)
     widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
     debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, denied = false,
     mapperButton = "default", toolbarMap = false, keyboard = "main", autoClear = options.autoClear == true,
+    separator = options.separator or ";;", showSentText = options.showSentText or "script", printed = {},
     mapColors = { ground = { 0, 0, 0, 255 }, lines = { 192, 192, 192 } }, rooms = {},
   }
   for _, font in ipairs(options.fonts or { "Bitstream Vera Sans Mono" }) do
@@ -310,7 +311,7 @@ function t.mudlet(options)
   options = options or {}
   for name in pairs(options) do
     if not ({ width = 1, height = 1, bg = 1, charWidth = 1, dpi = 1, files = 1, os = 1, fonts = 1,
-      connected = 1, autoClear = 1 })[name] then
+      connected = 1, autoClear = 1, separator = 1, showSentText = 1 })[name] then
       error("t.mudlet: there is no option '" .. tostring(name) .. "'", 2)
     end
   end
@@ -319,7 +320,7 @@ function t.mudlet(options)
   local world = newWorld(options)
   local m = {
     sent = world.sent, gmcpSent = world.gmcpSent, opened = world.opened, files = world.files, debug = world.debug,
-    calls = world.calls, commands = world.commands, home = world.home,
+    calls = world.calls, commands = world.commands, home = world.home, printed = world.printed,
   }
   worlds[#worlds + 1] = m
 
@@ -330,6 +331,20 @@ function t.mudlet(options)
     if not done then
       world.errors[#world.errors + 1] = problem
     end
+  end
+
+  -- What a line is split into at the player's separator, if they have one. An empty line stays one.
+  function world.pieces(line)
+    local separator, pieces, from = world.separator, {}, 1
+    while separator ~= "" and line ~= "" do
+      local first, last = line:find(separator, from, true)
+      pieces[#pieces + 1] = (first or #line + 1) > from and line:sub(from, (first or 0) - 1) or nil
+      if not first then
+        return pieces
+      end
+      from = last + 1
+    end
+    return { line }
   end
 
   -- Handlers added by a handler wait for the next event.
@@ -715,8 +730,10 @@ function t.mudlet(options)
   function m.enter(name, text)
     if name == "main" then
       world.widgets.main.commandLine = text
-      for piece in (text:gsub("\n", ";;") .. ";;"):gmatch("(.-);;") do
-        world.typed(piece)
+      for line in (text .. "\n"):gmatch("(.-)\n") do
+        for _, piece in ipairs(world.pieces(line)) do
+          world.typed(piece)
+        end
       end
       return
     end

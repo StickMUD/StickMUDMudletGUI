@@ -112,7 +112,7 @@ end
 local function walk(way)
   return function(which)
     if which == nil or which == "LeftButton" then
-      send(way)
+      StickMUD.typing.press(way, true)
     end
   end
 end
@@ -287,7 +287,7 @@ function panel:build(box)
   self.area = parts.label(box, "area", { 0, 0, 10, lineHeight }, "heading_link")
   parts.click(self.area, function(which)
     if which == "LeftButton" then
-      send("area")
+      StickMUD.typing.press("area", true)
     end
   end)
   self.room = parts.label(box, "room", { 0, 0, 10, lineHeight }, "dim")

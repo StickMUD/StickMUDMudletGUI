@@ -114,7 +114,7 @@ local function readyRow(name)
       elseif open then
         StickMUD.typing.lead(command:sub(1, -2))
       else
-        send(command, false)
+        StickMUD.typing.press(command)
       end
     end,
   }

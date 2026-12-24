@@ -350,7 +350,7 @@ t.test("each link sends the command that shows what it names", function()
   for id, command in pairs({ kingdom1 = "kingdoms Tristeza", clan = "clan members lantern", rank1 = "best cast",
     rank2 = "best 1h axe", sail1 = "shiptop 4", deity = "help boccob" }) do
     m.click(on("facts_" .. id))
-    t.eq(sent(m), { command })
+    t.eq(sent(m), { "\\" .. command })
   end
   for _, id in ipairs({ "align", "age" }) do
     t.ok(m.widget(on("facts_" .. id)).accessibleRole ~= "button", id)
@@ -365,7 +365,7 @@ t.test("a ruler has a list of kingdoms, each with its own link", function()
     { "Kingdoms: Asahi", ": Ered-Mithrin", "Title: Supreme King" })
   t.eq(m.widget(on("mark_noble")).tooltip, "Supreme King of Asahi and Ered-Mithrin")
   m.click(on("facts_kingdom2"))
-  t.eq(sent(m), { "kingdoms Ered-Mithrin" })
+  t.eq(sent(m), { "\\kingdoms Ered-Mithrin" })
 end)
 
 t.test("what does not have the form of its kind is only text", function()
@@ -617,7 +617,7 @@ t.test("Find, Invite and More send their commands", function()
   for _, id in ipairs({ "find", "invite", "more" }) do
     m.click(on(id))
   end
-  t.eq(sent(m), { "where bob", "party invite bob", "finger bob" })
+  t.eq(sent(m), { "\\where bob", "\\party invite bob", "\\finger bob" })
   t.ok(visible(m, on("name")))
 end)
 
@@ -716,7 +716,7 @@ t.test("a player who left is not here any more, whatever was open", function()
   t.ok(not visible(m, on("find")) and not visible(m, on("mark_noble")))
   t.eq(fact(m, "clan"), nil)
   m.click(on("more"))
-  t.eq(sent(m), { "finger bob" })
+  t.eq(sent(m), { "\\finger bob" })
   sound(m)
   StickMUD.card.close()
   m.advance(20)
@@ -1051,7 +1051,7 @@ t.test("without a party the panel says so and offers the help", function()
   t.eq(words(m, page .. "none"), "You are not in a party.")
   t.eq(words(m, page .. "help"), "Party help")
   m.click(page .. "help")
-  t.eq(sent(m), { "party help" })
+  t.eq(sent(m), { "\\party help" })
 end)
 
 t.test("each member has a level, three gauges with numbers, and words for what is low or far", function()
