@@ -28,5 +28,10 @@
            "isActive": "yes",
            "isFolder": "no",
            "name": "Core Settings"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts Basic"
     }
 ]
