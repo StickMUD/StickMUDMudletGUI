@@ -41,26 +41,48 @@ def add_mobile(file):
     print(f"{file}: added mobile = [[yes]] to config.lua")
 
 
-def xml_problems(text, root):
+def source_of(item, folder, about):
+    """The text and the patterns of an item in a package by muddler, which only fills in the tokens (and ends lines with
+    LF, as read_text does)."""
+    file = folder / (item["name"].replace(" ", "_") + ".lua")
+    text = item.get("script") or (file.read_text("utf-8") if file.exists() else "")
+    text = text.replace("__PKGNAME__", about["package"]).replace("__VERSION__", about["version"])
+    return text, [pattern["pattern"] for pattern in item.get("patterns", [])] or [item.get("regex", "")]
+
+
+def xml_problems(text, root, about):
     try:
         package = ET.fromstring(text)
     except ET.ParseError as error:
         return [f"cannot be read: {error}"]
     found = []
     for kind, folder in (("Script", "scripts"), ("Alias", "aliases"), ("Trigger", "triggers")):
-        items = [(item.findtext("name"), item.findtext("script") or "") for item in package.iter(kind)]
-        has, wanted = [name for name, _ in items], []
+        items = [(item.findtext("name"), item.findtext("script") or "",
+                  [pattern.text or "" for pattern in item.findall("regexCodeList/string") + item.findall("regex")] or [""])
+                 for item in package.iter(kind)]
+        has, wanted, sources = [name for name, _, _ in items], [], {}
         # muddler keeps the order inside a folder, but not that of the folders among each other.
         for file in (root / "src" / folder).rglob(folder + ".json"):
-            listed = [item["name"] for item in json.loads(file.read_text("utf-8")) if item.get("isFolder") != "yes"]
+            listed = []
+            for item in json.loads(file.read_text("utf-8")):
+                if item.get("isFolder") != "yes":
+                    listed.append(item["name"])
+                    sources.setdefault(item["name"], []).append(source_of(item, file.parent, about))
             wanted += listed
             found += [f"has no {kind.lower()} {name}" for name in listed if name not in has]
             if [name for name in has if name in listed] != [name for name in listed if name in has]:
                 found.append(f"has its {folder} in another order than {file.relative_to(root)}, or one twice")
         found += [f"has the {kind.lower()} {name}, which is not in src/{folder}" for name in has if name not in wanted]
-        found += [f"has nothing in the {kind.lower()} {name}" for name, script in items if not script.strip()]
-        found += [f"still has {token} in the {kind.lower()} {name}" for name, script in items for token in TOKENS
-                  if token in script]
+        for name, script, patterns in items:
+            item, tokens = f"{kind.lower()} {name}", [token for token in TOKENS if token in script]
+            texts, lists = zip(*sources.get(name, [(script, patterns)]))
+            found += [f"still has {token} in the {item}" for token in tokens]
+            if not script.strip():
+                found.append(f"has nothing in the {item}")
+            elif not tokens and script not in texts:
+                found.append(f"has another text in the {item} than its source")
+            if patterns not in lists:
+                found.append(f"has another pattern in the {item} than its source")
     return found
 
 
@@ -77,7 +99,7 @@ def problems(file, root=REPO):
             found.append(f"config.lua should have {key} = [[{value}]] once, and has {has}")
     xml = about["package"] + ".xml"
     if xml in files:
-        found += [f"{xml} {problem}" for problem in xml_problems(files[xml], root)]
+        found += [f"{xml} {problem}" for problem in xml_problems(files[xml], root, about)]
     else:
         found.append(f"there is no {xml}")
     for name, content in wanted.items():

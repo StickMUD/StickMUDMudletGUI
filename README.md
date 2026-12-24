@@ -88,7 +88,10 @@ python3 tools/pack.py
 
 1. Raise the version in `mfile`.
 2. Merge to `master`. GitHub then runs the tests, builds the package with
-   [Muddler](https://github.com/demonnic/muddler), checks it and publishes the release. A failed test stops it.
+   [Muddler](https://github.com/demonnic/muddler), compares it with the source and publishes the release. A failed test,
+   check or upload stops it with an error. After a failed upload the run can be repeated.
+   A version that is released already is never replaced: GitHub then only warns that the version has to be raised. The
+   text of the release page is in `.github/workflows/release.yml`.
 3. Set `GMCP_VALUE_CLIENT_GUI_VERSION` in the game's `gmcp_defs.h` to the same version, so that the game offers it.
 
 ## License
