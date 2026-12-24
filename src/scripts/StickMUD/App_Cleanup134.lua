@@ -2,16 +2,19 @@ StickMUD.cleanup134 = StickMUD.cleanup134 or {}
 
 local cleanup134 = StickMUD.cleanup134
 
--- What had nothing of ours around it. GUI.Left was only in 113, and up to 97 the consoles and lists stood on their own.
+-- What had nothing of ours around it. Up to 97 the consoles and lists stood on their own.
 local roots = {}
 for name in ([[
-  Top Bottom Middle Left Right MobileBar
+  Top Bottom Middle Right MobileBar
   AbilitiesConsole ChatAllConsole ChatClanConsole ChatGuildConsole ChatLocalConsole ChatTellsConsole EventsScrollBox
-  GroupConsole GroupScrollBox HelpContainer InfoConsole InfoScrollBox InventoryConsole PlayersScrollBox RoomConsole
-  SessionConsole SessionScrollBox TrainingScrollBox WieldedWeaponsConsole WornArmourConsole
+  GroupScrollBox HelpContainer InfoScrollBox InventoryConsole PlayersScrollBox RoomConsole SessionScrollBox
+  TrainingScrollBox WieldedWeaponsConsole WornArmourConsole
 ]]):gmatch("%S+") do
   roots["GUI." .. name] = true
 end
+
+-- Only versions before 119 had these, and they had no layout file. In a later one they are the player's own.
+local before119 = { "GUI.Left", "GUI.GroupConsole", "GUI.InfoConsole", "GUI.SessionConsole", "GUI.TrainingConsole" }
 
 -- What 134 keeps in GUI beside its widgets. A player's own scripts may use GUI too, so only these names go.
 local data = [[
@@ -130,6 +133,10 @@ function cleanup134.run()
     return 0
   end
   content_preferences_file = nil
+  local old = not io.exists(getMudletHomeDir() .. "/Layout_Settings.lua")
+  for _, name in ipairs(before119) do
+    roots[name] = old or nil
+  end
 
   silence()
   -- Every version set all four borders at its start, so none of them is the player's.

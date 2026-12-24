@@ -161,6 +161,35 @@ t.test("the borders of every older version go at once, and stay away after an un
   end
 end)
 
+local onlyBefore119 = { "Left", "GroupConsole", "InfoConsole", "SessionConsole", "TrainingConsole" }
+
+t.test("a player's own widget with a name that only versions before 119 had stays at an upgrade from 119 on", function()
+  for _, version in ipairs({ 134, 119 }) do
+    local m = with134({}, { version = version })
+    local mine = {}
+    for i, name in ipairs(onlyBefore119) do
+      mine[i] = "GUI." .. name
+      GUI[name] = Geyser.Label:new({ name = mine[i], x = 0, y = 0, width = 50, height = 50 })
+    end
+    offer(m)
+    for i, name in ipairs(onlyBefore119) do
+      t.ok(m.widget(mine[i]) and GUI[name], mine[i] .. " is gone, from " .. version)
+    end
+    t.eq(#old(m), #mine, version)
+  end
+end)
+
+t.test("the same names go when an older version made them", function()
+  for name, version in pairs({ Left = 113, GroupConsole = 74, InfoConsole = 74, SessionConsole = 59,
+    TrainingConsole = 59 }) do
+    local m = with134({}, { version = version })
+    t.ok(m.widget("GUI." .. name), name)
+    offer(m)
+    t.eq({ m.widget("GUI." .. name), GUI[name] }, {}, name)
+    t.eq(old(m), {}, name)
+  end
+end)
+
 t.test("a player's own GUI is not an old version's, also with the scroll bars' style from the forum", function()
   local m = t.mudlet{}
   GUI = { Right = Geyser.Label:new({ name = "GUI.Right", x = 0, y = 0, width = 50, height = 50 }), ScrollStyle = 1 }
@@ -277,6 +306,30 @@ t.test("134's preferences stay when the disk was full, and are read at the next 
   t.eq(StickMUD.settings.get("textSize"), { chat = 18 })
   t.eq(m.files[m.home .. "/Content_Preferences.lua"], nil)
 end)
+
+for _, system in ipairs({ "windows", "android" }) do
+  t.test("a first start on a full disk does not make our borders the player's at the next: " .. system, function()
+    local m = with134({ os = system }, { phone = system == "android" })
+    m.loadScripts()
+    local save = table.save
+    table.save = function(file)
+      m.files[file] = ""
+      return nil, "no space left on device"
+    end
+    m.raise("sysInstallPackage", "StickMUD", "/x")
+    table.save = save
+    t.ok(m.files[m.home .. "/Layout_Settings.lua"], "gone before ours was on the disk")
+    local ours = m.borders()
+    m = t.mudlet{ os = system, files = t.copy(m.files) }
+    -- Mudlet saved them with the profile.
+    setBorderSizes(ours.top, ours.right, ours.bottom, ours.left)
+    m.raise("sysLoadEvent", true)
+    m.advance(2)
+    t.eq(m.files[m.home .. "/Layout_Settings.lua"], nil)
+    m.raise("sysUninstallPackage", "StickMUD")
+    t.eq(m.borders(), none)
+  end)
+end
 
 -- ---- Start and stop ---------------------------------------------------------------------------------------------
 

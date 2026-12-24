@@ -546,6 +546,7 @@ t.test("borders that do not look like 134's, or without its file, are the player
     { { top = 45, right = 662, bottom = 60, left = 0 }, preset },
     { { top = 45, right = 662, bottom = 90, left = 10 }, preset },
     { { top = 0, right = 30, bottom = 0, left = 0 }, preset },
+    { { top = 0, right = 434, bottom = 54, left = 0 } },
   }) do
     local m, layout = begin(case[1], { files = case[2] })
     layout.restore()

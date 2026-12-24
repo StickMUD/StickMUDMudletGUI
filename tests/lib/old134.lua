@@ -203,8 +203,11 @@ GUI.MobileBar HBox
   GUI.MobileEnemyHealth Gauge
 ]]
 
--- In versions before these became lists.
-local olderNames = { ["GUI.GroupScrollBox"] = "GUI.GroupConsole", ["GUI.InfoScrollBox"] = "GUI.InfoConsole" }
+-- Consoles that became lists, and the first version without each.
+local olderNames = {
+  ["GUI.GroupScrollBox"] = { "GUI.GroupConsole", 78 }, ["GUI.InfoScrollBox"] = { "GUI.InfoConsole", 75 },
+  ["GUI.SessionScrollBox"] = { "GUI.SessionConsole", 60 }, ["GUI.TrainingScrollBox"] = { "GUI.TrainingConsole", 60 },
+}
 
 -- The tables that hold widgets which have no key of their own in GUI.
 local rows = {
@@ -246,7 +249,8 @@ return function(m, options)
   local all, above = {}, {}
   for indent, name, kind in (options.phone and phoneTree or tree):gmatch("( *)(%S+) ?(%S*)\n") do
     local depth = #indent / 2 + 1
-    name = version < 74 and olderNames[name] or name
+    local older = olderNames[name]
+    name = older and version < older[2] and older[1] or name
     -- The video came after 98.
     local alone = version < 98 and depth == 3 and above[1].name == "GUI.Right" and name ~= "GUI.VideoScrollBox"
       and (kind == "MiniConsole" or kind == "ScrollBox" or kind == "Container")

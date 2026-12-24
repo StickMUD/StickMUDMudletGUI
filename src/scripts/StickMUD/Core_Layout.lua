@@ -7,6 +7,7 @@ local leastColumns = 80
 -- The main window's scroll bar and the gap beside it.
 local scrollBar = 16
 local railWidth, tabRow, mapLine, momentHeight = 46, 32, 34, 64
+local quietStrip, strip = 46, 54
 
 -- Percent of the window, least and most.
 local sides = { narrow = { 22, 260, 340 }, normal = { 27, 300, 430 }, wide = { 32, 340, 520 } }
@@ -34,8 +35,8 @@ function layout.compute(w, h, o)
     mode = "balanced"
   end
 
-  local strip = math.min(mode == "quiet" and 46 or 54, math.floor((h - top) / 2))
-  local railX, bottom = w - rail, h - strip
+  local tall = math.min(mode == "quiet" and quietStrip or strip, math.floor((h - top) / 2))
+  local railX, bottom = w - rail, h - tall
   local height = bottom - top
   local secondX = railX - second
   local sideX = mode == "quiet" and secondX or secondX - side
@@ -56,9 +57,9 @@ function layout.compute(w, h, o)
 
   return {
     mode = mode,
-    borders = { right = w - sideX, bottom = strip },
+    borders = { right = w - sideX, bottom = tall },
     rail = { x = railX, y = top, w = rail, h = height },
-    strip = { x = left, y = bottom, w = w - left, h = strip },
+    strip = { x = left, y = bottom, w = w - left, h = tall },
     drawer = { x = sideX - drawer, y = top, w = drawer, h = height },
     moment = mode == "quiet" and { x = sideX - drawer, y = bottom - moment, w = drawer, h = moment }
       or { x = sideX, y = top, w = side, h = moment },
@@ -97,10 +98,16 @@ local function measure()
   return table.concat({ w, h, o.mode, o.width, o.charWidth, o.left, o.top }, " "), w, h, o, borders
 end
 
--- 134 set the top border to a 20th of the height, the bottom one to a 10th and the left one to 0.
-local function from134(borders)
-  return io.exists(getMudletHomeDir() .. "/Layout_Settings.lua") and borders.left == 0 and borders.top > 0
-    and borders.right > 0 and math.floor(borders.bottom / 2) == borders.top
+-- 134 set the top border to a 20th of the height, the bottom one to a 10th and the left one to 0. Its file stays until
+-- our settings are on the disk, so beside it they can also be ours, from a start on a full disk.
+local function notThePlayers(borders)
+  if borders.left ~= 0 or borders.right == 0 or not io.exists(getMudletHomeDir() .. "/Layout_Settings.lua") then
+    return false
+  end
+  if borders.top == 0 then
+    return borders.bottom == quietStrip or borders.bottom == strip
+  end
+  return math.floor(borders.bottom / 2) == borders.top
 end
 
 -- Mudlet saves our wrap and borders with the profile as if they were the player's. What the player had is kept
@@ -116,7 +123,7 @@ local function takeOwn()
   end
   if not (own.right and own.bottom) then
     own.right, own.bottom = borders.right, borders.bottom
-    if from134(borders) then
+    if notThePlayers(borders) then
       -- Not read back: a handler of 134 that is still there sets them again at once.
       own.right, own.bottom = 0, 0
       setBorderSizes(0)
