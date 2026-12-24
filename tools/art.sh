@@ -12,21 +12,27 @@ eyes=44
 mkdir -p "$out/races" "$out/scenes"
 
 portrait() {
-  local race=$1 gender=$2 x=$3 y=$4 height=$5 folder=races
+  local race=$1 gender=$2 x=$3 y=$4 height=$5 folder=races box
   [[ $gender == female ]] && folder=races-female
   local width=$((height * 208 / 232)) left top
   left=$((x - width / 2))
   top=$((y - height * eyes / 100))
+  local erase=(-fill white)
+  for box in "${@:6}"; do
+    erase+=(-draw "rectangle ${box/-/ }")
+  done
   # Some pieces reach beyond the drawing; that part is white, like the drawing's own margin.
-  magick "$art/$folder/$race.png" -background white \
+  magick "$art/$folder/$race.png" "${erase[@]}" -background white \
     -extent "${width}x${height}$(printf '%+d%+d' "$left" "$top")" +repage \
     -colorspace Gray -filter Lanczos -resize '208x232!' -level '6%,94%' +dither -posterize 32 \
     +level-colors "$sheet" -strip -define png:exclude-chunks=date,time "PNG8:$out/races/$race-$gender.png"
 }
 
-# race, gender, middle of the face, height of the eyes, height of the piece to cut out
-while read -r race gender x y height; do
-  portrait "$race" "$gender" "$x" "$y" "$height" </dev/null
+# race, gender, middle of the face, height of the eyes, height of the piece to cut out, and boxes to leave blank: the
+# giants' birds, which a cut close enough for the face would slice through
+while read -r race gender x y height blank; do
+  # shellcheck disable=SC2086
+  portrait "$race" "$gender" "$x" "$y" "$height" $blank </dev/null
 done <<'PORTRAITS'
 aasimar male 431 249 380
 aasimar female 424 260 400
@@ -42,8 +48,8 @@ elf male 438 221 500
 elf female 379 230 500
 firbolg male 435 228 500
 firbolg female 428 235 500
-giant male 428 223 500
-giant female 410 216 500
+giant male 428 223 330 360,55-446,112 250,100-320,152 494,100-556,152 526,192-588,246
+giant female 412 216 330 336,40-418,98 226,96-299,163 478,74-547,136 524,172-574,212
 gnoll male 435 228 500
 gnoll female 435 245 500
 gnome male 440 264 500
