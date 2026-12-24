@@ -75,6 +75,13 @@ python3 tools/pack.py
 
 [tests/live/README.md](tests/live/README.md) tells how to try the package in a real Mudlet with a stand-in for the game.
 
+### If you write scripts of your own
+
+- While the GUI runs it uses `setProfileStyleSheet`, which holds one style sheet for the whole profile. One that your
+  own script set is replaced, and an uninstall leaves it empty.
+- `sysDataSendRequest` comes twice for each button whose command you see in the game window: first with the command,
+  which the GUI stops, and then with a backslash before it, which goes to the game.
+
 ### Releasing
 
 1. Raise the version in `mfile`.
