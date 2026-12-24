@@ -9,8 +9,10 @@ local function plain(html)
     :gsub("&quot;", '"'):gsub("&#39;", "'"):gsub("&amp;", "&"))
 end
 
-function parts.styleScrolls()
-  setProfileStyleSheet(StickMUD.theme.css("scroll"))
+-- Mudlet styles only what is there when the sheet is set, so whoever makes a scroll box or the map asks for this.
+function parts.styleProfile()
+  local css = StickMUD.theme.css
+  setProfileStyleSheet(css("scroll") .. css("mapper", parts.tinted("down", "dim")))
 end
 
 -- options: rowHeight, empty (words for no rows), id, box ({ x, y, w, h }), size (of the text, in pixels).
@@ -25,8 +27,7 @@ function parts.list(parent, options)
   list.size = options.size
   local rows, free, last = {}, {}, nil
   parts.raisePopup()
-  -- Mudlet styles only the scroll boxes that are there when the sheet is set.
-  parts.styleScrolls()
+  parts.styleProfile()
   local empty = parts.label(list, "empty", { 0, 0, "100%", 60 }, "dim")
   parts.style(empty, "dim", nil, "0px " .. inset .. "px")
   local count = 0

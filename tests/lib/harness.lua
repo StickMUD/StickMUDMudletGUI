@@ -291,6 +291,7 @@ local function newWorld(options)
     now = 1700000000, borders = { top = 0, right = 0, bottom = 0, left = 0 }, fonts = {}, files = {},
     widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
     debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, mapWindow = false, denied = false,
+    mapColors = { ground = { 0, 0, 0, 255 }, lines = { 192, 192, 192 } }, rooms = {},
   }
   for _, font in ipairs(options.fonts or { "Bitstream Vera Sans Mono" }) do
     world.fonts[font] = true
@@ -454,6 +455,38 @@ function t.mudlet(options)
   -- Opens the map in a window of its own, which keeps createMapper, and so Geyser.Mapper, from working.
   function m.useMapWindow(open)
     world.mapWindow = open ~= false
+  end
+
+  -- The rooms on the player's own map, which come and go with a map that is loaded.
+  function m.mapRooms(...)
+    world.rooms = {}
+    for _, id in ipairs({ ... }) do
+      world.rooms[id] = true
+    end
+  end
+
+  function m.mapColors()
+    return t.copy(world.mapColors)
+  end
+
+  -- What Client.Media.Play does in 5.1.2 (TMedia::play, TMainConsole::setupVideoOutput). A video plays only in a
+  -- label or console that has its key for a name; Mudlet shows that one, wherever it is, before the first event.
+  -- True when it plays. The event names the file, its path, its type, its key and its tag.
+  function m.play(media)
+    if media.type == "video" then
+      local target = world.widgets[media.key or ""]
+      if not target or target.kind ~= "label" and target.kind ~= "miniconsole" then
+        return false
+      end
+      target.shown = true
+    end
+    world.raise("sysMediaStarted", media.name, "/media/" .. media.name, media.type, media.key or "", media.tag or "")
+    return true
+  end
+
+  -- The end, a stop and a file that cannot be played all raise the same event. The label stays as it is.
+  function m.finish(media)
+    world.raise("sysMediaFinished", media.name, "/media/" .. media.name, media.type, media.key or "", media.tag or "")
   end
 
   -- ---- What a test looks at -------------------------------------------------------------------------------

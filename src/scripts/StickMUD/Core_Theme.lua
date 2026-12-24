@@ -34,6 +34,9 @@ for _, tokens in pairs(modes) do
   tokens.paper, tokens.paper_ink = "#e6e4dc", "#191a1d"
 end
 
+-- What Mudlet itself gives the map, as long as the player has not chosen other colors.
+theme.mudletMap = { ground = "#000000", lines = "#c0c0c0" }
+
 local fonts = { text = "StickMUD", display = "Grenze Gotisch", mono = "CommitMono" }
 
 local function unknown(what, name)
@@ -54,11 +57,13 @@ function theme.set(choices)
   end
 end
 
-function theme.color(token)
+-- The color in use now, or that of the named mode.
+function theme.color(token, mode)
+  mode = mode or theme.mode
   if token == "fill" or token == "on" or token == "tint" then
-    return modes[theme.mode][theme.accent .. "_" .. token]
+    return modes[mode][theme.accent .. "_" .. token]
   end
-  return modes[theme.mode][token] or unknown("color", token)
+  return modes[mode][token] or unknown("color", token)
 end
 
 local function luminance(red, green, blue)
@@ -139,6 +144,19 @@ local styles = {
   dim = function() return label("transparent", c("dim")) end,
   mono = function() return label("transparent", c("ink"), nil, "mono") end,
   heading = function() return label("transparent", c("ink"), "border: none; font-weight: 600;", "display") end,
+  -- A name that can be clicked.
+  heading_link = function()
+    return hover(label("transparent", c("ink"), "border: none; font-weight: 600;", "display"),
+      string.format("color: %s;", c("tint")))
+  end,
+  -- Large words on a banner.
+  banner = function() return label("transparent", c("on"), "border: none; font-weight: 600;", "display") end,
+  -- A way out of a room, and one that is not there.
+  way = function()
+    return hover(label("transparent", c("tint"), "border: none; font-weight: bold;", "mono"),
+      string.format("background-color: %s;", c("sunk")))
+  end,
+  way_off = function() return label("transparent", c("dim"), "border: none; font-weight: normal;", "mono") end,
   block = function(token) return label(c(token), c("ink")) end,
   icon = function(path) return picture("transparent", path) end,
   -- The end of a pennant: the picture is what is left of the banner, the background what lies behind it.
@@ -191,14 +209,34 @@ local styles = {
       .. string.format("%s::add-line:vertical, %s::sub-line:vertical{height: 0px;}", bar, bar)
       .. string.format("%s::add-page:vertical, %s::sub-page:vertical{background: none;}", bar, bar)
   end,
+  -- Also for setProfileStyleSheet: Mudlet's own controls below the map, and what it shows while there is no map.
+  mapper = function(arrow)
+    local font = string.format('font-family: "%s"; font-size: 13px;', fonts.text)
+    local box = string.format("background-color: %s; color: %s; border: 1px solid %s; %s",
+      c("raised"), c("ink"), c("line"), font)
+    local over = string.format("{background-color: %s; border-color: %s;}", c("sunk"), c("ink"))
+    return string.format("dlgMapper QWidget#widget_panel{background-color: %s;}", c("raised"))
+      .. string.format("dlgMapper QLabel{background: transparent; color: %s; border: none; %s}", c("ink"), font)
+      .. string.format("dlgMapper QToolButton, dlgMapper QComboBox{%s}", box)
+      .. string.format("dlgMapper QPushButton{%s padding: 5px 12px;}", box)
+      .. "dlgMapper QComboBox{padding: 1px 6px;} dlgMapper QComboBox::drop-down{border: none; width: 20px;}"
+      .. (arrow and string.format('dlgMapper QComboBox::down-arrow{image: url("%s"); width: 12px; height: 12px;}',
+        arrow) or "")
+      .. string.format("dlgMapper QToolButton:hover, dlgMapper QComboBox:hover, dlgMapper QPushButton:hover%s", over)
+      .. string.format("dlgMapper QAbstractItemView{%s selection-background-color: %s; selection-color: %s;}", box,
+        c("fill"), c("on"))
+      .. string.format("dlgMapper QToolButton#toolButton_togglePanel{border: none; color: %s;}", c("dim"))
+      -- This card has a sheet of its own with the system's color, which wins over ours. So its words take the system's.
+      .. "dlgMapper QFrame#emptyStateOverlay QLabel{color: palette(window-text);}"
+  end,
   input = function()
     return string.format('QPlainTextEdit{background-color: %s; color: %s; border: 2px solid %s; font-family: "%s";}'
       .. "QPlainTextEdit:focus{border: 3px solid %s;}", c("raised"), c("ink"), c("ink"), fonts.mono, c("focus"))
   end,
 }
 
--- The detail is a color's token for "block", a picture's path for "icon" and "portrait", and both for "notch":
--- { path =, surface = }.
+-- The detail is a color's token for "block", a picture's path for "icon", "portrait" and "mapper" (the arrow of its
+-- list), and both for "notch": { path =, surface = }.
 function theme.css(kind, detail)
   local style = styles[kind] or unknown("style", kind)
   return style(detail)

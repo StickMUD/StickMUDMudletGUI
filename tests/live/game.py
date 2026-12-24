@@ -3,16 +3,21 @@
 
     game.py --script FILE [--port 4177] [--web 4178] [--out FOLDER] [--pid-file FILE]
 
-It serves build/, agrees GMCP, offers the package with Client.GUI as the game does, waits until Mudlet has
-installed it, and then plays the script, one line at a time. # starts a comment.
+It serves build/, and the folder that LIVE_FILES names at /files/. It agrees GMCP, offers the package with Client.GUI
+as the game does, waits until Mudlet has installed it, and then plays the script, one line at a time. # starts a
+comment.
 
     gmcp <Message> <json>   sends a GMCP message
     text <line>             sends a line of game text
     wait <seconds>
     lua <file>              runs a file inside Mudlet (found beside the script) and prints what it returned
+    do <code>               runs a line of Lua inside Mudlet and prints what it returned
+    click <widget>          does what a click on one of the package's labels does, such as sm_panel_map_more
     shot <name>             takes a picture of the window: <name>.png in the --out folder
-    gui <name>              offers build/<name>.mpackage and waits for it. As the script's first line it takes the
-                            place of StickMUD.mpackage, so a script can start with 134 and then upgrade.
+    drop                    ends the connection
+    back                    waits until Mudlet has connected again (a script calls reconnect() before the drop)
+    gui <name>              offers build/<name>.mpackage and waits for it. In a script with this word StickMUD.mpackage is not
+                            offered first, so it can start with 134 and then upgrade.
 
 Everything Mudlet sends goes to sent.log. Ends with 1 if there was a Lua error, or a line could not be played.
 """
@@ -20,6 +25,7 @@ import argparse
 import functools
 import http.server
 import json
+import os
 import re
 import socket
 import subprocess
@@ -44,7 +50,33 @@ class Stop(Exception):
 class Web(http.server.SimpleHTTPRequestHandler):
     """Serves build/. /134/StickMUD.mpackage is build/134.mpackage, as Mudlet names a package after its file."""
 
+    def do_GET(self):
+        """A player of streamed video asks for parts of the file, which Python's own server does not answer."""
+        part = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        file = Path(self.translate_path(self.path))
+        if not (part and file.is_file()):
+            super().do_GET()
+            return
+        data = file.read_bytes()
+        first, last = int(part.group(1)), min(int(part.group(2) or len(data)), len(data) - 1)
+        self.send_response(206)
+        self.send_header("Content-Type", self.guess_type(str(file)))
+        self.send_header("Content-Range", f"bytes {first}-{last}/{len(data)}")
+        self.send_header("Content-Length", str(last - first + 1))
+        self.end_headers()
+        try:
+            self.wfile.write(data[first:last + 1])
+        except ConnectionError:
+            pass
+
+    def end_headers(self):
+        self.send_header("Accept-Ranges", "bytes")
+        super().end_headers()
+
     def translate_path(self, path):
+        file = re.fullmatch(r"/files/([\w.-]+)", path)
+        if file and os.environ.get("LIVE_FILES"):
+            return str(Path(os.environ["LIVE_FILES"]) / file.group(1))
         named = re.fullmatch(r"/([\w.-]+)/StickMUD\.mpackage", path)
         return super().translate_path(f"/{named.group(1)}.mpackage" if named else path)
 
@@ -57,26 +89,37 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 class Game:
-    def __init__(self, connection, options, work):
-        self.connection = connection
+    def __init__(self, listener, options, work):
+        self.listener = listener
         self.options = options
         self.log = open(options.out / "sent.log", "w", encoding="utf-8")
-        self.agreed = threading.Event()
         self.failed = False
         self.work = work
         self.runs = 0
-        threading.Thread(target=self.read, daemon=True).start()
+
+    def welcome(self, wait):
+        """Waits for Mudlet to connect and agrees GMCP with it."""
+        self.listener.settimeout(wait)
+        try:
+            self.connection, _ = self.listener.accept()
+        except TimeoutError:
+            raise Stop(f"Mudlet did not connect within {wait} seconds") from None
+        self.agreed = threading.Event()
+        threading.Thread(target=self.read, args=(self.connection,), daemon=True).start()
+        self.connection.sendall(b"Welcome to the stand-in for StickMUD.\r\n" + bytes([IAC, WILL, GMCP]))
+        if not self.agreed.wait(15):
+            raise Stop("Mudlet did not agree to GMCP")
 
     def note(self, text):
         self.log.write(f"{time.strftime('%H:%M:%S')} {text}\n")
         self.log.flush()
 
-    def read(self):
+    def read(self, connection):
         """Splits what Mudlet sends into telnet commands, GMCP messages and lines of text."""
         data = b""
         while True:
             try:
-                new = self.connection.recv(65536)
+                new = connection.recv(65536)
             except OSError:
                 return
             if not new:
@@ -133,6 +176,11 @@ class Game:
             print("LUA ERROR:", error)
         return answer
 
+    def show_lua(self, file):
+        answer = self.run_lua(file)
+        self.failed = self.failed or not answer["ok"]
+        print(json.dumps(answer, separators=(",", ":"), ensure_ascii=False))
+
     def offer(self, name):
         package = BUILD / f"{name}.mpackage"
         if not package.exists():
@@ -173,11 +221,18 @@ class Game:
             file = self.options.script.parent / rest
             if not file.exists():
                 raise Stop(f"there is no {file}")
-            answer = self.run_lua(file)
-            self.failed = self.failed or not answer["ok"]
-            print(json.dumps(answer, separators=(",", ":"), ensure_ascii=False))
+            self.show_lua(file)
+        elif word in ("do", "click"):
+            file = self.work / "line.lua"
+            file.write_text((rest if word == "do" else f'return liveClick("{rest}")') + "\n", "utf-8")
+            self.show_lua(file)
         elif word == "shot":
             self.shot(rest)
+        elif word == "drop":
+            self.connection.shutdown(socket.SHUT_RDWR)
+            self.connection.close()
+        elif word == "back":
+            self.welcome(20)
         elif word == "gui":
             self.offer(rest)
         else:
@@ -201,20 +256,13 @@ def main():
 
     web = Server(("127.0.0.1", options.web), functools.partial(Web, directory=str(BUILD)))
     threading.Thread(target=web.serve_forever, daemon=True).start()
-    with socket.create_server(("127.0.0.1", options.port)) as listener:
-        listener.settimeout(60)
-        try:
-            connection, _ = listener.accept()
-        except TimeoutError:
-            sys.exit("game.py: Mudlet did not connect within 60 seconds")
     work = tempfile.TemporaryDirectory()
-    game = Game(connection, options, Path(work.name))
+    listener = socket.create_server(("127.0.0.1", options.port))
+    game = Game(listener, options, Path(work.name))
     line = "the start"
     try:
-        connection.sendall(b"Welcome to the stand-in for StickMUD.\r\n" + bytes([IAC, WILL, GMCP]))
-        if not game.agreed.wait(15):
-            raise Stop("Mudlet did not agree to GMCP")
-        if not lines or not lines[0].startswith("gui "):
+        game.welcome(60)
+        if not any(line.startswith("gui ") for line in lines):
             game.offer("StickMUD")
         for line in lines:
             game.play(line)
@@ -223,7 +271,7 @@ def main():
     except (Stop, OSError, ValueError, subprocess.CalledProcessError) as problem:
         sys.exit(f"game.py: at \"{line}\": {problem}")
     finally:
-        connection.close()
+        listener.close()
         work.cleanup()
     sys.exit(1 if game.failed else 0)
 

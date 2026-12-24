@@ -1,6 +1,6 @@
-local parts = StickMUD.parts
+local bus, parts = StickMUD.bus, StickMUD.parts
 
-local open
+local open, raising
 
 function parts.closePopup()
   local popup = open
@@ -10,21 +10,32 @@ function parts.closePopup()
       removeCommand(popup.command)
       killAnonymousEventHandler(popup.handler)
     end
-    if popup.raising then
-      killTimer(popup.raising)
-    end
     popup.whole:delete()
+    bus.emit("popup")
+  end
+  if raising and not parts.banner then
+    killTimer(raising)
+    raising = nil
   end
 end
 
+-- Where the open popup is in the window: { x, y, w, h }, or nil. The topic "popup" tells of a change.
+function parts.popupAt()
+  return open and open.at
+end
+
 -- Mudlet puts a new widget over all others, so everything here that makes or raises one asks for this. It is done
--- once, after what is being drawn.
+-- once, after what is being drawn: the banner of a moment over the panels, and the popup over all.
 function parts.raisePopup()
-  local popup = open
-  if popup and not popup.raising then
-    popup.raising = tempTimer(0, function()
-      popup.raising = nil
-      popup.whole:raiseAll()
+  if (open or parts.banner) and not raising then
+    raising = tempTimer(0, function()
+      raising = nil
+      if parts.banner then
+        parts.banner:raiseAll()
+      end
+      if open then
+        open.whole:raiseAll()
+      end
     end)
   end
 end
@@ -76,10 +87,12 @@ function parts.popup(anchor, w, h, build)
   parts.click(outside, parts.closePopup)
   outside:resetCursor()
   local x, y = beside(anchor, w, h)
+  popup.at = { x = x, y = y, w = w, h = h }
   parts.label(whole, "card", { x, y, w, h }, "popup")
   popup.box = parts.container("sm_popup", whole, { x + 1, y + 1, w - 2, h - 2 })
   closeOnEscape(popup)
   build(popup.box, popup)
+  bus.emit("popup")
   return popup
 end
 

@@ -1,4 +1,4 @@
--- Stand-in panels with believable content, to judge the frame before the real panels exist. Never in the package.
+-- Stand-in panels with believable content, for those that do not exist yet. Never in the package.
 local parts, panels, theme = StickMUD.parts, StickMUD.panels, StickMUD.theme
 
 local function listPanel(id, title, icon, rowHeight, rows, more)
@@ -18,35 +18,6 @@ end
 
 local function nothing() end
 
-panels.register{
-  id = "map", title = "Map", icon = "map",
-  build = function(self, box)
-    parts.label(box, "field", { 0, 0, "100%", "100%-34" }, "sunk")
-    parts.label(box, "line", { 0, "100%-34", "100%", 34 }, "raised")
-    self.squares = {}
-    for i = 1, 21 do
-      self.squares[i] = parts.label(box, "square" .. i, { 0, 0, 20, 20 }, "block", i == 11 and "or_fill" or "fill")
-    end
-    parts.icon("spirit", box, { 12, "100%-26", 18, 18 }, "tint")
-    self.area = parts.label(box, "area", { 38, "100%-34", 100, 34 }, "heading")
-    self.room = parts.label(box, "room", { 0, "100%-34", 10, 34 }, "dim")
-    self.exits = parts.label(box, "exits", { "100%-130", "100%-34", 118, 34 }, "mono")
-  end,
-  draw = function(self)
-    for i, square in ipairs(self.squares) do
-      local column, row = (i - 1) % 7, math.floor((i - 1) / 7)
-      parts.place(square, math.floor(self.w / 2) - 160 + column * 50, math.floor((self.h - 34) / 2) - 70 + row * 60,
-        20, 20)
-    end
-    parts.write(self.area, "Eidolon", 20)
-    local wide = parts.width("Eidolon", 20, "heading")
-    parts.place(self.room, 38 + wide + 8, self.h - 34, self.w - 180 - wide, 34)
-    parts.write(self.room, "Myth Street", 14)
-    parts.write(self.exits, "<b>N&nbsp;E&nbsp;S&nbsp;W&nbsp;U&nbsp;D</b>", 13, "right")
-  end,
-}
-
-listPanel("watch", "Watch", "play", 34, {})
 listPanel("room", "Room", "room", 34, {
   { key = "h1", text = "People", heading = true },
   { key = "rowena", icon = "person", iconToken = "ink", text = "Rowena", tip = "Rowena, elf mage", onClick = nothing },

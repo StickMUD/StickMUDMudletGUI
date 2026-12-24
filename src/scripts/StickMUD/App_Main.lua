@@ -1,10 +1,11 @@
 StickMUD.app = StickMUD.app or { handlers = {}, commands = {} }
 
 local app = StickMUD.app
-local bus, drawer, layout, panels, parts, rail = StickMUD.bus, StickMUD.drawer, StickMUD.layout, StickMUD.panels,
-  StickMUD.parts, StickMUD.rail
-local settings, sound, state, strip, theme, timers = StickMUD.settings, StickMUD.sound, StickMUD.state, StickMUD.strip,
-  StickMUD.theme, StickMUD.timers
+local bus, drawer, layout, map, moments, panels = StickMUD.bus, StickMUD.drawer, StickMUD.layout, StickMUD.map,
+  StickMUD.moments, StickMUD.panels
+local parts, rail, settings, sound, state, strip = StickMUD.parts, StickMUD.rail, StickMUD.settings, StickMUD.sound,
+  StickMUD.state, StickMUD.strip
+local theme, timers, watch = StickMUD.theme, StickMUD.timers, StickMUD.watch
 
 app.version = "135"
 
@@ -71,7 +72,7 @@ function app.start()
   sound.start()
   bus.on("theme", "app", function()
     parts.redress()
-    parts.styleScrolls()
+    parts.styleProfile()
   end)
   bus.on("room", "app", chooseTheme)
   bus.on("settings", "app", function(key)
@@ -83,7 +84,9 @@ function app.start()
   rail.start(app.setMode)
   strip.start()
   layout.start()
+  watch.start()
   panels.start()
+  moments.start()
   rail.draw()
   strip.draw()
   addCommands()
@@ -123,7 +126,10 @@ function app.stop()
   bus.off("app")
   timers.stop("app")
   drawer.id = nil
+  moments.stop()
   parts.closePopup()
+  watch.stop()
+  map.stop()
   panels.stop()
   rail.stop()
   strip.stop()

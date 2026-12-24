@@ -1,0 +1,307 @@
+StickMUD.map = StickMUD.map or {}
+
+local map = StickMUD.map
+local panels, parts, realms, state = StickMUD.panels, StickMUD.parts, StickMUD.realms, StickMUD.state
+local theme, timers = StickMUD.theme, StickMUD.timers
+
+local lineHeight, edge = 34, 12
+
+-- The game's short word, its long one, what the compass shows, and whether it shows also when there is no way.
+local ways = {
+  { "n", "north", "N", true }, { "ne", "northeast", "NE" }, { "e", "east", "E", true }, { "se", "southeast", "SE" },
+  { "s", "south", "S", true }, { "sw", "southwest", "SW" }, { "w", "west", "W", true }, { "nw", "northwest", "NW" },
+  { "u", "up", "Up", true }, { "d", "down", "Down", true }, { "in", "in", "In" }, { "out", "out", "Out" },
+}
+local longWords = {}
+for _, way in ipairs(ways) do
+  longWords[way[1]] = way[2]
+end
+
+local panel = { id = "map", title = "Map", icon = "map", topics = { "room" } }
+
+-- ---- The colors of the map ------------------------------------------------------------------------------------
+
+local function numbers(hex)
+  local r, g, b = hex:match("^#(%x%x)(%x%x)(%x%x)$")
+  return tonumber(r, 16), tonumber(g, 16), tonumber(b, 16)
+end
+
+local function coloredAs(ground, lines)
+  local r, g, b, a = getMapBackgroundColor()
+  local r2, g2, b2 = getMapRoomExitsColor()
+  return a == 255 and string.format("#%02x%02x%02x", r, g, b) == ground
+    and string.format("#%02x%02x%02x", r2, g2, b2) == lines
+end
+
+-- Mudlet saves these with the profile. Only its own two colors are replaced, never any that the player chose, so
+-- there is nothing to remember: ours always give way to Mudlet's.
+local function paint(ground, lines)
+  if coloredAs(ground, lines) then
+    return
+  end
+  local free = coloredAs(theme.mudletMap.ground, theme.mudletMap.lines)
+  for _, mode in ipairs({ "day", "night" }) do
+    free = free or coloredAs(theme.color("sunk", mode), theme.color("dim", mode))
+  end
+  if free then
+    setMapBackgroundColor(numbers(ground))
+    setMapRoomExitsColor(numbers(lines))
+  end
+end
+
+-- ---- The map --------------------------------------------------------------------------------------------------
+
+-- Mudlet has one map to a profile, and refuses it while its window for the map is open. Geyser does not tell.
+local function take(self)
+  if map.widget then
+    return
+  end
+  local x, y = self.box:get_x(), self.box:get_y()
+  if createMapper(x, y, self.w, math.max(self.h - lineHeight, 1)) then
+    map.widget = Geyser.Mapper:new({ name = "sm_map", x = 0, y = 0, width = "100%", height = "100%-" .. lineHeight },
+      self.box)
+    parts.styleProfile()
+    parts.raisePopup()
+  end
+end
+
+local function drawApart(self)
+  local apart = map.widget == nil
+  if apart and not self.apart then
+    self.apart = parts.label(self.box, "apart", { 0, 0, 10, 10 }, "dim")
+    self.bring = parts.button(self.box, { 0, 0, 10, 30 }, { id = "bring", text = "Bring it here", main = true,
+      surface = "sunk", onClick = function()
+        closeMapWidget()
+        self:draw()
+      end })
+  end
+  if self.apart then
+    parts.shown(self.apart, apart)
+    parts.shown(self.bring, apart)
+    local words, lines = parts.wrap("The map is open in its own window.", self.w - 2 * edge, 14)
+    local high = lines * 21
+    local top = math.max(math.floor((self.h - lineHeight - high - 42) / 2), 0)
+    parts.place(self.apart, edge, top, self.w - 2 * edge, high)
+    parts.write(self.apart, words, 14, "center")
+    parts.place(self.bring, math.floor(self.w / 2) - 65, top + high + 12, 130, 30)
+  end
+end
+
+-- ---- The line under it ----------------------------------------------------------------------------------------
+
+local function onMap(room)
+  return room.num ~= nil and roomExists(room.num)
+end
+
+local function walk(way)
+  return function(which)
+    if which == nil or which == "LeftButton" then
+      send(way)
+    end
+  end
+end
+
+-- What the compass has to show, in its order: { way =, text =, there = }.
+local function compass()
+  local there, shown, others = {}, {}, {}
+  for _, exit in ipairs(state.room.exits) do
+    local way = longWords[exit.dir] or exit.dir
+    there[way] = true
+    others[#others + 1] = way
+  end
+  for _, way in ipairs(ways) do
+    if there[way[2]] or way[4] then
+      shown[#shown + 1] = { way = way[2], text = way[3], there = there[way[2]] == true }
+    end
+    there[way[2]] = nil
+  end
+  for _, way in ipairs(others) do
+    if there[way] then
+      shown[#shown + 1] = { way = way, text = way:gsub("^[a-z]", string.upper), there = true }
+    end
+  end
+  return shown
+end
+
+local function measure(exits, size)
+  local all = 0
+  for _, exit in ipairs(exits) do
+    exit.text = parts.shorten(exit.text, 80, size, "way")
+    exit.wide = parts.width(parts.escape(exit.text), size, "way") + 8
+    all = all + exit.wide
+  end
+  return all
+end
+
+-- Draws the exits against the right edge, in at most this much room. Returns where they begin.
+local function drawExits(self, room, size)
+  local y = self.h - lineHeight
+  local exits = compass()
+  local all = measure(exits, size)
+  if all > room then
+    for i = #exits, 1, -1 do
+      if not exits[i].there then
+        all = all - table.remove(exits, i).wide
+      end
+    end
+  end
+  local rest = {}
+  if all > room then
+    local moreWide = parts.width("+" .. #exits, size, "way") + 8
+    while #exits > 0 and all + moreWide > room do
+      local last = table.remove(exits)
+      table.insert(rest, 1, last)
+      all = all - last.wide
+    end
+    all = all + moreWide
+  end
+
+  local start = self.w - edge + 4 - all
+  local x, used = start, {}
+  for _, exit in ipairs(exits) do
+    local label = self.exits[exit.way]
+    if not label then
+      label = parts.label(self.box, "exit_" .. exit.way, { 0, 0, 10, lineHeight }, "way_off")
+      self.exits[exit.way] = label
+    end
+    used[exit.way] = true
+    parts.shown(label, true)
+    parts.place(label, x, y + 5, exit.wide, lineHeight - 10)
+    parts.style(label, exit.there and "way" or "way_off")
+    parts.write(label, parts.escape(exit.text), size, "center")
+    parts.tip(label, exit.there and "Go " .. exit.way or nil, exit.there and "Go " .. exit.way or "No way " .. exit.way)
+    parts.click(label, exit.there and walk(exit.way) or nil)
+    x = x + exit.wide
+  end
+  for way, label in pairs(self.exits) do
+    if not used[way] then
+      parts.shown(label, false)
+    end
+  end
+
+  parts.shown(self.more, #rest > 0)
+  if #rest > 0 then
+    parts.place(self.more, x, y + 5, self.w - edge + 4 - x, lineHeight - 10)
+    parts.write(self.more, "+" .. #rest, size, "center")
+    local items = {}
+    for i, exit in ipairs(rest) do
+      items[i] = { text = "Go " .. exit.way, onClick = walk(exit.way) }
+    end
+    self.rest = items
+  end
+  return start
+end
+
+local function drawPlace(self)
+  local room, y = state.room, self.h - lineHeight
+  -- The line keeps its height, so the letters stop growing before the panel's do.
+  local size = math.min(self.textSize, 16)
+  if not room.name then
+    for _, label in pairs(self.exits) do
+      parts.shown(label, false)
+    end
+    for _, label in ipairs({ self.sign, self.area, self.more }) do
+      parts.shown(label, false)
+    end
+    parts.shown(self.room, true)
+    parts.place(self.room, edge, y, self.w - 2 * edge, lineHeight)
+    parts.write(self.room, "The room you are in shows here.", size)
+    parts.tip(self.room, nil)
+    return
+  end
+
+  local left = edge
+  parts.shown(self.sign, room.realm ~= nil)
+  if room.realm then
+    self.sign.setIcon(room.realm)
+    self.sign.setToken(room.realm .. "_tint")
+    parts.place(self.sign, edge, y + 8, 18, 18)
+    left = edge + 18 + 9
+  end
+
+  local mapped = onMap(room)
+  local name = room.area and realms.town(room.area) or room.name
+  local detail = not mapped and "Not on the map" or room.area and room.name or ""
+  local nameWide = parts.width(parts.escape(name), size + 6, "heading") + 2
+  local detailWide = parts.width(parts.escape(detail), size) + 2
+  -- A name of usual length keeps its place, and so does the word that a room is not mapped.
+  local least = math.min(nameWide, math.floor(self.w * 0.4)) + 8 + (mapped and 0 or detailWide + 8)
+  local right = drawExits(self, self.w - edge - left - least, size - 1) - 8
+
+  local free = right - left - (mapped and 0 or detailWide + 8)
+  name = parts.shorten(name, free, size + 6, "heading")
+  nameWide = math.min(nameWide, free)
+  parts.shown(self.area, true)
+  -- The heading font stands lower in its line than the text's.
+  parts.place(self.area, left, y - 2, nameWide, lineHeight)
+  parts.write(self.area, parts.escape(name), size + 6)
+  local x = left + nameWide + 8
+  local fits = right - x >= math.min(detailWide, 50) and detail ~= ""
+  parts.shown(self.room, fits)
+  if fits then
+    parts.place(self.room, x, y, right - x, lineHeight)
+    parts.write(self.room, parts.escape(parts.shorten(detail, right - x, size)), size)
+    parts.tip(self.room, room.name .. (mapped and "" or ". Your map does not have this room."))
+  end
+  local where = room.area and room.area .. (fits and "" or ", " .. room.name) or room.name
+  parts.tip(self.area, where .. ". Click for a list of the area's rooms.")
+end
+
+-- ---- The panel ------------------------------------------------------------------------------------------------
+
+-- Nothing tells of a map window that was closed, or of a room that a new map has.
+local function check()
+  if not panels.isVisible("map") then
+    timers.stop("map")
+  elseif not map.widget or state.room.name and onMap(state.room) then
+    panel:draw()
+  end
+end
+
+function panel:build(box)
+  parts.label(box, "ground", { 0, 0, "100%", "100%-" .. lineHeight }, "sunk")
+  parts.label(box, "line", { 0, "100%-" .. lineHeight, "100%", lineHeight }, "raised")
+  self.exits, self.apart, self.bring = {}, nil, nil
+  self.sign = parts.icon("spirit", box, { edge, 0, 18, 18 }, "dim", "sign")
+  self.area = parts.label(box, "area", { 0, 0, 10, lineHeight }, "heading_link")
+  parts.click(self.area, function(which)
+    if which == "LeftButton" then
+      send("area")
+    end
+  end)
+  self.room = parts.label(box, "room", { 0, 0, 10, lineHeight }, "dim")
+  self.more = parts.label(box, "more", { 0, 0, 10, 10 }, "way")
+  parts.tip(self.more, "More ways out")
+  parts.click(self.more, function(which)
+    if which == "LeftButton" then
+      local more = self.more
+      parts.menu({ x = more:get_x(), y = more:get_y(), w = more:get_width(), h = more:get_height() }, self.rest)
+    end
+  end)
+end
+
+function panel:draw()
+  take(self)
+  if map.widget then
+    paint(theme.color("sunk"), theme.color("dim"))
+  end
+  drawApart(self)
+  drawPlace(self)
+  if map.widget and (not state.room.name or onMap(state.room)) then
+    timers.stop("map")
+  else
+    timers.every("map", check)
+  end
+end
+
+-- Nothing can delete Mudlet's map, so it has to be hidden before the panel is deleted.
+function map.stop()
+  timers.stop("map")
+  if map.widget then
+    map.widget:hide()
+    map.widget = nil
+    paint(theme.mudletMap.ground, theme.mudletMap.lines)
+  end
+end
+
+panels.register(panel)

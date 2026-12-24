@@ -1,0 +1,45 @@
+# The map in its places, with the IRE mapper in the profile as Mudlet installs it for StickMUD. LIVE_FILES has to hold
+# mudlet-mapper.xml from Mudlet's src/ folder.
+do uninstallPackage("generic_mapper")
+do return installPackage("http://127.0.0.1:4178/files/mudlet-mapper.xml")
+do return { getMapBackgroundColor(), select(2, getMapBackgroundColor()), getMapRoomExitsColor() }
+wait 2
+gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
+gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja"}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+lua panels.lua
+wait 1
+shot nomap
+lua rooms.lua
+gmcp Room.Info {"num": 111, "name": "Myth Street", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+wait 1
+shot balanced
+do StickMUD.app.setMode("full")
+wait 1
+shot full
+do StickMUD.panels.move("map", "sideBottom"); StickMUD.panels.show("map")
+wait 1
+shot moved
+do StickMUD.panels.move("map", "sideTop"); StickMUD.panels.show("map"); StickMUD.app.setMode("balanced")
+gmcp Room.Info {"num": "", "name": "A trampled path", "area": "Wilderness", "environment": "Forest", "details": [], "exits": {"north": "", "northeast": "", "south": "", "southwest": "", "west": "", "in": "", "down": ""}}
+wait 1
+shot unmapped
+gmcp Room.Info {"num": 113, "name": "The long gallery of the Eidolon city library", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "northeast": 112, "east": 112, "southeast": 1, "south": 1, "southwest": 1, "west": 1, "northwest": 1, "up": 120, "down": 1, "in": 3, "out": 4, "portal": 5}}
+wait 1
+shot crowded
+click sm_panel_map_more
+wait 1
+shot more
+do StickMUD.parts.closePopup()
+gmcp Room.Info {"num": 111, "name": "Myth Street", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+do StickMUD.app.setMode("quiet")
+wait 1
+shot quiet
+do StickMUD.panels.open("map")
+wait 1
+shot drawer
+do StickMUD.app.setMode("balanced")
+wait 1
+do StickMUD.app.stop(); return { getMapBackgroundColor(), getMapRoomExitsColor() }
+wait 1
+shot stopped

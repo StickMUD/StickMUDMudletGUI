@@ -174,6 +174,30 @@ return function(world)
     return true
   end
 
+  -- The profile's own colors for the map: its ground, and the lines between the rooms. Mudlet saves them.
+  function api.getMapBackgroundColor() return unpack(world.mapColors.ground, 1, 4) end
+  function api.getMapRoomExitsColor() return unpack(world.mapColors.lines, 1, 3) end
+
+  function api.setMapBackgroundColor(r, g, b, a)
+    for i, part in ipairs({ r, g, b, a or 255 }) do
+      whole(needNumber("setMapBackgroundColor", i, part))
+    end
+    world.mapColors.ground = { r, g, b, a or 255 }
+    return true
+  end
+
+  function api.setMapRoomExitsColor(r, g, b)
+    for i, part in ipairs({ r, g, b }) do
+      whole(needNumber("setMapRoomExitsColor", i, part))
+    end
+    world.mapColors.lines = { r, g, b }
+    return true
+  end
+
+  function api.roomExists(id)
+    return world.rooms[needNumber("roomExists", 1, id)] == true
+  end
+
   function api.openMapWidget()
     world.mapWindow = true
     return true

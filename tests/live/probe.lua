@@ -40,6 +40,25 @@ local function readConsole()
   seen = last
 end
 
+local function find(name, inside)
+  if inside.windowList[name] then
+    return inside.windowList[name]
+  end
+  for _, widget in pairs(inside.windowList) do
+    local found = find(name, widget)
+    if found then
+      return found
+    end
+  end
+end
+
+-- For the word "click" of a script.
+function liveClick(name)
+  local widget = assert(find(name, Geyser), "there is no " .. name)
+  assert(widget.pressed, name .. " cannot be clicked")("LeftButton")
+  return name
+end
+
 registerAnonymousEventHandler("gmcp.Test.Run", function()
   local ok, result = true, nil
   if gmcp.Test.Run.file ~= "" then

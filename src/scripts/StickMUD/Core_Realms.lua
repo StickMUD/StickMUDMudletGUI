@@ -15,10 +15,15 @@ for realm, names in pairs(towns) do
   end
 end
 
+-- "City of Eidolon" as "Eidolon".
+function StickMUD.realms.town(area)
+  return (area:gsub("^City of ", ""):gsub("^Town of ", ""):gsub("^Village of ", ""))
+end
+
 -- The whole name has to match: Grimhold is a free town, Grimehold one of earth's.
 function StickMUD.realms.of(area)
   if type(area) ~= "string" then
     return nil
   end
-  return byTown[area:gsub("^City of ", ""):gsub("^Town of ", ""):gsub("^Village of ", "")]
+  return byTown[StickMUD.realms.town(area)]
 end

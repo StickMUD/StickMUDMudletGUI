@@ -1,0 +1,13 @@
+# The player has the map open in its own window when the GUI starts.
+do uninstallPackage("generic_mapper")
+do return openMapWidget()
+lua rooms.lua
+wait 1
+gui StickMUD
+gmcp Room.Info {"num": 111, "name": "Myth Street", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+wait 2
+shot apart
+click sm_panel_map_bring
+wait 2
+shot brought
+do return { StickMUD.map.widget ~= nil }

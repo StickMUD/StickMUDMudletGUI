@@ -12,7 +12,7 @@ local icons = [[
   g_bard g_druid g_fighter g_healer g_mage g_necromancer g_ninja g_priest g_psionicist g_thief
   noble clan_leader ranking god
   level rank grave boom monster snowflake egg clover flag parcel
-  play pause stop volume close menu more left right check search person creature
+  play pause stop volume close menu more left right down check search person creature
 ]]
 local shapes = "tab_notch button_notch bad soon"
 
@@ -111,7 +111,7 @@ t.test("every icon has a drawing Qt can show, in the one color a tint replaces",
     checkDrawing(name, read(StickMUD.parts.iconPath(name)))
     wanted[#wanted + 1] = name
   end
-  t.eq(#wanted, 102)
+  t.eq(#wanted, 103)
   local there = {}
   for _, path in ipairs(lines('ls "' .. root .. '/src/resources/icons"')) do
     there[#there + 1] = path:match("^(.*)%.svg$") or path

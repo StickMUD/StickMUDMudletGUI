@@ -82,6 +82,21 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Frame Moments"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Map"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Watch"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "App Main"
     }
 ]

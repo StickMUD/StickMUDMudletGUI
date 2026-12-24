@@ -5,7 +5,7 @@ local root = arg[0]:match("^(.*)[/\\]tests[/\\][^/\\]*$") or "."
 local accents = { "or", "fire", "water", "earth", "wind", "spirit" }
 local kinds = { "page", "raised", "sunk", "text", "dim", "heading", "tab", "tab_on", "tab_line", "button", "button_main", "row",
   "row_link", "mono", "slot", "rail", "strip", "popup", "badge", "spot", "chip", "choice", "choice_on", "tooltip",
-  "scroll", "input" }
+  "scroll", "mapper", "input" }
 
 local function theme()
   t.mudlet{}
@@ -187,7 +187,7 @@ end)
 t.test("a label's style carries the tooltip's, so that the tooltip does not take the label's", function()
   local theme = theme()
   for _, kind in ipairs(kinds) do
-    if kind ~= "tooltip" and kind ~= "scroll" and kind ~= "input" then
+    if kind ~= "tooltip" and kind ~= "scroll" and kind ~= "mapper" and kind ~= "input" then
       t.ok(theme.css(kind):find("^QLabel{"), kind)
       t.has(theme.css(kind), theme.css("tooltip"))
       -- Else a border would push the text to the right.
@@ -214,6 +214,15 @@ t.test("the scroll style reaches our scroll boxes only", function()
   for selector in css:gmatch("([^{}]+){") do
     for one in selector:gmatch("[^,]+") do
       t.ok(one:find('^%s*QScrollArea%[objectName%^="sm_"%]'), one)
+    end
+  end
+end)
+
+t.test("the style of the map's controls reaches the map only", function()
+  local css = theme().css("mapper")
+  for selector in css:gmatch("([^{}]+){") do
+    for one in selector:gmatch("[^,]+") do
+      t.ok(one:find("^%s*dlgMapper "), one)
     end
   end
 end)

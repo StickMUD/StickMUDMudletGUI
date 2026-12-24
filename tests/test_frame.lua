@@ -354,7 +354,7 @@ t.test("a new list asks for the scroll style again, which reaches only the boxes
   end
   listOf(m)
   t.eq(boxes, "list")
-  t.eq(m.profileStyle(), StickMUD.theme.css("scroll"))
+  t.has(m.profileStyle(), StickMUD.theme.css("scroll"))
 end)
 
 t.test("a row that moves takes its widgets along", function()
