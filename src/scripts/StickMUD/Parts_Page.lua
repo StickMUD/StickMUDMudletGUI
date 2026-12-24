@@ -174,9 +174,6 @@ function parts.page(parent, box, options)
   local labels, used = {}, {}
   local blocks, waiting, extra = {}, nil, nil
 
-  -- It keeps the content from ever being empty: Mudlet would then leave the box as high, and as far down, as it was.
-  parts.label(page, "top", { 0, 0, 1, 1 }, "text")
-
   local function hideRest()
     for id, label in pairs(labels) do
       parts.shown(label, used[id] == true)

@@ -413,7 +413,7 @@ local function draw(self)
   local above = list[1] and 14 or 0
   local tellHigh = writes and above + drawTell(self, nil, wide) or 0
   local buttonsHigh = buttons[1] and math.floor(self.size * 1.4) + 18 or 0
-  local room = layout.r.strip.y - 2 - y - tellHigh - buttonsHigh
+  local room = layout.r.strip.y - 2 - y - 1 - tellHigh - buttonsHigh
   -- The rows scroll when the window has no room for all of them.
   local factsHigh = arrange(self, list, wide)
   if factsHigh > room then
@@ -424,9 +424,9 @@ local function draw(self)
   parts.shown(self.facts, factsHigh > 0)
   if factsHigh > 0 then
     self.sheet.block("line", "line", 0, y, wide, 1)
-    parts.place(self.facts, 0, y + 1, wide, factsHigh - 1)
+    parts.place(self.facts, 0, y + 1, wide, factsHigh)
+    y = y + 1 + factsHigh
   end
-  y = y + factsHigh
   if writes then
     drawTell(self, y + above, wide)
   end

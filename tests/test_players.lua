@@ -794,6 +794,28 @@ t.test("an answer that nobody is there is newer than the list", function()
   t.eq({ said(m, "who"), visible(m, on("find")) }, { "Bob is not here any more.", false })
 end)
 
+t.test("the card is as high as its facts while the window has the room, and they never move sideways", function()
+  local short = { row("bob", 88, "elf", "mage", { alignment = "good" }),
+    row("bob", 88, "elf", "mage", { alignment = "good", age = "2h" }) }
+  for _, height in ipairs({ 900, 700, 600 }) do
+    for _, pixels in ipairs({ 14, 16, 20 }) do
+      for i, details in ipairs({ short[1], short[2], bob() }) do
+        local m = window{ width = 1000, height = height }
+        StickMUD.settings.set("textSize", { players = pixels })
+        card(m, details)
+        sound(m)
+        local down, sideways = m.scrolls(on("facts"))
+        local note = string.format("%d high, text of %d, facts %d", height, pixels, i)
+        t.ok(not sideways, note)
+        local below = m.widget("sm_strip_back").y - m.widget("sm_over_card").y - m.widget("sm_over_card").h
+        t.ok(not down or below <= 1, note .. ": they scroll, with " .. below .. " free")
+        t.ok(not down or i == 3 or height == 600 and pixels == 20, note)
+        t.ok(down or m.widget(on("facts")).content.h == m.widget(on("facts")).h, note)
+      end
+    end
+  end
+end)
+
 t.test("a creature that talks is not called a player, and nothing about it is sent", function()
   local m = window()
   asked(m)

@@ -550,6 +550,19 @@ function t.mudlet(options)
     return world.widgets[name]
   end
 
+  -- How wide and high a scroll box makes its content (TScrollBoxWidget, QWidget::adjustSize): what is shown in it, and
+  -- the room that this leaves free at the left and at the top once more at the right and at the bottom.
+  local function content(box)
+    local left, top, right, bottom = math.huge, math.huge, 0, 0
+    for _, widget in pairs(world.widgets) do
+      if widget.window == box.name and widget.shown then
+        left, top = math.min(left, widget.x), math.min(top, widget.y)
+        right, bottom = math.max(right, widget.x + widget.w), math.max(bottom, widget.y + widget.h)
+      end
+    end
+    return right > 0 and { w = right + left, h = bottom + top } or nil
+  end
+
   -- What is in a scroll box counts from the box, so its place in the window takes the box's as well.
   local function look(widget)
     local x, y, visible = widget.x or 0, widget.y or 0, widget.shown
@@ -569,12 +582,20 @@ function t.mudlet(options)
       image = widget.image, tint = widget.tint, cursor = widget.cursor, font = widget.font, fontSize = widget.fontSize,
       wrap = widget.wrap, indent = widget.indent, bgColor = widget.bgColor, scrollBar = widget.scrollBar,
       clickthrough = widget.clickthrough, forgets = widget.forgets,
+      content = widget.kind == "scrollbox" and content(widget) or nil,
     }
   end
 
   function m.widget(name)
     local widget = find(name)
     return widget and look(widget)
+  end
+
+  -- Whether a scroll box shows its bar, which takes 12 pixels of its width, and whether it moves sideways then.
+  function m.scrolls(name)
+    local box = look(find(name))
+    local down = box.content ~= nil and box.content.h > box.h
+    return down, box.content ~= nil and box.content.w > box.w - (down and 12 or 0)
   end
 
   -- Everything but the main window, by name. A map that was deleted while hidden is as good as gone.

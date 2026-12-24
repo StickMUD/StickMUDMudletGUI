@@ -359,7 +359,8 @@ t.test("signed in, but nothing received yet: no numbers, no names, no claims", f
   local m = before("character")
   t.eq(said(m, "empty"), "Who you are shows here.")
   for _, widget in ipairs(m.widgets()) do
-    if widget.visible and widget.name:find("^" .. on("")) and widget.name ~= on("empty") then
+    if widget.visible and widget.name:find("^" .. on("")) and widget.name ~= on("empty")
+      and widget.name ~= on("top") then
       t.eq(widget.name, "nothing else")
     end
   end
@@ -400,6 +401,40 @@ t.test("a long title and a long guild line are wrapped, and nothing lies over an
           t.ok(widget.x >= box.x and widget.x + widget.w <= box.x + box.w - 12, widget.name .. " fits beside the scroll bar")
         end
       end
+    end
+  end
+end)
+
+t.test("between a name and its value there is a clear gap, at each text size", function()
+  for size_ = 10, 24 do
+    local m = window("character", incentive)
+    -- Here every letter is as wide as the next. In our font these are wider.
+    local hint = getLabelSizeHint
+    getLabelSizeHint = function(name)
+      local wide, high = hint(name)
+      return wide + 4 * select(2, m.widget(name).text:gsub("[mwRST]", "")), high
+    end
+    m.receive("Game.Players.Info", { name = "rowena", clan_name = "The Ember Court", kingdom = "Tristeza" })
+    size("character", size_)
+    m.advance(0)
+    for _, id in ipairs({ "title", "align", "clan", "kingdom", "quests", "left", "rooms", "since" }) do
+      local word, value = m.widget(on(id .. "_word")), m.widget(on(id .. "_value"))
+      t.ok(word and word.visible, id)
+      local gap = value.x - word.x - StickMUD.parts.width(word.text:match("<div[^>]*>(.*)</div>"), size_)
+      t.ok(gap >= 12, string.format("%s, text of %d: %d", id, size_, gap))
+    end
+  end
+end)
+
+t.test("the page scrolls down when it has to, and never sideways", function()
+  for _, height in ipairs({ 2600, 900, 600 }) do
+    for pixels = 14, 20 do
+      local m = window("character", t.copy(incentive, { poisoned = "Yes" }), { width = 1440, height = height })
+      size("character", pixels)
+      m.advance(0)
+      local down, sideways = m.scrolls("sm_panel_character_page")
+      t.eq(down, height < 2600, height)
+      t.ok(not sideways, string.format("%d high, text of %d", height, pixels))
     end
   end
 end)

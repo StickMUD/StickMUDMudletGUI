@@ -22,6 +22,10 @@ function parts.scroll(parent, id, box)
     height = box[4] }, parent)
   parts.raisePopup()
   parts.styleProfile()
+  -- Mudlet adds the room that is free at the content's left once more at its right, and a page with an inset would move
+  -- sideways. This leaves none at the left, and 8 pixels at the end of what begins lower than that. It also keeps the
+  -- content from ever being empty: Mudlet would then leave the box as high, and as far down, as it was.
+  parts.label(scroll, "top", { 0, 8, 1, 1 }, "text")
   return scroll
 end
 

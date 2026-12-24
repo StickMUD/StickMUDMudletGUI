@@ -1003,6 +1003,8 @@ t.test("everything has a name and stays inside, narrow and wide, with large text
             m.click(tab.name)
             m.advance(0)
           end
+          local _, sideways = m.scrolls(string.format("sm_panel_%s_%s_page", id, id == "settings" and page or "form"))
+          t.ok(not sideways, string.format("%s, %s, %d: it moves sideways", page, width, size))
           local r = StickMUD.layout.r.drawer
           local shown = labels(m, id)
           t.ok(#shown > 2, page)

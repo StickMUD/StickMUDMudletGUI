@@ -13,6 +13,8 @@ local slots = {
   { "gloves", "Gloves" }, { "ring", "Ring" }, { "ring2", "Second ring" }, { "shield", "Shield" },
   { "belt", "Belt" }, { "girdle", "Girdle" }, { "leggings", "Leggings" }, { "boots", "Boots" },
 }
+-- What stands at the left of the rows that have a value there.
+local rowWords = { "Title", "Alignment", "Clan", "Kingdom", "Quest points", "Time left", "Rooms walked", "Signed in" }
 local wornWords = { Yes = "worn", No = "none", Damaged = "damaged" }
 
 -- "title" with a text after it is for lords of the sixth rank, and level 30 is the first.
@@ -379,7 +381,10 @@ function panel:draw(topic, who)
   end
   self.used = {}
   self.inner = self.w - 2 * inset
-  self.wordWidth = parts.width("Quest points", self.textSize) + 16
+  self.wordWidth = 0
+  for _, word in ipairs(rowWords) do
+    self.wordWidth = math.max(self.wordWidth, parts.width(word, self.textSize) + 16)
+  end
   local y = 14
   if status.name then
     askDetails(self, status.name)
