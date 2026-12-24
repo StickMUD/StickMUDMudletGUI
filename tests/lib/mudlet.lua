@@ -26,9 +26,9 @@ local changesWidget = {
   "createMiniConsole", "createScrollBox", "decho", "dechoLink", "deleteCommandLine", "deleteLabel",
   "deleteMiniConsole", "deleteScrollBox", "echo", "echoLink", "hideWindow", "lowerWindow", "moveWindow",
   "printCmdLine", "appendCmdLine", "raiseWindow", "resetBackgroundImage", "resetSvgTint", "resizeWindow",
-  "setBackgroundColor", "setBackgroundImage", "setBgColor", "setCmdLineStyleSheet", "setFgColor", "setFont",
+  "setBackgroundColor", "setBackgroundImage", "setBgColor", "setBold", "setCmdLineStyleSheet", "setFgColor", "setFont",
   "setFontSize", "setLabelAccessibleName", "setLabelStyleSheet", "setLabelToolTip", "setMiniConsoleFontSize",
-  "setSvgTint", "setWindow", "setWindowWrap", "showWindow",
+  "setSvgTint", "setWindow", "setWindowWrap", "setWindowWrapHangingIndent", "showWindow", "scrollTo",
 }
 
 -- `world` holds everything the pretend Mudlet knows; harness.lua makes it and reads it.
@@ -543,9 +543,43 @@ return function(world)
     decho = plainDecho, dechoLink = plainDecho, cecho = plainCecho, cechoLink = plainCecho,
   }
 
+  local function lettersIn(text)
+    return select(2, text:gsub("[^\128-\191]", ""))
+  end
+
+  local function rowsOf(widget, letters)
+    return math.max(math.ceil(letters / widget.wrap), 1)
+  end
+
+  -- The number of the last row, from 0. The stand-in wraps at letters, not at words.
+  local function lastRow(widget)
+    return (widget.rows or 0) + rowsOf(widget, widget.letters or 0) - 1
+  end
+
+  -- Counts rows, and lets go of the oldest ones as TBuffer::shrinkBuffer does. Who has scrolled up keeps the place.
+  local function fill(widget, text)
+    for part, ended in text:gmatch("([^\n]*)(\n?)") do
+      widget.letters = (widget.letters or 0) + lettersIn(part)
+      if ended ~= "" then
+        widget.rows, widget.letters = (widget.rows or 0) + rowsOf(widget, widget.letters), 0
+      end
+    end
+    if widget.bufferSize and lastRow(widget) + 1 > widget.bufferSize then
+      widget.rows = widget.rows - widget.batch
+      widget.scroll = widget.scroll and widget.scroll - widget.batch
+    end
+  end
+
   local function write(caller, name, text, command, hint)
     local widget = need(caller, name or "main")
     text = needString(caller, 2, text)
+    -- Mudlet 5.1.2 shows its own examples in the game window in place of such a text.
+    if widget.kind ~= "label" and text:find("!osc8-docs", 1, true) then
+      return true
+    end
+    if widget.kind == "miniconsole" then
+      fill(widget, plain[caller](text))
+    end
     if widget.kind == "label" and caller == "echo" then
       widget.text = text
     elseif widget.kind == "miniconsole" or widget.kind == "main" then
@@ -554,7 +588,8 @@ return function(world)
       complain(string.format("%s: '%s' is a %s", caller, widget.name, widget.kind))
     end
     widget.echoes[#widget.echoes + 1] =
-      { how = caller, text = text, plain = plain[caller](text), command = command, hint = hint }
+      { how = caller, text = text, plain = plain[caller](text), command = command, hint = hint,
+        color = widget.fgColor, bold = widget.bold }
     return true
   end
 
@@ -584,6 +619,35 @@ return function(world)
   function api.clearWindow(name)
     local widget = need("clearWindow", name or "main", "miniconsole", "main")
     widget.text, widget.echoes = "", {}
+    widget.rows, widget.letters, widget.scroll = nil, nil, nil
+    return true
+  end
+
+  function api.getLineCount(name)
+    return lastRow(need("getLineCount", name, "miniconsole"))
+  end
+
+  -- The row below the last one in view. At the end, where new text is followed, it is the last row there is.
+  function api.getScroll(name)
+    local widget = need("getScroll", name, "miniconsole")
+    return math.max(math.min(widget.scroll or lastRow(widget), lastRow(widget)), 0)
+  end
+
+  function api.scrollTo(name, line)
+    local widget = need("scrollTo", name, "miniconsole")
+    local last = lastRow(widget)
+    if line == nil or needNumber("scrollTo", 2, line) >= last then
+      widget.scroll = nil
+    else
+      widget.scroll = line < 0 and math.max(last + line, 0) or line
+    end
+  end
+
+  function api.setBold(name, on)
+    if type(on) ~= "boolean" then
+      complain("setBold: bad argument #2 type (boolean expected, got " .. type(on) .. ")")
+    end
+    need("setBold", name, "miniconsole", "main").bold = on
     return true
   end
 
@@ -705,6 +769,12 @@ return function(world)
     return true
   end
 
+  function api.setWindowWrapHangingIndent(name, columns)
+    need("setWindowWrapHangingIndent", name, "miniconsole", "main").indent =
+      needNumber("setWindowWrapHangingIndent", 2, columns)
+    return true
+  end
+
   function api.getWindowWrap(name)
     return need("getWindowWrap", name or "main", "miniconsole", "main").wrap
   end
@@ -725,7 +795,8 @@ return function(world)
       name, lines, batch = "main", name, lines
     end
     needNumber("setConsoleBufferSize", 3, batch)
-    need("setConsoleBufferSize", name, "miniconsole", "main").bufferSize = needNumber("setConsoleBufferSize", 2, lines)
+    local widget = need("setConsoleBufferSize", name, "miniconsole", "main")
+    widget.bufferSize, widget.batch = math.max(needNumber("setConsoleBufferSize", 2, lines), 100), batch
     return true
   end
 
@@ -930,6 +1001,10 @@ return function(world)
   end
 
   -- ---- The game and the outside world -----------------------------------------------------------------------
+
+  function api.getCommandSeparator()
+    return ";;"
+  end
 
   function api.send(command)
     command = needString("send", 1, command)

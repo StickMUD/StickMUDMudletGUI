@@ -534,7 +534,8 @@ function t.mudlet(options)
       echoes = widget.echoes, style = widget.style, tooltip = widget.tooltip, accessibleName = widget.accessibleName,
       accessibleRole = widget.accessibleRole, liveRegion = widget.liveRegion, background = widget.background,
       image = widget.image, tint = widget.tint, cursor = widget.cursor, font = widget.font, fontSize = widget.fontSize,
-      wrap = widget.wrap, scrollBar = widget.scrollBar, clickthrough = widget.clickthrough,
+      wrap = widget.wrap, indent = widget.indent, bgColor = widget.bgColor, scrollBar = widget.scrollBar,
+      clickthrough = widget.clickthrough,
     }
   end
 
@@ -644,6 +645,20 @@ function t.mudlet(options)
     end
   end
 
+  -- Presses the newest link with these words in a console.
+  function m.link(name, words)
+    local widget = find(name) or error("m.link: there is no console '" .. tostring(name) .. "'", 2)
+    if not look(widget).visible then
+      error("m.link: '" .. name .. "' is hidden", 2)
+    end
+    for i = #widget.echoes, 1, -1 do
+      if widget.echoes[i].command and widget.echoes[i].plain == words then
+        return guarded(widget.echoes[i].command)
+      end
+    end
+    error("m.link: '" .. name .. "' has no link '" .. words .. "'", 2)
+  end
+
   -- Moves the mouse onto a label, off the one it was on. With no name it leaves the widgets.
   function m.hover(name)
     local widget = name and target("hover", name)
@@ -663,11 +678,12 @@ function t.mudlet(options)
   -- What is typed goes through the aliases, and to the game when none of them takes it.
   function world.typed(text)
     local taken = false
+    command = text
     for _, alias in ipairs(world.aliases) do
       local found = regex.match(alias.regex, text)
       if found then
         taken = true
-        matches, command = found, text
+        matches = found
         guarded(alias.fn)
       end
     end
@@ -676,9 +692,10 @@ function t.mudlet(options)
     end
   end
 
-  -- Types a text into a command line and presses Enter. "main" is the game's.
+  -- Types a text into a command line and presses Enter. "main" is the game's, where the text stays, selected.
   function m.enter(name, text)
     if name == "main" then
+      world.widgets.main.commandLine = text
       return world.typed(text)
     end
     local widget = target("enter", name)

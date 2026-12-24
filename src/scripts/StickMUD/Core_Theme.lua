@@ -74,9 +74,14 @@ local function luminance(red, green, blue)
   return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
 end
 
-local function hexLuminance(hex)
+-- The three numbers that Mudlet's own functions take for a color.
+function theme.numbers(hex)
   local red, green, blue = hex:match("^#(%x%x)(%x%x)(%x%x)$")
-  return luminance(tonumber(red, 16), tonumber(green, 16), tonumber(blue, 16))
+  return tonumber(red, 16), tonumber(green, 16), tonumber(blue, 16)
+end
+
+local function hexLuminance(hex)
+  return luminance(theme.numbers(hex))
 end
 
 function theme.contrast(hexA, hexB)
@@ -197,17 +202,21 @@ local styles = {
   row = function() return row("transparent") end,
   row_link = function() return hover(row("transparent"), string.format("background-color: %s;", c("sunk"))) end,
   tooltip = tooltip,
-  -- For setProfileStyleSheet: only the scroll boxes whose names are ours, not the player's scroll bars.
+  -- For setProfileStyleSheet: only the scroll boxes and consoles whose names are ours, not the player's scroll bars.
   scroll = function()
     local box = 'QScrollArea[objectName^="sm_"]'
-    local bar = box .. " QScrollBar"
-    return string.format("%s{background: %s; border: none;}", box, c("field"))
+    local css = string.format("%s{background: %s; border: none;}", box, c("field"))
       -- Without this Qt paints what the rows leave free in its own grey.
       .. string.format("%s > QWidget > QWidget{background: transparent;}", box)
-      .. string.format("%s:vertical{background: %s; width: 12px; margin: 0px; border: none;}", bar, c("sunk"))
-      .. string.format("%s::handle:vertical{background: %s; min-height: 24px; margin: 0px 3px;}", bar, c("dim"))
-      .. string.format("%s::add-line:vertical, %s::sub-line:vertical{height: 0px;}", bar, bar)
-      .. string.format("%s::add-page:vertical, %s::sub-page:vertical{background: none;}", bar, bar)
+    for _, owner in ipairs({ box, 'TConsole[objectName^="sm_"]' }) do
+      local bar = owner .. " QScrollBar"
+      css = css
+        .. string.format("%s:vertical{background: %s; width: 12px; margin: 0px; border: none;}", bar, c("sunk"))
+        .. string.format("%s::handle:vertical{background: %s; min-height: 24px; margin: 0px 3px;}", bar, c("dim"))
+        .. string.format("%s::add-line:vertical, %s::sub-line:vertical{height: 0px;}", bar, bar)
+        .. string.format("%s::add-page:vertical, %s::sub-page:vertical{background: none;}", bar, bar)
+    end
+    return css
   end,
   -- Also for setProfileStyleSheet: Mudlet's own controls below the map, and what it shows while there is no map.
   mapper = function(arrow)

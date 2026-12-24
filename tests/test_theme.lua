@@ -209,13 +209,14 @@ t.test("a block takes a color's name, an icon and a portrait a path", function()
   t.eq(declarations(theme.css("portrait", "/x.png")).border, "1px solid " .. theme.color("line"))
 end)
 
-t.test("the scroll style reaches our scroll boxes only", function()
+t.test("the scroll style reaches only our scroll boxes and consoles", function()
   local css = theme().css("scroll")
   for selector in css:gmatch("([^{}]+){") do
     for one in selector:gmatch("[^,]+") do
-      t.ok(one:find('^%s*QScrollArea%[objectName%^="sm_"%]'), one)
+      t.ok(one:find('^%s*QScrollArea%[objectName%^="sm_"%]') or one:find('^%s*TConsole%[objectName%^="sm_"%] '), one)
     end
   end
+  t.has(css, 'TConsole[objectName^="sm_"] QScrollBar::handle:vertical{')
 end)
 
 t.test("the style of the map's controls reaches the map only", function()

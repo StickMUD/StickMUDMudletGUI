@@ -762,11 +762,11 @@ on["Comm.Channel.Text"] = function(body)
     who = capital(text(body.talker)),
     text = words,
     command = at and state.channels[at].command,
+    tab = tabFor(channel, at),
   }
   addLine("all", line)
-  local tab = tabFor(channel, at)
-  if tab then
-    addLine(tab, line)
+  if line.tab then
+    addLine(line.tab, line)
   end
 end
 

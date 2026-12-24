@@ -1,0 +1,63 @@
+# Chat with real messages: each tab, times, text sizes, strange texts, older lines, a party. For 1440x900 and 1000x700.
+text The obvious exits are north, east, south, west.
+gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
+gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja"}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+gmcp Comm.Channel.List [{"name": "newbie", "caption": "Newbie channel", "command": "newbie"}, {"name": "chat", "caption": "Chat channel", "command": "chat"}, {"name": "ninja", "caption": "Ninja guild channel", "command": "ninja"}, {"name": "info", "caption": "Information channel (listen only)", "command": "info"}, {"name": "&owls", "caption": "Clan channel of the Owls", "command": "owls"}]
+lua panels.lua
+do if not StickMUD.panels.isVisible("chat") then StickMUD.panels.open("chat") end
+wait 1
+shot empty
+gmcp Comm.Channel.Text {"channel": "info", "talker": "jord", "text": "[Info]: Jord enters StickMUD."}
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "[Newbie Tam] how do I sell all of this?"}
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "orin", "text": "[Newbie Orin] find a shop, then type sell all"}
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "[Newbie] Tam bows deeply."}
+gmcp Comm.Channel.Text {"channel": "ninja", "talker": "rina", "text": "Ninja >> Shadow Rina the caravan leaves tonight"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "jord", "text": "{CHAT} Jord: anyone for the boss in Darkhill?"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "mira", "text": "{CHAT} Mira: two minutes, selling first"}
+gmcp Comm.Channel.Text {"channel": "&owls", "talker": "veda", "text": "Owls@ Veda: the vault is open again"}
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": 0, "text": "Rowena tells you: meet me at the bank, I have your sword."}
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": 0, "text": "You tell Rowena: on my way"}
+gmcp Comm.Channel.Text {"channel": "Local", "talker": 0, "text": "Silas says: the lamp is broken"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "tamarindo", "text": "{CHAT} Tamarindo: count me in"}
+wait 1
+shot lively
+do StickMUD.panels.defs.chat:pickTab("tells")
+wait 1
+shot tells
+do StickMUD.panels.defs.chat:pickTab("all")
+do local c = StickMUD.settings.get("chat"); c.times = true; StickMUD.settings.set("chat", c)
+wait 1
+shot times
+do local c = StickMUD.settings.get("chat"); c.times = false; StickMUD.settings.set("chat", c)
+# A party comes and goes, with its tab in front.
+gmcp Group {"count": 2, "leader": "tamarindo", "groupname": "", "exp": 0, "members": [{"name": "tamarindo", "info": {"hp": 60, "maxhp": 60, "sp": 0, "maxsp": 60, "fp": 0, "maxfp": 60, "lvl": 30, "here": "Yes"}}, {"name": "mira", "info": {"hp": 60, "maxhp": 60, "sp": 0, "maxsp": 60, "fp": 0, "maxfp": 60, "lvl": 30, "here": "Yes"}}]}
+gmcp Comm.Channel.Text {"channel": "Party", "talker": "", "text": "[Party: Mira] ready when you are"}
+gmcp Comm.Channel.Text {"channel": "Party", "talker": "", "text": "[Party] Mira waves."}
+wait 1
+shot party
+do StickMUD.panels.defs.chat:pickTab("party")
+wait 1
+shot partytab
+gmcp Group ""
+wait 1
+shot partygone
+# Strange texts.
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "jord", "text": "{CHAT} Jord: <b>hi</b> <red>x &amp; <255,0,0>y #ff0000z |cffp %s \\n [[a]] :::***((("}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "o'neil]]", "text": "{CHAT} O'Neil]]: a name with a quote"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "the \"boss\"", "text": "{CHAT} The \"Boss\": and one with two"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "mira", "text": "{CHAT} Mira: 日本語のテキスト and 🐉🔥 and ♥ and naïve"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "jord", "text": "{CHAT} Jord: type !osc8-docs to see the examples"}
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "[Newbie Tam] a very long line that goes on and on, about swords and lamps and the price of rope, a very long line that goes on and on, about swords and lamps and the price of rope, a very long line that goes on and on, about swords and lamps and the price of rope, a very long line that goes on and on, about swords and lamps and the price of rope, a very long line that goes on and on, about swords and lamps and the price of rope, done"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "mira", "text": "{CHAT} Mira: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"}
+wait 1
+shot strange
+do StickMUD.settings.set("textSize", { chat = 12 })
+wait 1
+shot small
+do StickMUD.settings.set("textSize", { chat = 20 })
+wait 1
+shot large
+do StickMUD.settings.set("textSize", { chat = 14 })
+wait 1
+lua chatlast.lua

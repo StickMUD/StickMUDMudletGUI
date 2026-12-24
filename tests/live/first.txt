@@ -4,6 +4,12 @@ text The obvious exits are north, east, south, west.
 gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
 gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja"}
 gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+gmcp Comm.Channel.List [{"name": "newbie", "caption": "Newbie channel", "command": "newbie"}, {"name": "ninja", "caption": "Ninja guild channel", "command": "ninja"}, {"name": "chat", "caption": "Chat channel", "command": "chat"}]
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "[Newbie Tam] how do I sell all of this?"}
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "orin", "text": "[Newbie Orin] find a shop, then sell all"}
+gmcp Comm.Channel.Text {"channel": "ninja", "talker": "rina", "text": "Ninja >> Shadow Rina the caravan leaves tonight"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "jord", "text": "{CHAT} Jord: anyone for the boss in Darkhill?"}
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": 0, "text": "Rowena tells you: meet me at the bank, I have your sword."}
 wait 1
 lua panels.lua
 wait 1
@@ -26,7 +32,7 @@ shot quiet
 lua drawer.lua
 wait 1
 shot drawer
-lua chat.lua
+lua chatopen.lua
 wait 1
 shot chat
 lua chatmenu.lua

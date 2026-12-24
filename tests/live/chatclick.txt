@@ -1,0 +1,42 @@
+# Real clicks and typing in Chat: a name, "reply" with an empty and a filled command line, a tab. For 1440x900 only.
+# What the command line holds is printed after each.
+text The obvious exits are north, east, south, west.
+gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
+gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja"}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+gmcp Comm.Channel.List [{"name": "newbie", "caption": "Newbie channel", "command": "newbie"}, {"name": "chat", "caption": "Chat channel", "command": "chat"}, {"name": "ninja", "caption": "Ninja guild channel", "command": "ninja"}, {"name": "info", "caption": "Information channel (listen only)", "command": "info"}, {"name": "&owls", "caption": "Clan channel of the Owls", "command": "owls"}]
+lua panels.lua
+do if not StickMUD.panels.isVisible("chat") then StickMUD.panels.open("chat") end
+wait 1
+gmcp Comm.Channel.Text {"channel": "info", "talker": "jord", "text": "[Info]: Jord enters StickMUD."}
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "[Newbie Tam] how do I sell all of this?"}
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "orin", "text": "[Newbie Orin] find a shop, then type sell all"}
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "[Newbie] Tam bows deeply."}
+gmcp Comm.Channel.Text {"channel": "ninja", "talker": "rina", "text": "Ninja >> Shadow Rina the caravan leaves tonight"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "jord", "text": "{CHAT} Jord: anyone for the boss in Darkhill?"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "mira", "text": "{CHAT} Mira: two minutes, selling first"}
+gmcp Comm.Channel.Text {"channel": "&owls", "talker": "veda", "text": "Owls@ Veda: the vault is open again"}
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": 0, "text": "Rowena tells you: meet me at the bank, I have your sword."}
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": 0, "text": "You tell Rowena: on my way"}
+gmcp Comm.Channel.Text {"channel": "Local", "talker": 0, "text": "Silas says: the lamp is broken"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "tamarindo", "text": "{CHAT} Tamarindo: count me in"}
+wait 1
+do cards = {}; StickMUD.card.open = function(name) cards[#cards + 1] = name end
+press 1087 400
+type a
+wait 1
+do return { "clicked Tam, typed a", cards, getCmdLine() }
+type \n
+press 1133 528
+type hi
+wait 1
+do return { "reply to Jord after a sent command, typed hi", getCmdLine() }
+press 1245 464
+type !
+wait 1
+do return { "reply to Tam with hi typed, typed !", getCmdLine() }
+press 1240 350
+type ?
+wait 1
+do return { "clicked Tells, typed ?", StickMUD.settings.get("chat").tab, getCmdLine() }
+shot tells

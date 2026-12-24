@@ -567,3 +567,40 @@ t.test("the map as Mudlet has it: made on demand, and one button that a script m
   m.pressMapButton()
   t.eq({ heard, m.toolbarMap() }, { 1, true })
 end)
+
+t.test("a console counts its rows, keeps the place of who scrolled up, and lets go of the oldest", function()
+  t.mudlet{}
+  createMiniConsole("a", 0, 0, 200, 200)
+  setWindowWrap("a", 10)
+  echo("a", "one\n" .. ("x"):rep(15) .. "\n")
+  t.eq({ getLineCount("a"), getScroll("a") }, { 3, 3 })
+  setConsoleBufferSize("a", 100, 20)
+  echo("a", ("row\n"):rep(90))
+  scrollTo("a", 50)
+  echo("a", ("row\n"):rep(6))
+  t.eq({ getLineCount("a"), getScroll("a") }, { 99, 50 })
+  echo("a", "row\n")
+  t.eq({ getLineCount("a"), getScroll("a") }, { 80, 30 })
+  clearWindow("a")
+  t.eq({ getLineCount("a"), getScroll("a") }, { 0, 0 })
+end)
+
+t.test("a console drops a text that asks for Mudlet's own examples", function()
+  local m = t.mudlet{}
+  createMiniConsole("a", 0, 0, 200, 200)
+  echo("a", "before ")
+  echo("a", "see !osc8-docs here")
+  t.eq(m.widget("a").text, "before ")
+end)
+
+t.test("a sent command stays on the command line, and a link in a console can be pressed", function()
+  local m = t.mudlet{}
+  m.enter("main", "north")
+  t.eq({ getCmdLine(), command }, { "north", "north" })
+  createMiniConsole("a", 0, 0, 200, 200)
+  local pressed
+  echoLink("a", "here", function() pressed = true end, "", true)
+  m.link("a", "here")
+  t.ok(pressed)
+  t.ok(not pcall(m.link, "a", "there"))
+end)

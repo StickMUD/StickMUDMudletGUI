@@ -1,5 +1,8 @@
 StickMUD.panels = StickMUD.panels or { defs = {} }
 
+-- The player card takes this over.
+StickMUD.card = StickMUD.card or { open = function() end }
+
 local panels = StickMUD.panels
 local bus, layout, parts, settings = StickMUD.bus, StickMUD.layout, StickMUD.parts, StickMUD.settings
 

@@ -97,6 +97,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Panel Chat"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "App Main"
     }
 ]

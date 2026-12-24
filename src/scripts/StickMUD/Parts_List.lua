@@ -9,7 +9,8 @@ local function plain(html)
     :gsub("&quot;", '"'):gsub("&#39;", "'"):gsub("&amp;", "&"))
 end
 
--- Mudlet styles only what is there when the sheet is set, so whoever makes a scroll box or the map asks for this.
+-- Mudlet styles only what is there when the sheet is set, so whoever makes a scroll box, a console or the map asks for
+-- this.
 function parts.styleProfile()
   local css = StickMUD.theme.css
   setProfileStyleSheet(css("scroll") .. css("mapper", parts.tinted("down", "dim")))

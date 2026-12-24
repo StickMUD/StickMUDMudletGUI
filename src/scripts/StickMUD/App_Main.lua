@@ -1,8 +1,8 @@
 StickMUD.app = StickMUD.app or { handlers = {}, commands = {} }
 
 local app = StickMUD.app
-local bus, drawer, layout, map, moments, panels = StickMUD.bus, StickMUD.drawer, StickMUD.layout, StickMUD.map,
-  StickMUD.moments, StickMUD.panels
+local bus, chat, drawer, layout, map = StickMUD.bus, StickMUD.chat, StickMUD.drawer, StickMUD.layout, StickMUD.map
+local moments, panels = StickMUD.moments, StickMUD.panels
 local parts, rail, settings, sound, state, strip = StickMUD.parts, StickMUD.rail, StickMUD.settings, StickMUD.sound,
   StickMUD.state, StickMUD.strip
 local theme, timers, watch = StickMUD.theme, StickMUD.timers, StickMUD.watch
@@ -129,6 +129,7 @@ function app.stop()
   drawer.id = nil
   moments.stop()
   parts.closePopup()
+  chat.stop()
   watch.stop()
   map.stop()
   panels.stop()

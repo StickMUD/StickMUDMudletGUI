@@ -21,11 +21,6 @@ local panel = { id = "map", title = "Map", icon = "map", topics = { "room" } }
 
 -- ---- The colors of the map ------------------------------------------------------------------------------------
 
-local function numbers(hex)
-  local r, g, b = hex:match("^#(%x%x)(%x%x)(%x%x)$")
-  return tonumber(r, 16), tonumber(g, 16), tonumber(b, 16)
-end
-
 local function coloredAs(ground, lines)
   local r, g, b, a = getMapBackgroundColor()
   local r2, g2, b2 = getMapRoomExitsColor()
@@ -44,8 +39,8 @@ local function paint(ground, lines)
     free = free or coloredAs(theme.color("sunk", mode), theme.color("dim", mode))
   end
   if free then
-    setMapBackgroundColor(numbers(ground))
-    setMapRoomExitsColor(numbers(lines))
+    setMapBackgroundColor(theme.numbers(ground))
+    setMapRoomExitsColor(theme.numbers(lines))
   end
 end
 

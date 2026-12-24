@@ -39,41 +39,6 @@ listPanel("bag", "Bag", "bag", 34, {
   { key = "b", icon = "helmet", text = "a horned helmet", right = "worn", onClick = nothing },
 })
 
-local talk = {
-  { "7:41", "or_tint", "[newbie]", "Tam: how do I sell all of this?" },
-  { "7:41", "or_tint", "[newbie]", "Orin: find a shop, then sell all" },
-  { "7:42", "earth_tint", "[druid]", "Rina: malerana is nearly full tonight" },
-  { "7:44", "spirit_tint", "[chat]", "Jord: anyone for the boss in Darkhill?" },
-  { "7:44", "spirit_tint", "[chat]", "Mira: two minutes, selling first" },
-  { "7:46", "water_tint", "Rowena tells you:", "meet me at the bank, I have your sword." },
-}
-panels.register{
-  id = "chat", title = "Chat", icon = "chat", topics = { "chat" }, tab = "all",
-  build = function(self, box)
-    self.words = parts.label(box, "words", { 12, 0, "100%-24", "100%" }, "mono")
-  end,
-  draw = function(self)
-    local lines = {}
-    local high = 0
-    for i, line in ipairs(talk) do
-      local wrapped, count = parts.wrap(line[1] .. " " .. line[3] .. " " .. line[4], self.w - 24, 13, "mono")
-      local head = parts.escape(line[3])
-      lines[i] = wrapped:gsub("^%S+", '<span style="color: ' .. theme.color("dim") .. ';">%0</span>')
-        :gsub(head:gsub("%p", "%%%0"), '<span style="color: ' .. theme.color(line[2]) .. ';">%0</span>')
-      high = high + count * 19
-    end
-    parts.write(self.words, table.concat(lines, "<br>"), 13)
-    parts.place(self.words, 12, self.h - high - 10, self.w - 24, high)
-  end,
-  tabs = function(self)
-    return { { id = "all", title = "All" }, { id = "guild", title = "Guild" }, { id = "clan", title = "Clan" },
-      { id = "tells", title = "Tells", badge = 2 }, { id = "local", title = "Local" },
-      { id = "party", title = "Party", badge = 4 } }, self.tab
-  end,
-  pickTab = function(self, id) self.tab = id end,
-  news = function() return true end,
-}
-
 panels.register{
   id = "character", title = "Character", icon = "character", topics = { "stats" },
   build = function(self, box)
