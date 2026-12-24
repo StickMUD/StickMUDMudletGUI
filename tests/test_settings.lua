@@ -316,7 +316,7 @@ t.test("a file that cannot be written is reported once and raises nothing", func
   t.eq(saved(m).mode, "quiet")
 end)
 
-local own = { wrap = 200, right = 30, bottom = 0, lowered = 80 }
+local own = { wrap = 200, right = 30, bottom = 0, lowered = 80, raised = 123 }
 
 t.test("the player's own wrap and borders are kept, also over a reset", function()
   local settings, m = start()
@@ -337,7 +337,7 @@ end)
 
 t.test("impossible own values in the file are dropped, and refused when set", function()
   local settings = start({ [path] = {
-    version = 1, own = { wrap = 0, right = "wide", bottom = 1000001, lowered = 80.5, left = 3 },
+    version = 1, own = { wrap = 0, right = "wide", bottom = 1000001, lowered = 80.5, raised = "all", left = 3 },
   } })
   t.eq(settings.get("own"), {})
   t.eq(start({ [path] = { version = 1, own = "none" } }).get("own"), nil)

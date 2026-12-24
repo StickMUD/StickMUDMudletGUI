@@ -1,7 +1,7 @@
 StickMUD.layout = StickMUD.layout or { handlers = {} }
 
 local layout = StickMUD.layout
-local bus, settings = StickMUD.bus, StickMUD.settings
+local bus, settings, timers = StickMUD.bus, StickMUD.settings, StickMUD.timers
 
 local leastColumns = 80
 -- The main window's scroll bar and the gap beside it.
@@ -108,16 +108,19 @@ end
 local function takeOwn()
   local own = settings.get("own") or {}
   local wrap, borders = getWindowWrap("main"), getBorderSizes()
-  -- A wrap that was never lowered this far, or is above the own one, is not ours.
-  if not own.wrap or wrap > own.wrap or wrap < (own.lowered or own.wrap) then
+  -- Only a wrap within what we have set is ours. The own one says nothing: the player may have changed it since
+  -- the profile was saved.
+  local ours = own.lowered and own.raised and wrap >= own.lowered and wrap <= own.raised
+  if not own.wrap or not ours then
     own.wrap = wrap
   end
   if not (own.right and own.bottom) then
-    if from134(borders) then
-      setBorderSizes(0)
-      borders = getBorderSizes()
-    end
     own.right, own.bottom = borders.right, borders.bottom
+    if from134(borders) then
+      -- Not read back: a handler of 134 that is still there sets them again at once.
+      own.right, own.bottom = 0, 0
+      setBorderSizes(0)
+    end
   end
   layout.own, layout.wrap = own, wrap
   settings.set("own", own)
@@ -143,7 +146,7 @@ local function fitWrap(fit)
   local wrap = math.min(own.wrap, fit)
   if wrap ~= layout.wrap then
     if wrap < own.wrap then
-      own.lowered = math.min(own.lowered or wrap, wrap)
+      own.lowered, own.raised = math.min(own.lowered or wrap, wrap), math.max(own.raised or wrap, wrap)
       settings.set("own", own)
     end
     layout.wrap = wrap
@@ -209,6 +212,14 @@ local function changed()
   end
 end
 
+-- Nothing tells of a changed wrap, and a border that something else changed is not answered in its own resize:
+-- two scripts that each want theirs would never end.
+local function check()
+  if layout.on then
+    layout.apply()
+  end
+end
+
 local function leaving()
   if layout.on then
     noteWrap()
@@ -230,11 +241,13 @@ function layout.start()
     layout.handlers[event] = registerAnonymousEventHandler(event, fn)
   end
   bus.on("settings", "layout", changed)
+  timers.every("layout", check)
   layout.apply()
 end
 
 function layout.stop()
   deafen()
   bus.off("layout")
+  timers.stop("layout")
   layout.restore()
 end

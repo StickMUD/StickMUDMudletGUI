@@ -136,7 +136,8 @@ t.test("every box is sane at every size", function()
     for h = 200, 1200, 100 do
       for _, mode in ipairs({ "quiet", "balanced", "full" }) do
         checkBoxes(compute(w, h, mode), w, h, 0, 0, w .. "x" .. h .. " " .. mode)
-        checkBoxes(compute(w, h, mode, { left = 120, top = 30, width = "wide" }), w, h, 120, 30, w .. "x" .. h .. " " .. mode)
+        local pushed = compute(w, h, mode, { left = 120, top = 30, width = "wide" })
+        checkBoxes(pushed, w, h, 120, 30, w .. "x" .. h .. " " .. mode .. " pushed in")
       end
     end
   end
@@ -310,11 +311,69 @@ t.test("the resize that our own borders raise starts nothing", function()
 end)
 
 t.test("a script that fights over the right border does not make a loop", function()
-  local m, layout = begin()
+  local m = begin()
+  local list = heard()
   registerAnonymousEventHandler("sysWindowResizeEvent", function() setBorderRight(300) end)
   local before = m.calls.setBorderSizes
   m.resize(1000, 700)
-  t.ok(m.calls.setBorderSizes <= before + 1)
+  t.eq(m.calls.setBorderSizes, before + 1)
+  t.eq(m.borders(), { top = 0, right = 300, bottom = 46, left = 0 })
+  t.eq(#list, 1)
+  m.advance(3)
+  t.eq(m.calls.setBorderSizes, before + 4, "one try a second")
+  t.eq(m.borders(), { top = 0, right = 300, bottom = 46, left = 0 })
+  t.eq(#list, 1)
+end)
+
+t.test("a wrap set too wide is lowered within a second, and given back", function()
+  local m, layout = begin()
+  local list = heard()
+  setWindowWrap("main", 300)
+  m.advance(1)
+  t.eq(getWindowWrap("main"), 123)
+  t.eq(list, {})
+  layout.restore()
+  t.eq(getWindowWrap("main"), 300)
+end)
+
+t.test("a right or bottom border changed by something else is put right within a second", function()
+  local m, layout = begin({ right = 30, bottom = 20 })
+  local list, before = heard(), m.calls.setBorderSizes
+  setBorderRight(0)
+  setBorderBottom(200)
+  t.eq(m.calls.setBorderSizes, before)
+  m.advance(1)
+  t.eq(m.borders(), { top = 0, right = 434, bottom = 54, left = 0 })
+  t.eq(m.calls.setBorderSizes, before + 1)
+  t.eq(list, {})
+  layout.restore()
+  t.eq(m.borders(), { top = 0, right = 30, bottom = 20, left = 0 })
+end)
+
+t.test("a second in which nothing changed writes, sets and announces nothing", function()
+  local m = begin({ wrap = 200, right = 30 })
+  m.advance(2)
+  local list, topics, writes, open = heard(), 0, 0, io.open
+  StickMUD.bus.on("settings", "test", function() topics = topics + 1 end)
+  io.open = function(...)
+    writes = writes + 1
+    return open(...)
+  end
+  local widgets, wraps, borders = m.changes(), m.calls.setWindowWrap, m.calls.setBorderSizes
+  m.advance(5)
+  t.eq({ m.changes(), m.calls.setWindowWrap, m.calls.setBorderSizes }, { widgets, wraps, borders })
+  t.eq({ topics, writes, #list }, { 0, 0, 0 })
+end)
+
+t.test("the check each second ends with restore and stop", function()
+  local m, layout = begin({ right = 30 })
+  layout.restore()
+  m.advance(3)
+  t.eq(m.borders().right, 30)
+  layout.apply()
+  t.eq(m.timerCount(), 1)
+  layout.stop()
+  t.eq(m.timerCount(), 0)
 end)
 
 t.test("a listener that changes the left border in the middle is answered last, once", function()
@@ -408,8 +467,19 @@ t.test("a profile save older than the last one brings no wrong own wrap", functi
   t.eq(getWindowWrap("main"), 200)
 end)
 
-t.test("a wrap that cannot be ours is the player's at the next start", function()
-  for had, wraps in pairs({ [100] = { 90, 150 }, [200] = { 70, 250 } }) do
+t.test("a wrap we set is ours at the next start, even above a new own wrap", function()
+  local m, layout = begin({ wrap = 200 })
+  t.eq(getWindowWrap("main"), 123)
+  setWindowWrap("main", 90)
+  m.raise("sysExitEvent")
+  m, layout = begin({ wrap = 123, right = 434, bottom = 54 }, { files = m.files })
+  t.eq(getWindowWrap("main"), 90)
+  layout.restore()
+  t.eq(getWindowWrap("main"), 90)
+end)
+
+t.test("a wrap we never set is the player's at the next start", function()
+  for had, wraps in pairs({ [100] = { 90, 150 }, [200] = { 70, 122, 124, 150, 250 } }) do
     for _, wrap in ipairs(wraps) do
       local m = begin({ wrap = had })
       local layout
@@ -425,7 +495,7 @@ t.test("a wrap the player changes just before Mudlet closes is kept", function()
   m.resize(1000, 700)
   setWindowWrap("main", 118)
   m.raise("sysExitEvent")
-  t.eq(m.timerCount(), 0)
+  t.has(m.files[path], '["wrap"] = 118')
   m, layout = again(m, 1920)
   t.eq(getWindowWrap("main"), 118)
   layout.restore()
@@ -457,6 +527,16 @@ t.test("the borders 134 saved are not the player's", function()
   t.eq(layout.r.rail.y, 0)
   layout.restore()
   t.eq(m.borders(), { top = 0, right = 0, bottom = 0, left = 0 })
+end)
+
+t.test("134's borders are not recorded either while its own handler still sets them", function()
+  local m, layout = ready({ top = 45, right = 662, bottom = 90 },
+    { files = { [t.home .. "/Layout_Settings.lua"] = { preset = "Normal" } } })
+  local id = registerAnonymousEventHandler("sysWindowResizeEvent", function() setBorderSizes(45, 662, 90, 0) end)
+  layout.start()
+  killAnonymousEventHandler(id)
+  layout.stop()
+  t.eq({ m.borders().right, m.borders().bottom }, { 0, 0 })
 end)
 
 t.test("borders that do not look like 134's, or without its file, are the player's", function()

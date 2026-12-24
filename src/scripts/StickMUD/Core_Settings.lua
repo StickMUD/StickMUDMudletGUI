@@ -123,12 +123,12 @@ local clean = {
   end),
 }
 
--- What the player's window had before the layout changed it, and the lowest wrap the layout has set since.
+-- What the player's window had before the layout changed it, and the lowest and highest wrap it has lowered it to.
 -- The limits are Mudlet's: a million for a border, any int from 1 for a wrap.
 local ownNumbers = entries(function(key, number)
   if type(number) ~= "number" or number % 1 ~= 0 then
     return false
-  elseif key == "wrap" or key == "lowered" then
+  elseif key == "wrap" or key == "lowered" or key == "raised" then
     return number >= 1 and number < 2 ^ 31
   end
   return (key == "right" or key == "bottom") and math.abs(number) <= 1000000
