@@ -79,7 +79,13 @@ function phone.draw()
   parts.shown(phone.enemy, enemy ~= nil)
   if enemy then
     parts.place(phone.enemy, side + 3 * (wide + between), y, wide, high)
-    phone.enemy.set(enemy.percent, 100, enemy.phrase or "", enemy.name)
+    local says = enemy.phrase or ""
+    -- The bar tells the same as the words, so without room for both the name stays.
+    if enemy.percent and parts.width(parts.escape(enemy.name), text) + 6
+        + parts.width("<b>" .. parts.escape(says) .. "</b>", text) > wide then
+      says = ""
+    end
+    phone.enemy.set(enemy.percent, 100, says, enemy.name)
   end
 end
 

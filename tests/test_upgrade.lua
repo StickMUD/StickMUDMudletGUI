@@ -733,9 +733,53 @@ t.test("the phone's gauges say what the strip says, and the enemy comes and goes
   local track, fill = m.widget("sm_phone_health_track"), m.widget("sm_phone_health_fill")
   t.eq(fill.w, math.floor(track.w / 4 + 0.5))
   t.has(fill.style:lower(), StickMUD.theme.color("fire_fill"))
-  t.eq(m.widget("sm_phone_enemy_label").visible, true)
-  local last = m.widget("sm_phone_enemy_track")
-  t.ok(last.x + last.w <= 400, "the enemy hangs over the edge")
+  t.has(m.widget("sm_phone_enemy_label").text, ">Orc<")
+  t.eq(m.widget("sm_phone_enemy_value").text:find("shape"), nil)
+  t.ok(m.widget("sm_phone_enemy_fill").w < m.widget("sm_phone_enemy_track").w)
+  local bar, right = m.widget("sm_phone_back"), 0
+  for _, id in ipairs({ "health", "spell", "fatigue", "enemy" }) do
+    for _, part in ipairs({ "label", "value", "track" }) do
+      local one = m.widget("sm_phone_" .. id .. "_" .. part)
+      t.ok(one.visible, one.name)
+      t.ok(one.x > right and one.x + one.w < 400, one.name .. " is not beside the others")
+      t.ok(one.w == track.w and one.y >= bar.y and one.y + one.h <= bar.y + bar.h, one.name .. " is not in the bar")
+    end
+    local own = m.widget("sm_phone_" .. id .. "_track")
+    t.ok(own.y >= m.widget("sm_phone_" .. id .. "_label").y + 19, "the text of " .. id .. " is on its bar")
+    right = own.x + own.w
+  end
+  m.resize(760, 400)
+  t.has(m.widget("sm_phone_enemy_label").text, ">Orc<")
+  t.has(m.widget("sm_phone_enemy_value").text, "in bad shape")
+  m.receive("Char.Vitals", t.copy(fixtures["Char.Vitals"], { enemy = "None" }))
+  m.advance(0)
+  t.eq(m.widget("sm_phone_enemy_label").visible, false)
+end)
+
+t.test("without the game the phone's bar holds words over its whole width, and no gauges", function()
+  local m = t.mudlet{ os = "android", width = 400, height = 760 }
+  phone(m)
+  local fighting = t.copy(fixtures["Char.Vitals"], { enemy = "Orc", enemyhealth = "in bad shape" })
+  local function check(playing)
+    m.advance(0)
+    for _, id in ipairs({ "health", "spell", "fatigue", "enemy" }) do
+      for _, part in ipairs({ "label", "value", "track" }) do
+        t.eq(m.widget("sm_phone_" .. id .. "_" .. part).visible, playing, id .. " " .. part)
+      end
+    end
+    t.eq(m.widget("sm_phone_note").visible, not playing, "the note")
+  end
+  m.receive("Char.Vitals", fighting)
+  check(true)
+  m.disconnect()
+  check(false)
+  local note, bar = m.widget("sm_phone_note"), m.widget("sm_phone_back")
+  t.has(note.text, "Not connected")
+  t.ok(note.x >= bar.x and note.x + note.w <= bar.x + bar.w and note.w > bar.w * 0.9, "the note is not as wide")
+  t.ok(note.y >= bar.y and note.y + note.h <= bar.y + bar.h and note.h > 20, "the note is not in the bar")
+  phone(m)
+  m.receive("Char.Vitals", fighting)
+  check(true)
 end)
 
 t.test("the phone's bar follows the window, and knows the size of a phone's pixels where Mudlet tells it", function()
