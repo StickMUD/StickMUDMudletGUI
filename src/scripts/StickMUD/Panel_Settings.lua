@@ -29,6 +29,13 @@ local accents = {
 }
 local canHide = { "map", "room", "chat", "character", "effects", "bag", "players", "party", "skills", "events", "help" }
 
+local matchWords = {
+  usual = "Gives the game window the background of the panels. Your own comes back when you turn this off.",
+  faint = "Your background stays for now: the game's text would be too faint on this one. Mudlet's settings can change "
+    .. "the text color.",
+  waiting = "This waits for more text from the game, to see whether it can be read on the new background.",
+}
+
 local function setter(key)
   return function(value) settings.set(key, value) end
 end
@@ -43,11 +50,7 @@ end
 
 local function reset()
   parts.confirm("Put the layout, panels, colors, text sizes and chat choices back to how they came, and leave your "
-    .. "channels and sounds as they are?", "Reset", function()
-    -- The reset forgets the window's own color.
-    match.restore()
-    settings.reset()
-  end)
+    .. "channels and sounds as they are?", "Reset", settings.reset)
 end
 
 local pages = {}
@@ -75,10 +78,7 @@ function pages.layout(form)
   form.switch("match", "Make the game window match", onOff, settings.get("matchGame") and "on" or "off", function(value)
     settings.set("matchGame", value == "on")
   end)
-  form.words("match_says", match.faint
-    and "Your background stays for now: the game's text would be too faint on this one. Mudlet's settings can change "
-      .. "the text color."
-    or "Gives the game window the background of the panels. Your own comes back when you turn this off.", "dim")
+  form.words("match_says", matchWords[match.state or "usual"], "dim")
   form.gap(8)
   form.heading("panels", "Panels")
   form.words("panels_says", "A hidden panel is gone from the columns and from the icons, in Quiet, Balanced and Full.",

@@ -385,8 +385,8 @@ end
 function settings.reset()
   local before = settings.values
   settings.values = copy(defaults)
-  -- Not a choice, and nothing else knows it.
-  settings.values.own = before.own
+  -- Not choices, and nothing else knows them.
+  settings.values.own, settings.values.gameColors = before.own, before.gameColors
   local changed = {}
   for _, key in ipairs(keys) do
     if not same(before[key], settings.values[key]) then

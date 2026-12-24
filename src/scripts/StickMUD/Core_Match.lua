@@ -3,6 +3,9 @@ StickMUD.match = StickMUD.match or {}
 local match = StickMUD.match
 local bus, settings, theme = StickMUD.bus, StickMUD.settings, StickMUD.theme
 
+-- match.last is the color that the window has through us while it matches, and nil while it does not. match.ink is the
+-- text color read last, and match.state what the player should know: "waiting" for text, "faint" text, or nil.
+
 -- How far up the game's window is searched for a line in the plain text color.
 local linesBack = 200
 
@@ -19,7 +22,7 @@ local function isOurs(color)
     or same(color, { theme.numbers(theme.color("field", "night")) })
 end
 
-local function savedColor()
+local function recorded()
   local own = (settings.get("gameColors") or {}).own
   if type(own) ~= "table" then
     return
@@ -32,90 +35,117 @@ local function savedColor()
   return own
 end
 
--- No script can ask Mudlet for the profile's text color, but it tells whether a letter has it.
-local function textColor()
-  local color
+-- Mudlet writes the window's color to the disk only with the profile. So the player's own stays in the settings after
+-- it was given back: a Mudlet that ends without saving comes back with ours.
+local function record(own, back)
+  settings.set("gameColors", { own = own, back = back })
+  settings.flush()
+end
+
+-- No script can ask Mudlet for the profile's text color, but it tells whether a letter has it. A script that changes
+-- the layout may be at work in the window, so its cursor and its selection come back.
+local function readInk()
+  local x, y = getColumnNumber("main"), getLineNumber("main")
+  local text, from, count = getSelection("main")
   local last = getLineCount("main")
   for line = last, math.max(last - linesBack, 0), -1 do
     if moveCursor("main", 0, line) and selectSection("main", 0, 1) and isAnsiFgColor(0) then
-      color = { getFgColor("main") }
+      match.ink = { getFgColor("main") }
       break
     end
   end
   deselect("main")
-  moveCursorEnd("main")
-  return color
+  if not moveCursor("main", x, y) then
+    moveCursorEnd("main")
+  end
+  -- The line of a selection cannot be read. It is nearly always the cursor's, and the text shows whether it was.
+  if (count or 0) > 0 and selectSection("main", from, count) and getSelection("main") ~= text then
+    deselect("main")
+  end
 end
 
 local function hex(color)
   return string.format("#%02x%02x%02x", color[1], color[2], color[3])
 end
 
-local function forget()
-  settings.set("gameColors", nil)
-  settings.flush()
-end
-
-local function setFaint(faint)
-  if match.faint ~= faint then
-    match.faint = faint
+local function setState(state)
+  if match.state ~= state then
+    match.state = state
     bus.emit("match")
   end
 end
 
--- A background that is neither ours nor the saved one is the player's new choice, and ends the matching.
-local function noteChoice()
-  local own, now = savedColor(), window()
-  if own and not isOurs(now) and not same(now, own) then
-    forget()
+-- While the window matches, any color in it but the one we left there is the player's new choice, and ends that.
+local function follow()
+  local now = window()
+  if match.last and not same(now, match.last) then
+    match.last = nil
+    record(now, true)
     settings.set("matchGame", false)
+  elseif not match.last and settings.get("matchGame") then
+    match.last = now
+    record(isOurs(now) and recorded() or now)
   end
+end
+
+local function giveBack()
+  if match.last then
+    match.last = nil
+    local own = recorded()
+    if not same(window(), own) then
+      setBackgroundColor("main", unpack(own))
+    end
+    record(own, true)
+  end
+  setState(nil)
 end
 
 -- The background that the player chose, also while ours covers it.
 function match.own()
-  local now = window()
-  return isOurs(now) and savedColor() or now
-end
-
-function match.restore()
-  local own = savedColor()
-  if own and isOurs(window()) then
-    setBackgroundColor("main", unpack(own))
-  end
-  if settings.get("gameColors") ~= nil then
-    forget()
-  end
-  setFaint(false)
+  follow()
+  return match.last and recorded() or window()
 end
 
 -- Gives the game's window the theme's background while the player wants that. Mudlet 5.1.2 has no function for the
 -- text color, so where the player's own would be too faint on ours, theirs stays.
 function match.apply()
-  noteChoice()
+  follow()
   if not settings.get("matchGame") then
-    return match.restore()
+    return giveBack()
   end
-  local own = savedColor() or window()
+  readInk()
   local field = { theme.numbers(theme.color("field")) }
-  if same(window(), field) and savedColor() then
-    return setFaint(false)
+  if not match.ink then
+    return setState(not same(match.last, field) and "waiting" or nil)
   end
-  local ink = textColor()
-  if not ink then
-    return
-  end
-  local readable = theme.contrast(hex(ink), hex(field)) >= 4.5
+  local own = recorded()
+  local readable = theme.contrast(hex(match.ink), hex(field)) >= 4.5
   local wanted = readable and field or own
-  settings.set("gameColors", { own = own })
-  settings.flush()
-  if not same(window(), wanted) then
+  if not same(match.last, wanted) then
+    match.last = wanted
     setBackgroundColor("main", wanted[1], wanted[2], wanted[3], own[4])
   end
-  setFaint(not readable)
+  setState(not readable and "faint" or nil)
+end
+
+-- Before anything asks for the player's color.
+function match.start()
+  local own, now = recorded(), window()
+  if not own then
+    return
+  elseif not settings.get("matchGame") then
+    if isOurs(now) then
+      setBackgroundColor("main", unpack(own))
+    end
+  elseif not settings.get("gameColors").back and not isOurs(now) and not same(now, own) then
+    -- Picked just before Mudlet closed.
+    record(now, true)
+    settings.set("matchGame", false)
+  end
 end
 
 function match.stop()
-  noteChoice()
-  match.restore()
+  follow()
+  giveBack()
+  match.ink = nil
 end

@@ -656,30 +656,50 @@ return function(world)
   end
 
   -- Of the main window's text the GUI asks only for the color of a line's first letter. gameLines says for each line
-  -- whether that is the profile's text color. What is marked is a line, or nothing.
-  local marked, cursor
+  -- whether that is the profile's text color. Marked is what a script selected, in Mudlet's way: the text, where it
+  -- begins and how long it is can be read, its line cannot.
+  local marked
+  local cursor = { x = 0, line = #world.gameLines - 1 }
 
   function api.moveCursor(name, x, line)
     need("moveCursor", name, "main")
-    if x ~= 0 or line < 0 or line >= #world.gameLines then
+    if line < 0 or line >= #world.gameLines then
       return false
     end
-    cursor = line
+    cursor = { x = x, line = line }
     return true
   end
 
   function api.moveCursorEnd(name)
     need("moveCursorEnd", name, "main")
-    cursor = nil
+    cursor = { x = 0, line = #world.gameLines - 1 }
+  end
+
+  function api.getLineNumber(name)
+    need("getLineNumber", name, "main")
+    return cursor.line
+  end
+
+  function api.getColumnNumber(name)
+    need("getColumnNumber", name, "main")
+    return cursor.x
   end
 
   function api.selectSection(name, from, count)
     need("selectSection", name, "main")
-    if from ~= 0 or count ~= 1 then
-      complain("selectSection: the stand-in marks only the first letter")
+    if cursor.line < 0 then
+      return false
     end
-    marked = cursor
-    return marked ~= nil
+    marked = { line = cursor.line, from = from, count = count }
+    return true
+  end
+
+  function api.getSelection(name)
+    need("getSelection", name, "main")
+    if not marked then
+      return "", 0, 0
+    end
+    return string.format("%d letters of line %d", marked.count, marked.line), marked.from, marked.count
   end
 
   function api.deselect(name)
@@ -694,19 +714,15 @@ return function(world)
     elseif not marked then
       return nil, "current selection invalid in window 'main'"
     end
-    return world.gameLines[marked + 1]
+    return world.gameLines[marked.line + 1]
   end
 
   -- Nothing at all without a selection.
   function api.getFgColor(name)
     need("getFgColor", name, "main")
     if marked then
-      return unpack(world.gameLines[marked + 1] and world.ink or { 255, 0, 0 })
+      return unpack(world.gameLines[marked.line + 1] and world.ink or { 255, 0, 0 })
     end
-  end
-
-  function world.marks()
-    return marked, cursor
   end
 
   -- The row below the last one in view. At the end, where new text is followed, it is the last row there is.

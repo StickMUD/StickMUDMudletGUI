@@ -68,6 +68,7 @@ function app.start(afterReset)
   app.stop()
   app.running = true
   settings.load()
+  match.start()
   chooseTheme()
   state.start()
   sound.start()

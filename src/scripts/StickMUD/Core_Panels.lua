@@ -301,7 +301,10 @@ local function menuOf(id, anchor, items)
     items[#items + 1] = { text = "Smaller text", onClick = size(-1) }
     items[#items + 1] = { text = "Larger text", onClick = size(1) }
     if place(id) and not isGuest(id) then
-      items[#items + 1] = { text = "Hide", onClick = function() panels.hide(id) end }
+      items[#items + 1] = { text = "Hide", onClick = function()
+        panels.hide(id)
+        echo("main", "\nHidden. Settings shows it again.\n")
+      end }
     end
   end
   if #items == 0 then
@@ -526,14 +529,12 @@ end
 
 -- Brings a panel to the front of its slot, and back when it was hidden.
 function panels.show(id)
-  local slot = slotOf(id)
-  if not (slot and there(id)) then
-    return
-  end
-  local hidden = settings.get("hidden")
+  local slot, hidden = slotOf(id), settings.get("hidden")
   hidden[id] = nil
   settings.set("hidden", hidden)
-  bring(id, slot)
+  if slot and there(id) then
+    bring(id, slot)
+  end
 end
 
 -- For a guest that goes: what the player had in front, or in the drawer, comes back.

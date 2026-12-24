@@ -109,15 +109,21 @@ function typing.press(command, show)
   return problem == nil
 end
 
+function typing.note(about, word)
+  typing.chosen[about] = { word = word, at = timers.now() }
+  bus.emit("chosen")
+end
+
 -- For what the game does not tell the state of: remembers which button was pressed last, by what it is about. The word
 -- says what the press asked for, such as "Muted".
 function typing.choose(command, about, word)
   if typing.press(command, true) and StickMUD.state.connected then
     typing.last = command
     if about then
-      typing.chosen[about] = { word = word, at = timers.now() }
+      typing.note(about, word)
+    else
+      bus.emit("chosen")
     end
-    bus.emit("chosen")
   end
 end
 

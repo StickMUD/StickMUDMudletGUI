@@ -289,11 +289,10 @@ t.test("reset puts the defaults back, announces what changed and saves", functio
   local settings, m = start()
   settings.set("mode", "quiet")
   settings.set("hidden", { bag = true })
-  settings.set("gameColors", { fg = { 1, 2, 3 } })
   local heard = topics()
   settings.reset()
   table.sort(heard)
-  t.eq(heard, { "gameColors", "hidden", "mode" })
+  t.eq(heard, { "hidden", "mode" })
   isDefault(settings)
   settings.flush()
   isDefault(start(m.files))
@@ -321,6 +320,14 @@ t.test("a file that cannot be written is reported once and raises nothing", func
 end)
 
 local own = { wrap = 200, right = 30, bottom = 0, lowered = 80, raised = 123 }
+
+t.test("the window's own color is kept, also over a reset", function()
+  local settings, m = start()
+  settings.set("gameColors", { own = { 1, 2, 3, 255 } })
+  settings.reset()
+  settings.flush()
+  t.eq(start(m.files).get("gameColors"), { own = { 1, 2, 3, 255 } })
+end)
 
 t.test("the player's own wrap and borders are kept, also over a reset", function()
   local settings, m = start()

@@ -596,9 +596,9 @@ function t.mudlet(options)
     world.ink = { ... }
   end
 
-  -- What the package has left marked in the game's window, and where it has left the cursor: nil for the end.
-  function m.marks()
-    return world.marks()
+  -- What the game prints: for each line, whether it begins in the plain text color.
+  function m.setLines(...)
+    world.gameLines = { ... }
   end
 
   function m.borders()

@@ -19,7 +19,7 @@ do StickMUD.settings.set("theme", StickMUD.theme.mode == "day" and "night" or "d
 wait 1
 shot othertheme
 lua labels.lua
-do return { "the other theme", { getBackgroundColor("main") }, StickMUD.match.faint }
+do return { "the other theme", { getBackgroundColor("main") }, StickMUD.match.state }
 do StickMUD.settings.set("theme", "auto")
 wait 1
 do return { "auto again", { getBackgroundColor("main") }, StickMUD.theme.mode }

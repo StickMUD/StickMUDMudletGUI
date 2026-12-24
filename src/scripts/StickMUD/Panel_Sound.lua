@@ -34,8 +34,8 @@ function sound.fill(form)
     return
   end
   form.row("all", "All sound", typing.said("all sound"), {
-    choice("on", "Sound on", "Turn all sound on", "media on", "all sound", "Turned on"),
-    choice("off", "Sound off", "Turn all sound off", "media off", "all sound", "Turned off"),
+    choice("on", "Sound on", "Turn all sound on", "media on"),
+    choice("off", "Sound off", "Turn all sound off", "media off"),
   })
   form.row("ambience", "Ambience", typing.said("ambience"), {
     choice("ambience_on", "Ambience on", "Turn ambience on", "media ambience on", "ambience", "Turned on"),
