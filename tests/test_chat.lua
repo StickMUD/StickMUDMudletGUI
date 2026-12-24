@@ -535,6 +535,13 @@ t.test("a tell has no links", function()
   end
 end)
 
+-- Mudlet 5.1.2 escapes a hint itself, so escaped words would show as "&amp;".
+t.test("the hint of a link is plain words", function()
+  local m = window()
+  hear(m, "&owls", "mira", "/*owls*/ Mira: four")
+  t.eq({ piece(m, "Mira").hint, piece(m, "reply").hint }, { "About Mira", "Reply on &owls" })
+end)
+
 t.test("each kind of line has its color, the name and the words are ink", function()
   local m = window()
   m.receive("Group", fixtures["Group"])
