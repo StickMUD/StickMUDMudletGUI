@@ -10,6 +10,7 @@ import argparse
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -38,6 +39,28 @@ def add_mobile(file):
     print(f"{file}: added mobile = [[yes]] to config.lua")
 
 
+def xml_problems(text, root):
+    try:
+        package = ET.fromstring(text)
+    except ET.ParseError as error:
+        return [f"cannot be read: {error}"]
+    found = []
+    for kind, folder in (("Script", "scripts"), ("Alias", "aliases"), ("Trigger", "triggers")):
+        items = [(item.findtext("name"), item.findtext("script") or "") for item in package.iter(kind)]
+        has, wanted = [name for name, _ in items], []
+        # muddler keeps the order inside a folder, but not that of the folders among each other.
+        for file in (root / "src" / folder).rglob(folder + ".json"):
+            listed = [item["name"] for item in json.loads(file.read_text("utf-8")) if item.get("isFolder") != "yes"]
+            wanted += listed
+            found += [f"has no {kind.lower()} {name}" for name in listed if name not in has]
+            if [name for name in has if name in listed] != [name for name in listed if name in has]:
+                found.append(f"has its {folder} in another order than {file.relative_to(root)}, or one twice")
+        found += [f"has the {kind.lower()} {name}, which is not in src/{folder}" for name in has if name not in wanted]
+        if kind == "Script":
+            found += [f"has nothing in the script {name}" for name, script in items if not script.strip()]
+    return found
+
+
 def problems(file, root=REPO):
     about = json.loads((root / "mfile").read_text("utf-8"))
     resources = root / "src" / "resources"
@@ -49,12 +72,15 @@ def problems(file, root=REPO):
         has = [text for name, text in values if name == key]
         if has != [value]:
             found.append(f"config.lua should have {key} = [[{value}]] once, and has {has}")
-    if about["package"] + ".xml" not in files:
-        found.append(f"there is no {about['package']}.xml")
+    xml = about["package"] + ".xml"
+    if xml in files:
+        found += [f"{xml} {problem}" for problem in xml_problems(files[xml], root)]
+    else:
+        found.append(f"there is no {xml}")
     for name, content in wanted.items():
         if files.get(name) != content:
             found.append(f"{name} is {'not as in src/resources' if name in files else 'missing'}")
-    for name in files.keys() - wanted.keys() - {about["package"] + ".xml", "config.lua"}:
+    for name in files.keys() - wanted.keys() - {xml, "config.lua"}:
         # muddler keeps a package's icon in this folder.
         if not name.startswith(".mudlet/"):
             found.append(f"{name} does not belong in the package")

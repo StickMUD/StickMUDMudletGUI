@@ -33,6 +33,13 @@ see room A dwarven pair of
 see room Persont
 tidy party
 see party Memberh
+# The first row of each list can be seen without scrolling, and that of a player far down cannot
+inview players Jorthas
+inview effects Deaf
+inview bag A small lo
+inview room Persona
+inview party Membera
+do assert(not liveInView("players", "Halwyn"), "a list of 62 rows is in view as a whole")
 tidy character
 tidy skills
 tidy events
@@ -50,12 +57,22 @@ tidy players
 tidy effects
 tidy bag
 tidy room
+inview players Jorthas
+inview effects Deaf
+inview bag A small lo
+inview room Persona
+inview party Membera
 shot crowdfull
 do StickMUD.layout.setMode("quiet")
 wait 1
 tidy strip
 tidy players
 tidy bag
+inview players Jorthas
+inview effects Deaf
+inview bag A small lo
+inview room Persona
+inview party Membera
 shot crowdquiet
 do for name, size in pairs({ players = 20, effects = 20, bag = 20, room = 20, party = 20 }) do local sizes = StickMUD.settings.get("textSize") sizes[name] = size StickMUD.settings.set("textSize", sizes) end
 wait 1
@@ -64,4 +81,9 @@ tidy effects
 tidy bag
 tidy room
 tidy party
+inview players Jorthas
+inview effects Deaf
+inview bag A small lo
+inview room Persona
+inview party Membera
 lua check.lua

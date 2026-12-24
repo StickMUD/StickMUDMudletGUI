@@ -9,11 +9,11 @@ there was a Lua error, or when something a script looks for is not there. Only f
 
 | Script | Shows |
 |---|---|
-| `everything.txt` | all panels and icons, and every message with its example from `fixtures.lua`: what it says is found on the screen |
+| `everything.txt` | all panels and icons, and every example of a message in `fixtures.lua`, but for the sound, which is another one: what it says is found in its panel |
 | `crowd.txt` | 60 players, 20 effects, 50 things carried and 50 in the room with 20 people, a party of 8, a long chat: nobody left out, nothing cut or covered. Also for 1000x700 |
 | `empty.txt` | what the game sends when there is nothing, at the sign-in and after all was full |
 | `reconnect.txt` | the connection drops in a fight and another character signs in: nothing of the first one stays |
-| `speed.txt` | how long an update of the vitals takes, with little data and with much, and what is done while nothing happens |
+| `speed.txt` | how long the package's scripts and their calls to Mudlet take for an update of the vitals, with little data and with much, and what is done while nothing happens. Receiving and decoding the message and painting the window are not in it |
 | `first.txt` | the frame in each mode |
 | `chat.txt` | each tab, times, text sizes, strange texts, a party that comes and goes |
 | `chatclick.txt` | real clicks on a name, "reply" and a tab, and typing after each |
@@ -48,9 +48,12 @@ there was a Lua error, or when something a script looks for is not there. Only f
 While the screen is locked there are no pictures, so `shot` says so and the script goes on. A video then plays, but does
 not come to its end.
 
-`probe.lua` and `labels.lua` read the window back without a picture, for the words `see`, `unseen`, `nowhere`, `tidy` and
-`read`. `labels.lua` gives every label with its place, and names what is cut or covered.
-Run by itself it leaves out Map, Watch, Room, Bag and Chat; `tidy` looks at the one panel it is given.
+`probe.lua` and `labels.lua` read the window back without a picture, for the words `see`, `inview`, `unseen`,
+`nowhere`, `tidy` and `read`. `see` finds words anywhere in a panel, also where one would have to scroll to. `inview`
+finds only what is in view before one scrolls, but does not notice when something else lies over it.
+
+`labels.lua` gives every label with its place, and names what is cut or covered. Run by itself it leaves out Map, Watch,
+Room, Bag and Chat; `tidy` looks at the one panel it is given.
 `card.txt` is also for 800x600.
 
 `left.lua` tells what is in Mudlet at that moment, for the scripts from `upgrade.txt` on: borders, widgets of ours and of

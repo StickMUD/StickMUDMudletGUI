@@ -54,7 +54,10 @@ jobs:
 
       # muddler 1.1.0 cannot write "mobile" to config.lua, and without it a phone hides the whole interface.
       - name: Complete and check the package
-        run: python3 tools/check_package.py --add-mobile "build/${{ env.mfile_package }}.mpackage"
+        # The muddler action runs as root, so build/ is not ours to write in yet.
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" build
+          python3 tools/check_package.py --add-mobile "build/${{ env.mfile_package }}.mpackage"
 
       - uses: ncipollo/release-action@v1
         # see https://github.com/marketplace/actions/create-release

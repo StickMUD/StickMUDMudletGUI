@@ -205,7 +205,7 @@ GUI.MobileBar HBox
 
 -- Consoles that became lists, and the first version without each.
 local olderNames = {
-  ["GUI.GroupScrollBox"] = { "GUI.GroupConsole", 78 }, ["GUI.InfoScrollBox"] = { "GUI.InfoConsole", 75 },
+  ["GUI.GroupScrollBox"] = { "GUI.GroupConsole", 78 }, ["GUI.InfoScrollBox"] = { "GUI.InfoConsole", 74 },
   ["GUI.SessionScrollBox"] = { "GUI.SessionConsole", 60 }, ["GUI.TrainingScrollBox"] = { "GUI.TrainingConsole", 60 },
 }
 

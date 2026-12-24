@@ -20,6 +20,8 @@ comment.
     click <widget>          does what a click on one of the package's labels does, such as sm_panel_map_more
     see <place> <words>     fails if these words do not come up there within 3 seconds. A place is a panel, which is
                             brought to the front, or the strip, the rail, the card or the banner.
+                            Also what one would have to scroll to is there.
+    inview <panel> <words>  fails if no label with these words lies inside the panel, before one scrolls
     unseen <place> <words>  fails if they are there
     nowhere <words>         fails if they are in any panel, the strip, the rail, a tooltip or the state
     tidy <place>            fails if a text there is cut or lies over another, by the sizes that Mudlet gives
@@ -248,6 +250,14 @@ class Game:
             time.sleep(0.1)
         print(f"{place} says \"{words}\"")
 
+    def inview(self, panel, words):
+        self.read_place(panel)
+        time.sleep(0.3)
+        if self.ask(f"return liveInView({json.dumps(panel)}, {json.dumps(words)})"):
+            print(f"{panel} has \"{words}\" in view")
+        else:
+            self.fail(f"{panel} has \"{words}\" not in view")
+
     def unseen(self, place, words):
         self.read_place(place)
         time.sleep(0.3)
@@ -316,9 +326,9 @@ class Game:
             self.send_gmcp(message, body)
         elif word == "fixture":
             self.fixture(*(rest.split() + [""])[:2])
-        elif word in ("see", "unseen"):
+        elif word in ("see", "inview", "unseen"):
             place, _, words = rest.partition(" ")
-            (self.see if word == "see" else self.unseen)(place, words.strip())
+            {"see": self.see, "inview": self.inview, "unseen": self.unseen}[word](place, words.strip())
         elif word == "nowhere":
             self.nowhere(rest)
         elif word == "tidy":

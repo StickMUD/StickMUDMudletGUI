@@ -87,12 +87,16 @@ end
 
 local entities = { amp = "&", lt = "<", gt = ">", quot = '"', ["#39"] = "'", nbsp = " " }
 
+local function said(widget)
+  return widget.html and widget.html:gsub("<br>", " "):gsub("<[^>]*>", ""):gsub("&([#%w]+);", entities) or ""
+end
+
 -- What can be read in a widget and all that is in it, from the top, and apart from that its tooltips and spoken names.
 local function gather(widget, texts, tips)
   if widget.hidden or widget.auto_hidden then
     return
   end
-  local text = widget.html and widget.html:gsub("<br>", " "):gsub("<[^>]*>", ""):gsub("&([#%w]+);", entities) or ""
+  local text = said(widget)
   if widget.type == "miniConsole" then
     text = table.concat(getLines(widget.name, 0, getLineCount(widget.name) + 1), "\n")
   end
@@ -130,6 +134,35 @@ function liveRead(place)
     words[i] = one.text
   end
   return { text = table.concat(words, " | "), tips = table.concat(tips, " | ") }
+end
+
+-- Whether a label with these words lies whole inside its panel, or inside the scroll box it is in while that is not
+-- scrolled. liveRead alone also finds what is further down.
+function liveInView(id, words)
+  local function look(inside, left, top, right, bottom)
+    for _, widget in pairs(inside.windowList) do
+      if not widget.hidden and not widget.auto_hidden then
+        local w, h = widget:get_width(), widget:get_height()
+        if widget.type == "scrollBox" then
+          -- What is in it counts from its corner.
+          if look(widget, 0, 0, w, h) then
+            return true
+          end
+        else
+          local x, y = widget:get_x(), widget:get_y()
+          if said(widget):find(words, 1, true) and x >= left and y >= top and x + w <= right and y + h <= bottom
+            or look(widget, left, top, right, bottom) then
+            return true
+          end
+        end
+      end
+    end
+    return false
+  end
+  liveRead(id)
+  local box = StickMUD.panels.defs[id].box
+  local x, y = box:get_x(), box:get_y()
+  return look(box, x, y, x + box:get_width(), y + box:get_height())
 end
 
 -- Where a text is in what the state holds, by the names of its tables.

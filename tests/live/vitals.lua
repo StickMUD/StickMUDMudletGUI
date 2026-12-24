@@ -1,6 +1,8 @@
--- 200 updates of Char.Vitals, each sent when all that the one before asked for is drawn. liveVitals() hands over what
--- came out, in milliseconds, or nil before the end. Mudlet's clocks count whole ones, so the average is that of the
--- whole time. The processor's time has also what Mudlet does beside it.
+-- 200 updates of Char.Vitals, each made when all that the one before asked for is done. It measures the package's
+-- scripts and their calls to Mudlet: the table is set here, so receiving the message and decoding its JSON are not in
+-- it, nor is painting the window. liveVitals() hands over what came out, in milliseconds, or nil before the end.
+-- Mudlet's clocks count whole ones, so the average is that of the whole time. The processor's time has also what Mudlet
+-- does beside it.
 local times, i, slowest, drawn = 200, 0, 0, 0
 local whole, one = createStopWatch(), createStopWatch()
 

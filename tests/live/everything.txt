@@ -1,5 +1,6 @@
-# Every message with its example from fixtures.lua, and that what it says is on the screen: each row of the first table in
-# the design's section 6. Needs clip5.mp4 and bell.wav in LIVE_FILES. For 1440x900 and 1280x720.
+# Every example of a message in fixtures.lua, and that what it says is in its panel: each row of the first table in the
+# design's section 6. Only the sound of Client.Media.Play is another one. Needs clip5.mp4 and bell.wav in LIVE_FILES. For
+# 1440x900 and 1280x720.
 do StickMUD.layout.setMode("full") return StickMUD.layout.r.mode
 lua panels.lua
 lua events.lua
@@ -24,6 +25,7 @@ see character Rooms walked | 1
 do assert(liveFind("sm_panel_character_page_portrait").css:find("human-male.png", 1, true), "not a human man")
 gmcp Char.Status {"name": "Copilot", "fullname": "Admin Copilot", "race": "dark elf", "gender": "female", "level": 36, "class": "mage", "poisoned": "Yes", "hunger": "Yes", "boots": "Damaged", "belt": "Yes", "qp": 1412, "gold": 1204, "bank": 35000, "title": "the Newborn", "align": "Neutral", "incentive_eligible": "Yes", "incentive_active": "Yes", "incentive_time_remaining": 3600, "incentive_base_progress": 40}
 see character Level 36 dark elf mage
+inview character Level 36
 see character Conditions | Poisoned | Hungry
 see character 1,412
 see character Daily incentive | 40% | Reward
@@ -55,6 +57,7 @@ fixture Char.Defenses.Remove
 unseen effects Ironmind
 fixture Char.Cooldowns.Add
 see effects Cooldowns | Crystalshaping
+inview effects Crystalshaping
 see strip crystalshaping
 fixture Char.Afflictions.List
 fixture Char.Afflictions.Add
@@ -102,6 +105,7 @@ unseen bag A jewelled dagger
 gmcp Char.Items.Add {"location": "inv", "item": {"icon": 0, "attrib": "c", "name": "A leather sack", "id": "14df6ef72f742c740b6488f91c666f0fffdaf78e"}}
 see bag A leather sack
 do return liveRow("bag", "A leather sack")
+inview bag Tinkly
 gmcp Char.Items.List {"location": "14df6ef72f742c740b6488f91c666f0fffdaf78e", "items": []}
 see bag It is empty.
 fixture Char.Items.Add
@@ -114,6 +118,7 @@ unseen bag Wielded
 see bag 1204
 gmcp Char.Items.List {"location": "room", "items": [{"icon": 0, "attrib": "m", "name": "A pale wraith", "id": "01d79bf46e3ce3d41d3d9a533c6fdb734a684b30"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "a46e558e34394819853eaeee6fd28f4cd0c28009"}]}
 see room Creatures | A pale wraith
+inview room A pale wraith
 see room Things | A torch
 shot things
 
@@ -122,8 +127,10 @@ fixture Char.Training.List
 see skills Training | Combat Best: Non-existent
 fixture Char.Session.Training
 see skills This session | Ironmind | +0.37%
+inview skills Combat
 fixture Char.Help.List
 see help Communication
+inview help Communication
 do return liveRow("help", "Communication")
 see help Allow
 fixture Char.Guild.Help.List
@@ -156,11 +163,13 @@ shot chat
 fixture Group
 see party Mortalone | Leader, level 1
 see party Mortaltwo
+inview party Mortalone
 shot party
 
 # Game.Players.List, Info: Players and the card
 fixture Game.Players.List
 see players Mortalone 1 human adventurer
+inview players Mortalone
 do StickMUD.card.open("Mortaltwo")
 fixture Game.Players.Info
 see card Mortaltwo
@@ -172,6 +181,7 @@ do StickMUD.parts.closePopup()
 fixture Game.Events.List
 fixture Game.Events.Active
 see events Running now | Zombie Apocalypse
+inview events Zombie Apocalypse
 see events 1. Mortalone | 12 kills
 gmcp Char.Events.Session [{"rank": 1, "event_name": "Zombie Apocalypse", "event_id": "ZOMBIEAPOC", "total_participants": 1, "kills": 3}]
 see events You: 3 kills, 1st of 1
@@ -201,6 +211,7 @@ unseen banner You gained a level
 # Client.Media: the video in Watch, and what is playing in Sound. The example's own sound is on the internet
 gmcp Client.Media.Play {"name": "bell.wav", "type": "sound", "key": "bell", "volume": 1, "loops": "5", "url": "http://127.0.0.1:4178/files/"}
 see sound Playing: bell
+inview sound Playing: bell
 fixture Client.Media.Stop
 do StickMUD.panels.open("map")
 gmcp Client.Media.Play {"name": "clip5.mp4", "type": "video", "volume": 1, "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
@@ -213,8 +224,10 @@ wait 1
 do return mediaLog()
 do assert(not StickMUD.panels.isVisible("watch") and StickMUD.panels.isVisible("map"), "the map did not come back")
 see support Support on Patreon
+inview support Support on Patreon
 do StickMUD.panels.open("settings") StickMUD.panels.defs.settings:pickTab("layout") StickMUD.panels.refresh("settings")
 see settings Column width
+inview settings Column width
 
 # Core.Goodbye: everything goes but the chat, which stays until another character signs in
 fixture Core.Goodbye

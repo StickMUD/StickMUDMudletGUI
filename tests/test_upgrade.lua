@@ -180,7 +180,7 @@ t.test("a player's own widget with a name that only versions before 119 had stay
 end)
 
 t.test("the same names go when an older version made them", function()
-  for name, version in pairs({ Left = 113, GroupConsole = 74, InfoConsole = 74, SessionConsole = 59,
+  for name, version in pairs({ Left = 113, GroupConsole = 74, InfoConsole = 73, SessionConsole = 59,
     TrainingConsole = 59 }) do
     local m = with134({}, { version = version })
     t.ok(m.widget("GUI." .. name), name)

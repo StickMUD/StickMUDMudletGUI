@@ -19,13 +19,15 @@ Panels, gauges, a map and chat tabs for playing [StickMUD](https://www.stickmud.
 
 Connect to StickMUD with Mudlet 5.1.2 or newer. The game offers the GUI, and Mudlet installs it and keeps it up to date.
 
-If nothing happens, look in Mudlet's settings for "Allow server to install script packages". Or install it by hand:
+If nothing happens, open Mudlet's settings, go to "Privacy and security", and turn on "Allow server to install script
+packages". Or install it by hand:
 
 1. Download `StickMUD.mpackage` from the
    [newest release](https://github.com/StickMUD/StickMUDMudletGUI/releases/latest).
-2. In Mudlet, open the Package Manager and install that file.
+2. In Mudlet, open the Package Manager, press "Install from file" and choose that file.
 
-To remove it, choose StickMUD in the Package Manager and uninstall it.
+To remove it, first turn off "Allow server to install script packages" on that same page of the settings, or Mudlet
+installs it again the next time the game offers it. Then choose StickMUD in the Package Manager and press "Remove".
 
 ## The three layouts
 

@@ -1,5 +1,5 @@
-# How long an update of the vitals takes in Full, and what is done while nothing happens. The limits: 5 ms on average, and
-# nothing drawn but clocks that can be seen. For 1440x900.
+# How long the scripts take for an update of the vitals in Full (see vitals.lua for what is not in it), and what is done
+# while nothing happens. The limits: 5 ms on average, and nothing drawn but clocks that can be seen. For 1440x900.
 do StickMUD.layout.setMode("full")
 fixture Char.Name
 fixture Char.Status
