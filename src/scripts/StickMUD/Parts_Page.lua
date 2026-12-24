@@ -15,7 +15,7 @@ end
 -- a sign.
 local marks = {
   { "^`([^`]+)`", "code" }, { "^%*%*%*([^ *][^*]*)%*%*%*", "bi" }, { "^%*%*([^ *].-)%*%*", "b" },
-  { "^%*([^ *][^*]*)%*", "i" }, { "^~~([^ ~].-)~~" },
+  { "^%*([^ *][^*]*)%*", "i" },
 }
 
 -- Splits a line's text into the pieces that parts.wrap takes. The pages it names are added to links.
@@ -29,7 +29,7 @@ local function pieces(text, links)
     end
   end
   while at <= #text do
-    local sign = text:find("[!{`*~]", at) or #text + 1
+    local sign = text:find("[!{`*]", at) or #text + 1
     plain = plain .. text:sub(at, sign - 1)
     at = sign
     local rest = text:sub(at)
@@ -150,11 +150,8 @@ local function read(text)
       if not mark then
         space, mark, item = line:match("^([ \t]*)(%d+[.)]) +(.+)$")
       end
-      local quote = words:match("^> ?(.*)$")
       if item then
         open = block("text", item, { depth = math.floor(#space / 2) + 1, mark = mark:find("%d") and mark or "•" })
-      elseif quote then
-        open = block("text", quote, { depth = 1 })
       elseif open then
         local full = open.mark or #trim(before) + 1 + #words:match("^%S+") >= fullLine
         continue(words, not full or words:find("^[%a ]+ : ") ~= nil)
@@ -169,8 +166,8 @@ end
 
 -- ---- Showing ----------------------------------------------------------------------------------------------------
 
--- A page that scrolls. options: id, size. set(text) shows it from its top and returns the pages that it names, as it
--- writes them; wait(words) shows a sentence instead; more(title, list) adds buttons { text =, onClick = } to its end.
+-- A page that scrolls. options: id, size. set(text, title, more) shows it from its top; more takes the pages that it
+-- names, as it writes them, and gives the buttons { text =, onClick = } for its end. wait(words) shows a sentence.
 function parts.page(parent, box, options)
   local page = parts.scroll(parent, options.id or "page", box)
   page.size = options.size
@@ -273,20 +270,16 @@ function parts.page(parent, box, options)
     return links
   end
 
-  function page.set(text)
+  function page.set(text, title, more)
     local links = show(text)
+    local list = more and more(links) or {}
+    extra = list[1] and { title = title, list = list }
     page.fit()
-    return links
   end
 
   function page.wait(words)
     show()
     waiting = words
-    page.fit()
-  end
-
-  function page.more(title, list)
-    extra = list[1] and { title = title, list = list }
     page.fit()
   end
   return page

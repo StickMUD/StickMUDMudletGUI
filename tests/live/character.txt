@@ -1,4 +1,4 @@
-# Character: nothing known, a mage, a lowered stat, conditions, the incentive, everything damaged, long words, large text, a new hobbit. For 1440x900 and 1000x700.
+# Character: nothing known, a mage, a lowered stat, conditions, the incentive, everything damaged, long words, large text, a new hobbit, all the experience for a level that the vitals do not know of yet. For 1440x900 and 1000x700.
 text The obvious exits are north, east, south, west.
 lua panels.lua
 do StickMUD.layout.setMode("full")
@@ -34,4 +34,8 @@ gmcp Char.Status {"name": "Tam", "fullname": "Tam", "race": "hobbit", "gender": 
 gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 389, "enemy": "None", "enemyhealth": "0"}
 wait 1
 shot beginner
+lua labels.lua
+gmcp Char.Status {"name": "Tam", "fullname": "Tam", "race": "hobbit", "gender": "male", "level": 29, "class": "Adventurer", "title": "the Beginner", "align": "Good", "xp": 26000000, "nl": 0, "qp": 0, "gold": 1204, "bank": 35000, "session_rooms": 124, "session_login": "Thu Dec 24 10:00:00 2026", "amulet": "No", "armour": "No", "belt": "No", "boots": "No", "bracers": "No", "cloak": "No", "girdle": "No", "gloves": "No", "helmet": "No", "leggings": "No", "mask": "No", "necklace": "No", "ring": "No", "ring2": "No", "shield": "No", "shoulders": "No", "dead": "No", "brave": "No", "drunk": "No", "hunger": "No", "thirst": "No", "disguise": "No", "sit": "No", "rest": "No", "frog": "No", "invis": "No", "hallucinating": "No", "poisoned": "No", "confused": "No", "draincon": "No", "drainint": "No", "draindex": "No", "drainstr": "No", "incentive_eligible": "No"}
+wait 1
+shot enough
 lua labels.lua

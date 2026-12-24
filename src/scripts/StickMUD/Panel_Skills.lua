@@ -156,9 +156,9 @@ local function drawPage(self)
   if what ~= self.written then
     self.written = what
     if self.page then
-      self.text.more("See also", known(self.text.set(self.page)))
+      self.text.set(self.page, "See also", known)
     else
-      self.text.wait("The guild's page about " .. spaced(self.reading) .. " is on its way.")
+      self.text.wait("Asked for the guild's page about " .. spaced(self.reading) .. ".")
     end
   elseif size then
     self.text.fit()

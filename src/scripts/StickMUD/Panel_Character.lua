@@ -50,13 +50,15 @@ end
 
 -- What the bar says and how full it is, and what its tooltip says.
 local function progress(status)
-  local level, left = status.level, state.vitals.nl or status.nl
+  -- The vitals come only with a change of points or enemy, so what they say of this may be old.
+  local level, left = status.level, status.nl or state.vitals.nl
   if not (level and left) then
     return
   elseif level >= highest then
     return string.format("Level %d, the highest", level)
   elseif left <= 0 then
-    return "Ready for level " .. level + 1, 1
+    -- For some levels the game also asks for quest points, and does not say how many.
+    return "Enough experience for level " .. level + 1, 1
   end
   local togo, goal = grouped(left) .. " experience", begins(level + 1)
   -- The game may get another table one day.
@@ -95,7 +97,8 @@ local function heading(self, id, text, y, words, tip)
   return y + 6 + high
 end
 
--- A row with a word at its left and a value, which may need several lines. A timed one leaves the value out of its name.
+-- A row with a word at its left and a value, which may need several lines. A timed one leaves the value out of its
+-- name.
 local function row(self, id, word, value, y, tip, onClick, timed)
   local size, wide = self.textSize, self.wordWidth
   local html, lines = parts.wrap(value, self.inner - wide, size)

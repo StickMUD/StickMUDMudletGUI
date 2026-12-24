@@ -1,4 +1,4 @@
-# Effects: nothing known, none, one of each kind, an ability again, a long cure, 40 that count down, large text. For 1440x900 and 1000x700.
+# Effects: nothing known, none, one of each kind, an ability again, one that somebody else used, a long cure, 40 that count down, large text. For 1440x900 and 1000x700.
 text The obvious exits are north, east, south, west.
 lua panels.lua
 do StickMUD.layout.setMode("full")
@@ -31,6 +31,12 @@ wait 1
 shot again
 lua labels.lua
 do return liveRow("effects", "Ironmind")
+gmcp Char.Training.List [{"skill": "psionic.clairsentience.mindsight", "name": "Mindsight", "rank": "Non-existent", "percent": "0.00%", "active": "Yes"}]
+gmcp Char.Abilities.Add {"name": "mindsight", "monitor": {"id": "000000000000000000000000000000000000a00b", "expires": 60, "warn": 0}}
+gmcp Char.Abilities.Remove {"name": "mindsight", "monitor": {"id": "000000000000000000000000000000000000a00b"}}
+wait 1
+shot others
+lua labels.lua
 wait 1
 gmcp Char.Afflictions.Add {"cure": "Drink the water of the spring below the old monastery on Mount Skye at dawn, or ask a healer of the tenth circle to lift it.", "desc": "The curse of the drowned.", "id": "000000000000000000000000000000000000a009", "name": "curse of the drowned", "time": 4000, "type": "effect"}
 wait 1

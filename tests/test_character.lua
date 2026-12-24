@@ -109,23 +109,55 @@ t.test("a character has a portrait, a name, and one line of what they are", func
   t.eq(m.widget(on("level_value")).tooltip, "205,000,000 experience to go")
 end)
 
+-- What a status says with so much still to go to level 89.
+local function togo(left)
+  return status{ nl = left, xp = 6404852045 - left }
+end
+
 t.test("a new experience moves only the bar", function()
   local m = window("character")
   local before = m.widget(on("who")).text
-  m.receive("Char.Vitals", vitals{ nl = 100000000 })
+  -- The game sends the status at the next heartbeat, and the vitals only when points or the enemy change too.
+  m.receive("Char.Status", togo(100000000))
   m.advance(0)
   t.eq(said(m, "level_label"), "71% to level 89")
   t.eq(m.widget(on("who")).text, before)
-  m.receive("Char.Vitals", vitals{ nl = 1 })
+  m.receive("Char.Status", togo(1))
   m.advance(0)
   t.eq(said(m, "level_label"), "99% to level 89")
-  m.receive("Char.Vitals", vitals{ nl = 0 })
-  m.advance(0)
-  t.eq(said(m, "level_label"), "Ready for level 89")
   -- After a death there can be more to go than there is between the two levels.
-  m.receive("Char.Vitals", vitals{ nl = 900000000 })
+  m.receive("Char.Status", togo(900000000))
   m.advance(0)
   t.eq(said(m, "level_label"), "0% to level 89")
+end)
+
+t.test("a new level is not measured with what the vitals said before it", function()
+  local m = window("character", { level = 1, xp = 1201, nl = 1 })
+  t.eq(said(m, "level_label"), "99% to level 2")
+  m.receive("Char.Status", status{ level = 2, xp = 1202, nl = 1254 })
+  m.advance(0)
+  t.eq(said(m, "level_label"), "0% to level 3")
+  t.eq(m.widget(on("level_value")).tooltip, "1,254 experience to go")
+  m.receive("Char.Vitals", vitals{ nl = 1254 })
+  m.advance(0)
+  t.eq(said(m, "level_label"), "0% to level 3")
+end)
+
+t.test("a status that does not say what is left leaves it to the vitals", function()
+  local m = before("character")
+  local silent = status()
+  silent.nl = nil
+  m.receive("Char.Status", silent)
+  m.receive("Char.Vitals", vitals())
+  m.advance(0)
+  t.eq(said(m, "level_label"), "205,000,000 experience to level 89")
+end)
+
+t.test("with nothing left to gain it speaks of experience only, as the game may ask for quest points too", function()
+  local m = window("character", { level = 29, xp = 26000000, nl = 0 })
+  t.eq(said(m, "level_label"), "Enough experience for level 30")
+  local track, fill = m.widget(on("level_track")), m.widget(on("level_fill"))
+  t.eq(fill.w, track.w)
 end)
 
 t.test("the bar is right for a first level, a high one and the highest", function()
@@ -570,6 +602,60 @@ t.test("an ability is offered as the game takes it: with another verb, or with r
   t.eq(m.widget(find(m, "effects", "Wall").name).tooltip, "Write “wall” for you to finish")
 end)
 
+-- What is offered to a member after these effects have come and gone, and what clicks on it send and write.
+local function clicks(class, names)
+  local m = window("effects", { class = class })
+  for i, name in ipairs(names) do
+    ability(m, name, i, 60)
+    gone(m, name, i)
+  end
+  m.advance(0)
+  sent(m)
+  local made = {}
+  for _, row in ipairs(rows(m, "effects")) do
+    if row.right == "ready" then
+      clearCmdLine()
+      m.click(row.name)
+      made[#made + 1] = { row.text, table.concat(sent(m), ", "), getCmdLine() }
+    end
+  end
+  return made
+end
+
+t.test("no click attacks a room, uses up a corpse, or plays for everybody who is there", function()
+  -- Without a target a fan of knives goes at everyone, other players too.
+  t.eq(clicks("thief", { "fan of knives", "demon_flame" }), { { "Demon flame", "dflame", "" } })
+  -- Bare, these take the first corpse in the room, whosever it is.
+  t.eq(clicks("necromancer", { "absorblife", "animatedead", "deathshroud" }),
+    { { "Absorblife", "", "absorblife " }, { "Animatedead", "", "animatedead " },
+      { "Deathshroud", "deathshroud", "" } })
+  -- Bare, these help every player who listens, and helping one who may be attacked opens the bard to attacks.
+  t.eq(clicks("bard", { "inspiration", "fortification", "relaxation", "darkness" }),
+    { { "Inspiration", "", "inspiration " }, { "Fortification", "", "fortification " },
+      { "Relaxation", "", "relaxation " }, { "Darkness", "darkness", "" } })
+end)
+
+t.test("an ability that the player never used came from somebody else, and is not offered", function()
+  local m = window("effects", { class = "psionicist" })
+  for i, name in ipairs({ "ironmind", "mindsight", "precognition", "biofeedback" }) do
+    ability(m, name, i, 60)
+    gone(m, name, i)
+  end
+  local function trained(path, rank, active)
+    return { skill = path, name = "Any", rank = rank, percent = "0.00%", active = active or "Yes" }
+  end
+  m.receive("Char.Training.List", {
+    trained("psionic.psychometabolism.ironmind", "Nearly non-existent"),
+    trained("psionic.clairsentience.mindsight", "Non-existent"),
+    trained("psionic.clairsentience.precognition", "Non-existent (+2)"),
+    -- What another guild taught says nothing of this one's.
+    trained("arcane.divination.biofeedback", "Non-existent", "No"),
+  })
+  m.receive("Char.Buffs.Add", fixtures["Char.Buffs.Add"])
+  m.advance(0)
+  t.eq(shown(m, "effects"), { "Abilities", "Ironmind | ready", "Biofeedback | ready", "Buffs", "Hasted | 20s" })
+end)
+
 t.test("without a guild no ability is offered", function()
   local m = window("effects", { class = "Adventurer" })
   ability(m, "shield", 1, 60)
@@ -682,6 +768,38 @@ t.test("the abilities seen are forgotten with the connection", function()
   m.advance(0)
   t.eq(shown(m, "effects"), {})
   t.eq(empty(m, "effects"), "What affects you shows here.")
+end)
+
+t.test("the times go on where a panel is put, and stop where it is not seen", function()
+  local m = window("effects")
+  local function counts()
+    return StickMUD.timers.listeners["panel.effects"] ~= nil
+  end
+  local function left()
+    return shown(m, "effects")[2]
+  end
+  m.receive("Char.Buffs.Add", t.copy(fixtures["Char.Buffs.Add"], { time = 50 }))
+  m.advance(0)
+  t.eq({ counts(), left() }, { true, "Hasted | 50s" })
+  StickMUD.panels.move("effects", "sideTop")
+  m.advance(1)
+  t.eq({ counts(), left() }, { true, "Hasted | 49s" })
+  m.enter("main", "gui layout quiet")
+  m.advance(1)
+  t.eq(counts(), false, "it has no place")
+  m.click("sm_rail_effects")
+  m.advance(0)
+  t.eq({ counts(), left() }, { true, "Hasted | 48s" })
+  m.advance(1)
+  t.eq(left(), "Hasted | 47s", "in the drawer")
+  m.click("sm_drawer_close")
+  m.advance(0)
+  t.eq(counts(), false, "the drawer is closed")
+  m.enter("main", "gui layout full")
+  m.advance(1)
+  t.eq({ counts(), left() }, { true, "Hasted | 46s" })
+  StickMUD.app.stop()
+  t.eq({ counts(), m.timerCount() }, { false, 0 })
 end)
 
 -- ---- Skills -----------------------------------------------------------------------------------------------------
@@ -814,7 +932,7 @@ t.test("the guild's help pages: asked for on a click, shown when they come, and 
   open(m, "General", "Piano")
   t.eq(requests(m), { '"piano"' })
   t.eq(rows(m, "skills"), {})
-  t.eq(words(m, page("empty")), "The guild's page about piano is on its way.")
+  t.eq(words(m, page("empty")), "Asked for the guild's page about piano.")
   m.receive("Char.Guild.Help.Info", fixtures["Char.Guild.Help.Info"])
   m.advance(0)
   t.eq(read(m), { "Piano", "Description", "There is a special piano that was left behind at the abandoned Performing "
@@ -841,7 +959,7 @@ t.test("a page that comes after the player has left it is not shown", function()
   m.receive("Char.Guild.Help.Info", fixtures["Char.Guild.Help.Info"])
   m.advance(0)
   t.eq(read(m), {})
-  t.eq(words(m, page("empty")), "The guild's page about bard ranks is on its way.")
+  t.eq(words(m, page("empty")), "Asked for the guild's page about bard ranks.")
 end)
 
 t.test("a page that comes together with something else is not lost", function()
@@ -864,6 +982,21 @@ t.test("a page names others of the guild's, and only those can be opened from it
   m.click(page("link1"))
   m.advance(0)
   t.eq(requests(m), { '"piano"', '"ability_levels"' })
+end)
+
+t.test("a page and the buttons at its end are laid out in one go", function()
+  local m = guild()
+  open(m, "General", "Piano")
+  local text = StickMUD.panels.defs.skills.text
+  local fit, times = text.fit, 0
+  text.fit = function()
+    times = times + 1
+    fit()
+  end
+  m.receive("Char.Guild.Help.Info", { topic = "piano", info = "See !!bard ranks!!." })
+  m.advance(0)
+  t.eq(words(m, page("link1")), "Bard ranks")
+  t.eq(times, 1)
 end)
 
 t.test("another guild has other pages, and the one that was open goes", function()
@@ -993,9 +1126,9 @@ t.test("Markdown: a line of dashes under a line makes it a heading", function()
 end)
 
 t.test("Markdown: what is not known stays readable", function()
-  local _, blocks = document("> A quote\n\n%^BOLD%^Loud%^RESET%^ ~~old~~ ******\n\n------\n\n2 * 3 * 4 and snake_case_name\n\n"
-    .. "```\ncast wall <where>\n  north\n```\n**never closed")
-  t.eq(texts(blocks), { "A quote", "Loud old", "", "2 * 3 * 4 and snake_case_name",
+  local _, blocks = document("> angel 1 attack\n> angel all leave\n\n%^BOLD%^Loud%^RESET%^ ~~old~~ ******\n\n"
+    .. "------\n\n2 * 3 * 4 and snake_case_name\n\n```\ncast wall <where>\n  north\n```\n**never closed")
+  t.eq(texts(blocks), { "> angel 1 attack > angel all leave", "Loud ~~old~~", "", "2 * 3 * 4 and snake_case_name",
     "cast\194\160wall\194\160<where> \194\160\194\160north", "**never closed" })
 end)
 

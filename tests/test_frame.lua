@@ -1374,6 +1374,24 @@ t.test("a wrapped text keeps its own lines and breaks a word that is too long", 
   t.eq(seen, count)
   t.eq((lines:gsub("<br>", ""):gsub(" ", "")), (long:gsub(" ", "")))
   t.eq(select(2, parts.wrap("WW", 1, 14)), 2, "a letter a line at least")
+  -- Lua cannot hand so many values to a function at once.
+  local huge = ("x"):rep(9000)
+  t.eq((parts.wrap(huge, 700, 14):gsub("<br>", "")), huge)
+end)
+
+t.test("a word is cut by the letters that go in each line, not by those before them", function()
+  local m = t.mudlet{}
+  local parts, hint = StickMUD.parts, getLabelSizeHint
+  -- The stub's letters are all as wide as each other.
+  getLabelSizeHint = function(name)
+    local wide, high = hint(name)
+    return wide + 10 * select(2, m.widget(name).text:gsub("W", "")), high
+  end
+  local lines = parts.wrap(("i"):rep(20) .. ("W"):rep(20), 70, 14)
+  for line in (lines .. "<br>"):gmatch("(.-)<br>") do
+    t.ok(parts.width(line, 14) <= 70, line)
+  end
+  getLabelSizeHint = hint
 end)
 
 t.test("a letter that ends in the byte of a hard space stays whole, whatever the computer's language", function()

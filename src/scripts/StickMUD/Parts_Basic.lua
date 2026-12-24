@@ -110,12 +110,12 @@ local function lettersOf(text)
   return letters
 end
 
--- How many of the letters, from the first, fit. All of them together do not.
-local function most(letters, fits)
-  local fit, tooMany = 0, #letters
+-- How many of the letters, from a place on, fit. All of them together do not.
+local function most(letters, from, fits)
+  local fit, tooMany = 0, #letters - from + 1
   while tooMany - fit > 1 do
     local middle = math.floor((fit + tooMany) / 2)
-    if fits(table.concat(letters, "", 1, middle)) then
+    if fits(table.concat(letters, "", from, from + middle - 1)) then
       fit = middle
     else
       tooMany = middle
@@ -141,7 +141,7 @@ function parts.shorten(text, width, size, kind, bold)
     return (some:gsub(spaces .. "$", "")) .. "…"
   end
   local letters = lettersOf(text)
-  return cut(table.concat(letters, "", 1, most(letters, function(some) return fitting(cut(some)) end)))
+  return cut(table.concat(letters, "", 1, most(letters, 1, function(some) return fitting(cut(some)) end)))
 end
 
 local styles = { b = "<b>%s</b>", i = "<i>%s</i>", bi = "<b><i>%s</i></b>" }
@@ -171,21 +171,21 @@ function parts.wrap(text, width, size, kind)
     line, used = line .. styled(piece), used + long
   end
   local function cut(piece)
-    local letters = lettersOf(piece.text)
-    while letters[1] do
+    local letters, from = lettersOf(piece.text), 1
+    while letters[from] do
       local function fits(some)
         return used + wide({ text = some, style = piece.style }) <= width
       end
-      local all = table.concat(letters)
-      local fit = fits(all) and #letters or most(letters, fits)
+      local all = table.concat(letters, "", from)
+      local fit = fits(all) and #letters - from + 1 or most(letters, from, fits)
       if fit == 0 and used > 0 then
         endLine()
       else
         fit = math.max(fit, 1)
-        local first = { text = table.concat(letters, "", 1, fit), style = piece.style }
+        local first = { text = table.concat(letters, "", from, from + fit - 1), style = piece.style }
         add(first, wide(first))
-        letters = { unpack(letters, fit + 1) }
-        if letters[1] then
+        from = from + fit
+        if letters[from] then
           endLine()
         end
       end

@@ -14,11 +14,12 @@ end
 
 -- The abilities whose effects or cooldowns the game tells of, by the guild that has them. A member may enter the bare
 -- name of one ("bare"), unless it is also a word of the game's own ("other" has what to send then). Those in "lead"
--- do not work without a target or a choice, which the player adds. The effects of others' abilities come under their
--- names too, so what is not listed here is not offered.
+-- do not work without a target or a choice, or would by themselves take any corpse or play for everybody in the room,
+-- so the player finishes them. What attacks without a target is left out. The effects of others' abilities come under
+-- their names too, so what is not listed here is not offered.
 local uses = {
-  bard = { bare = set("darkness fortification inspiration invisibility relaxation scan"),
-    lead = set("animate resist") },
+  bard = { bare = set("darkness invisibility scan"),
+    lead = set("animate fortification inspiration relaxation resist") },
   druid = { bare = set("barkskin forage kinship rootedness scan seasonsong thornward"),
     lead = set("bondbeast lifecircle wildshape") },
   fighter = { bare = set("concentrate defend scan"), lead = set("berserk") },
@@ -26,9 +27,9 @@ local uses = {
     lead = set("insight lresist"), other = { light = "invoke light" } },
   mage = { bare = set("aura darkness darkvision detectinvis detectmagic dragonskin image invisibility lightvision"
     .. " pocket scan shadow"), lead = set("wall"), other = { light = "cast light", disguise = "cast disguise as " } },
-  necromancer = { bare = set("absorblife animatedead darkness deathshroud earthmeld gravemist gravestench scan"
-    .. " summonlycanthrope summonundead withstanddeath"),
-    lead = set("ashwall controlundead energysiphon lifeleech manadrain") },
+  necromancer = { bare = set("darkness deathshroud earthmeld gravemist gravestench scan summonlycanthrope"
+    .. " summonundead withstanddeath"),
+    lead = set("absorblife animatedead ashwall controlundead energysiphon lifeleech manadrain") },
   ninja = { bare = set("hide scan sneak"), lead = set("assassin kifocus meditate nlook"),
     other = { parry = "parry on", disguise = "ndisguise as " } },
   priest = { bare = set("airsteel dark detectdivine detectinvis earthmeld lux scan shield summonangel summondemon"),
@@ -36,7 +37,7 @@ local uses = {
   psionicist = { bare = set("adrenalsurge biofeedback cellrepair crystalshaping dampenpain ironmind mindsight"
     .. " precognition scan stillpoint thoughtform trance"), lead = {} },
   thief = { bare = set("hide scan sneak"), lead = set("backstab garrote peek plant steal tlook tmark warmup"),
-    other = { demon_flame = "dflame", ["fan of knives"] = "fanknives" } },
+    other = { demon_flame = "dflame" } },
 }
 
 -- What to send for an ability of the player's guild. One that ends with a space is for the player to finish.
@@ -45,6 +46,16 @@ local function commandFor(name)
   if own then
     return own.bare[name] and name or own.lead[name] and name .. " " or own.other and own.other[name]
   end
+end
+
+-- The game lists all skills of the guild. One that was never used says so, and then the effect was somebody else's.
+local function unused(name)
+  for _, skill in ipairs(state.training) do
+    if skill.active and skill.path[#skill.path] == name and (skill.rank or ""):find("^Non%-existent") then
+      return true
+    end
+  end
+  return false
 end
 
 local function running(name)
@@ -123,7 +134,7 @@ local function rows()
     end
     if section.kind == "ability" then
       for _, name in ipairs(state.abilitiesSeen) do
-        if commandFor(name) and not running(name) then
+        if commandFor(name) and not running(name) and not unused(name) then
           list[#list + 1] = readyRow(name)
         end
       end
