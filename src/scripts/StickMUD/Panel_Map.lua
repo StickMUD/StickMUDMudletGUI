@@ -331,8 +331,8 @@ function map.start(afterReset)
   end
 end
 
--- Nothing can delete Mudlet's map, and without the GUI Mudlet's Map button only shows and hides it. So it is left hidden
--- at a size that can be used. Geyser hides it by making it 0 by 0, but what gets another parent is hidden as it is.
+-- Nothing can delete Mudlet's map, and without the GUI Mudlet's Map button only shows and hides it. So it is left
+-- hidden at a size that can be used: Geyser would make it 0 by 0, but what gets another parent is hidden as it is.
 local function leave()
   map.widget:hide()
   map.widget = nil

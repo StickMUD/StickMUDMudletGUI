@@ -183,8 +183,8 @@ endLifecycle()
 app.lifecycle = {
   -- Mudlet says false after resetProfile(), and true when it has opened the profile.
   registerAnonymousEventHandler("sysLoadEvent", function(_, opened) app.start(opened == false) end),
-  -- Mudlet's starter interface goes when it hears sysServerGuiInstalled, and has to go before we read the borders. Mudlet
-  -- raises that only after this event, and never for a package that the player installs.
+  -- Mudlet's starter interface goes when it hears sysServerGuiInstalled, and has to go before we read the borders.
+  -- Mudlet raises that only after this event, and never for a package that the player installs.
   registerAnonymousEventHandler("sysInstallPackage", function(_, name)
     if name == "StickMUD" then
       raiseEvent("sysServerGuiInstalled", "StickMUD")
