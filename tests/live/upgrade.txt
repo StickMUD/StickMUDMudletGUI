@@ -1,0 +1,60 @@
+# Version 134 with all its panels in use, then the upgrade in the same Mudlet, an update of the new version over itself,
+# an uninstall and a new sign-in. Needs build/134.mpackage and build/next.mpackage (see videogone.txt). For 1440x900,
+# day and night. With LIVE_HOME the profile stays for restart.txt.
+do uninstallPackage("generic_mapper")
+wait 11
+lua left.lua
+gui 134
+wait 2
+gmcp Comm.Channel.List [{"name": "newbie", "caption": "Newbie channel", "command": "newbie"}, {"name": "ninja", "caption": "Ninja guild channel", "command": "ninja"}, {"name": "chat", "caption": "Chat channel", "command": "chat"}]
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "[Newbie Tam] how do I sell all of this?"}
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "orin", "text": "[Newbie Orin] find a shop, then sell all"}
+gmcp Comm.Channel.Text {"channel": "ninja", "talker": "rina", "text": "Genin Rina > Ninja >> the caravan leaves tonight"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "jord", "text": "{CHAT} Jord: anyone for the boss in Darkhill?"}
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": 0, "text": "Rowena tells you: meet me at the bank, I have your sword."}
+gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": ["shop"], "name": "Market square", "num": 22, "area": "City of Eidolon"}
+gmcp Room.Players [{"name": "rowena", "fullname": "Rowena the Archmage is here"}, {"name": "orin", "fullname": " Orin the Bold is here"}, {"name": "mira", "fullname": "Mira is here"}, {"name": "jord", "fullname": "Jord the Gravekeeper is here"}, {"name": "rina", "fullname": "Rina is here"}, {"name": "tam", "fullname": "Tam the Newborn is here"}, {"name": "bramblefoot", "fullname": "Bramblefoot the Unreasonably Long Named Hobbit of Tristeza is here"}]
+gmcp Char.Items.List {"location": "room", "items": [{"icon": 0, "attrib": "m", "name": "A pale wraith", "id": "01d79bf46e3ce3d41d3d9a533c6fdb734a684b30"}, {"icon": 0, "attrib": "m", "name": "A town guard", "id": "a46e558d11cb2400bab09c1ca969e615142ef3d6"}, {"icon": 0, "attrib": "m", "name": "A town guard", "id": "077564fb04323d23b1f76da35a5c35b419711fa4"}, {"icon": 0, "attrib": "m", "name": "A town guard", "id": "e8032f26760bc5821bfa52d117f59d9c45803290"}, {"icon": 0, "attrib": "m", "name": "Bryth the hedgeward", "id": "7a0deb882ba0a449344ca3a6324858fc7ac246f0"}, {"icon": 0, "attrib": "d", "name": "Corpse of a sewer rat", "id": "d57da347d6d45d80884691f05a1cb4e7a0f95d0b"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "e5353879bd69bfddcb465dad176ff52db8319d6f"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "2a5bd02710e975a7fbb92da876655950fbd5e70d"}, {"icon": 0, "attrib": "W", "name": "A kite shield", "id": "e9706829e2fa52ef74ac9e4b20a49486639c1443"}, {"icon": 0, "attrib": "c", "name": "A leather bag", "id": "5f025bae1f12702043ebb317b10bb30be35ca31d"}, {"icon": 0, "attrib": "t", "name": "Forty-two gold coins", "id": "e42b571a63fd1558e83b5223af734753b0df229d"}, {"icon": 0, "attrib": "W", "name": "A very old and heavily tarnished ceremonial breastplate of the forgotten kings of the north", "id": "3828cefe2fe8e0224c0b96890ad93504dd916fc5"}, {"icon": 0, "attrib": "", "name": "A marble fountain", "id": "453e82cfa1f4f2638794a8a181bde767d519f625"}, {"icon": 0, "attrib": "t", "name": "<i>rope", "id": "39c47ff8fa2f1b0989f1a1238570e394adc300dd"}]}
+gmcp Char.Items.List {"location": "inv", "items": [{"icon": 0, "attrib": "w", "name": "A kite shield (worn)", "id": "b280f141632af06282de41b403081e7e4db366fa"}, {"icon": 0, "attrib": "l", "name": "A jewelled dagger (wielded)", "id": "a8f99f21cb1785da0748379caa28855668001276"}, {"icon": 0, "attrib": "l", "name": "A curved short sword (wielded in left hand)", "id": "a39eadc15a4a1d595435a778368c141c1df4a0ea"}, {"icon": 0, "attrib": "w", "name": "A black cloak (worn)", "id": "c50e2e1fe2ef89e7c19ff6a5a15415f0ac5457ac"}, {"icon": 0, "attrib": "W", "name": "A horned helmet", "id": "a76f1bf54a9422652da8d8491da178a809140970"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "7a35f1314ba3ea20a827779f114c1aaa2503daa6"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "86f3ac6dd72caed35869372396c5f6537d8bd0ef"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "d8e38da8cfda82131db414ce1698698d8d46181c"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "a6719f1dd8bd1276fff7b6e9c5886f19509b44b8"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "9443005c9f63971dc8595bc67766e90420aef979"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "7e1697d9e09d6befe77e06b106f71587ad854fe8"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "bd0007927b10e808c005f04595bd31c5af645c36"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "79118330b26db16450ad1fa0a492bf74b20d220c"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "0528c73258dde0d5b2c8e785ad4aed88132ed612"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "cf7bb75391ebf016fba46734bdaead0fb9718f46"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "9d1f192908b5097a25f99f94272108c551c4a47d"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "d98f033f926f877ed0324f7fffd64efbea7cee83"}, {"icon": 0, "attrib": "c", "name": "A leather bag", "id": "b6dd22fe2c338c51e9093d804812ab3fb4561a82"}, {"icon": 0, "attrib": "c", "name": "A canvas sack", "id": "589e6fd47fc12947498b39995307459cb8533325"}, {"icon": 0, "attrib": "", "name": "Ninja's Mark", "id": "bb550595c62a602044da7098b55d896847a2a1a0"}, {"icon": 0, "attrib": "t", "name": "Tinkly, the fairy of enlightenment", "id": "c7aa11c3f500019580b4b145ee2d4b7bc10da833"}, {"icon": 0, "attrib": "W", "name": "A very old and heavily tarnished ceremonial breastplate of the forgotten kings of the north", "id": "3828cefe2fe8e0224c0b96890ad93504dd916fc5"}, {"icon": 0, "attrib": "t", "name": "<i>rope", "id": "39c47ff8fa2f1b0989f1a1238570e394adc300dd"}]}
+gmcp Game.Players.List [{"name": "tam", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "race": "elf", "guild": "ninja", "level": 30, "exprate_hour": 0}, {"name": "rina", "gender": "male", "coder": 5, "afk": 0, "opt_in_pk": 0, "race": "elf", "guild": "ninja", "level": 30, "exprate_hour": 0}, {"name": "orin", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "race": "elf", "guild": "ninja", "level": 60, "exprate_hour": 5000}]
+gmcp Char.Abilities.Add {"name":"ironmind","monitor":{"id":"a1","warn":0,"expires":600}}
+gmcp Char.Abilities.Add {"name":"shadow","monitor":{"id":"a2","warn":0,"expires":300}}
+gmcp Char.Cooldowns.Add {"name":"crystal","cooldown":{"id":"c1","duration":300,"remaining":280}}
+gmcp Char.Help.List {"guilds":["bards","demote"],"communication":["allow","ask"]}
+gmcp Char.Guild.Help.List {"general":["ability_levels","bard_ranks"],"commands":["bard","campsite"]}
+gmcp Char.Training.List [{"rank":"Novice","skill":"combat.weapon","active":"Yes","percent":"1.00%","name":"Weapon"}]
+gmcp Char.Session.Training [{"percent":"0.33%","name":"Psionic","skill":"psionic"}]
+gmcp Group {"groupname":"Band","leader":"Tam","members":[{"name":"Tam","info":{"here":"Yes","hp":1,"maxhp":2,"sp":1,"maxsp":2,"fp":1,"maxfp":2}}]}
+gmcp Game.Events.Active [{"id":"EGGHUNT","name":"Egg hunt","type":"hunt","start_time":"now-60","end_time":"now+3600"}]
+gmcp Game.Events.Upcoming [{"event_id":"CLOVER","event_name":"Clover","event_type":"hunt","start_time":"now+600","end_time":"now+4000","description":"x"}]
+do for _ = 1, 4 do increaseFontSize("ChatAllConsole") end return content_preferences["GUI.ChatAllConsole"].fontSize
+do on_menu_box_press("BoxPlayers") GamePlayersRowClick(2, gmcp.Game.Players.List[1])
+# Its answer to this one ends with a timer of three seconds, which the upgrade comes before.
+gmcp Game.Info {"event":"level_up"}
+wait 1
+lua left.lua
+shot old
+gui StickMUD
+wait 4
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": ["shop"], "name": "Market square", "num": 22, "area": "City of Eidolon"}
+wait 1
+lua left.lua
+shot new
+do raiseEvent("sysWindowResizeEvent", 1000, 800, "main") return getBorderSizes()
+gui next
+wait 2
+lua left.lua
+shot updated
+do uninstallPackage("StickMUD")
+wait 2
+lua left.lua
+shot uninstalled
+do dropped = tempTimer(1, function() reconnect() end)
+drop
+back
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": ["shop"], "name": "Market square", "num": 22, "area": "City of Eidolon"}
+wait 12
+lua left.lua
+shot signedin

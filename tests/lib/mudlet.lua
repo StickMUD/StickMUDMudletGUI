@@ -1212,6 +1212,12 @@ return function(world)
     return "Test"
   end
 
+  -- Stops all that plays, and deletes the folder that the game's media were loaded into.
+  function api.purgeMediaCache()
+    world.files[world.home .. "/media"] = nil
+    return true
+  end
+
   -- ---- Put it all in place ----------------------------------------------------------------------------------
 
   for name, fn in pairs(api) do

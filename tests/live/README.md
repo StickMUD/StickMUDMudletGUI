@@ -32,13 +32,26 @@ there was a Lua error. Only for macOS, as it uses `screencapture`, which takes n
 | `videodrop.txt` | the connection drops during a video |
 | `again.txt` | the same video asked for again, and one that repeats, while the player looks at the map |
 | `videoplace.txt` | a video on screen while the layout changes, its menu, and what is saved |
-| `videogone.txt` | the GUI stopped, updated and uninstalled during a video |
+| `videogone.txt` | the GUI stopped, updated and uninstalled during a video, which ends it |
 | `moments.txt` | the banners |
+| `upgrade.txt` | 134 with all its panels in use, the upgrade, an update, the uninstall, and a new sign-in after it |
+| `upgradeonly.txt`, `restart.txt` | the upgrade, and the next start of Mudlet. Both with the same `LIVE_HOME` |
+| `hand.txt` | the package installed from a file while Mudlet's starter interface is up, and uninstalled |
+| `phone.txt` | 134's bar and ours in a Mudlet that is told it runs on a phone |
 | `stage2.txt` | what a script can do with a video: pause, go on, volume, stop; and that it cannot with the game's |
 
 `labels.lua` reads back every label of the card and of the panels but Map, Watch, Room, Bag and Chat, with its place, and
 names what is cut or covered. So their scripts tell much also while the screen is locked: take the `shot` lines out then.
 `card.txt` is also for 800x600.
+
+`left.lua` tells what is in Mudlet at that moment, for the scripts from `upgrade.txt` on: borders, widgets of ours and of
+others, widgets that Mudlet still has though no script knows them, event handlers that were not there at its first look,
+timers, files, and how often the line about a restart was printed.
+
+`LIVE_HOME=/some/folder` keeps the profile there, and the next run with it starts from what this one saved.
+
+`next.mpackage` is a copy of the package with a higher version in its `config.lua`, for an update of this version over
+itself. `134.mpackage` comes from `python3 tools/pack.py --ref upstream/master -o build/134.mpackage`.
 
 Some scripts need files that are not in this repository. Put them in a folder and name it: `LIVE_FILES=/some/folder`.
 The stand-in game serves them at `http://127.0.0.1:4178/files/`.
@@ -64,8 +77,8 @@ Tried on 23 December 2026 with `video.txt`, `videodrop.txt` and `stage2.txt`. Wi
 | Does the panel come back at the end? | Yes. `sysMediaFinished` comes at the end, and the map is back 0.4 seconds later. |
 | Does the sound go on when the label is hidden? | The video plays on: the counter had moved on when the label was shown again, and the end came on time. That the sound is heard meanwhile was not checked by ear. |
 | And when the connection drops? | It plays on to its end. |
-| And when the GUI goes: stopped, updated or uninstalled? | No crash, and no picture stays behind. The video plays on unseen to its end, so its sound should too; that was not checked by ear. No script can end it. If the game asks for the same video again before that end, nothing shows. |
-| Can a script pause, stop or change a video **of the game**? | No. `pauseVideos`, `stopVideos` and `getPlayingVideos` know only the videos that a script started. The game can, with `Client.Media.Pause` and `Client.Media.Stop` (read in Mudlet's source, not tried). |
+| And when the GUI goes: stopped, updated or uninstalled? | The GUI ends it with `purgeMediaCache()`, `sysMediaFinished` comes at once, and the game can ask for the same video again. Without that it would play on unseen to its end. |
+| Can a script pause, stop or change a video **of the game**? | `pauseVideos`, `stopVideos` and `getPlayingVideos` know only the videos that a script started. `purgeMediaCache()` ends all that plays, sounds and music too, and deletes the media folder, so the GUI puts that folder aside for the call. The game can, with `Client.Media.Pause` and `Client.Media.Stop` (read in Mudlet's source, not tried). |
 
 The rest is for a video that a script started with `playVideoFile`:
 

@@ -61,6 +61,9 @@ end
 if StickMUD.parts.popupAt() then
   places[#places + 1] = { "popup", Geyser.windowList.sm_over.windowList.sm_popup }
 end
+if StickMUD.phone.box then
+  places[#places + 1] = { "phone", StickMUD.phone.box }
+end
 for _, place in ipairs(places) do
   local boxes = {}
   report(place[1], place[2], boxes)

@@ -321,6 +321,10 @@ end
 -- another package cannot be told from ours then, and is taken over.
 function map.start(afterReset)
   map.stop()
+  -- Mudlet's map outlives an update, but our fonts do not: they go with the old package and come back with the new one.
+  -- Its list of areas looks for its font again only when it is told to use another.
+  setProfileStyleSheet("dlgMapper QComboBox{font-size: 1px;}")
+  parts.styleProfile()
   local button = getConfig("mapperButton")
   if button == "scripted" and afterReset or button == "default" and setConfig("mapperButton", "scripted") then
     map.handler = registerAnonymousEventHandler("sysMapperButtonAction", function() panels.open("map") end)

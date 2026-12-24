@@ -23,6 +23,7 @@ comment.
     back                    waits until Mudlet has connected again (a script calls reconnect() before the drop)
     gui <name>              offers build/<name>.mpackage and waits for it. In a script with this word StickMUD.mpackage is not
                             offered first, so it can start with 134 and then upgrade.
+    hand                    installs build/StickMUD.mpackage as a player does with a file. Not offered first either.
 
 Everything Mudlet sends goes to sent.log. Ends with 1 if there was a Lua error, or a line could not be played.
 """
@@ -256,6 +257,10 @@ class Game:
             self.connection.close()
         elif word == "back":
             self.welcome(20)
+        elif word == "hand":
+            file = self.work / "line.lua"
+            file.write_text(f'return installPackage("{BUILD / "StickMUD.mpackage"}")\n', "utf-8")
+            self.show_lua(file)
         elif word == "gui":
             self.offer(rest)
         else:
@@ -285,7 +290,7 @@ def main():
     line = "the start"
     try:
         game.welcome(60)
-        if not any(line.startswith("gui ") for line in lines):
+        if not any(line == "hand" or line.startswith("gui ") for line in lines):
             game.offer("StickMUD")
         for line in lines:
             game.play(line)

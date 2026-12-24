@@ -1,6 +1,7 @@
 #!/bin/bash
 # Plays a script to a real Mudlet with a new profile: run.sh SCRIPT [WxH] [day|night]
-# Pictures and logs land in build/live/<script>-<WxH>-<day|night>/. MUDLET names another Mudlet to run.
+# Pictures and logs land in build/live/<script>-<WxH>-<day|night>/. MUDLET names another Mudlet to run. LIVE_HOME names
+# a folder for the profile: it is made there if it is not there yet, and stays for the next run.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -23,7 +24,7 @@ fi
 out="$repo/build/live/$(basename "${script%.*}")-$size-$look"
 rm -rf "$out"
 mkdir -p "$out"
-scratch=$(mktemp -d)
+scratch=${LIVE_HOME:-$(mktemp -d)}
 game_pid=
 mudlet_pid=
 
@@ -33,12 +34,12 @@ clean_up() {
     kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
   done
-  rm -rf "$scratch"
+  [[ -n ${LIVE_HOME:-} ]] || rm -rf "$scratch"
 }
 trap clean_up EXIT
 trap 'exit 130' INT TERM
 
-python3 "$here/profile.py" "$scratch" "$port" "$look"
+[[ -d $scratch/.config ]] || python3 "$here/profile.py" "$scratch" "$port" "$look"
 python3 "$here/game.py" --script "$script" --port "$port" --web "$web" --out "$out" --pid-file "$scratch/pid" &
 game_pid=$!
 

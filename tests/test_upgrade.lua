@@ -1,0 +1,492 @@
+local t = require("harness")
+local fixtures = require("fixtures")
+local old134 = require("old134")
+
+local restartLine = "The old StickMUD GUI left something on the screen. Restart Mudlet once to clear it."
+
+local function named(m, pattern)
+  local list = {}
+  for _, widget in ipairs(m.widgets()) do
+    if widget.name:find(pattern) then
+      list[#list + 1] = widget.name
+    end
+  end
+  return list
+end
+
+-- What is 134's on the screen: every widget that is not ours.
+local function old(m)
+  local list = {}
+  for _, widget in ipairs(m.widgets()) do
+    if widget.visible and widget.w > 0 and not widget.name:find("^sm_") and widget.name ~= "GUI.GameVideoLabel" then
+      list[#list + 1] = widget.name
+    end
+  end
+  return list
+end
+
+local function count(text, words)
+  return select(2, text:gsub(words:gsub("%p", "%%%0"), ""))
+end
+
+-- The game offers the package in a running Mudlet: the old one goes, the new scripts run, then the events come.
+local function offer(m)
+  m.raise("sysUninstallPackage", "StickMUD")
+  m.loadScripts()
+  m.raise("sysServerGuiInstalled", "StickMUD")
+  m.advance(0)
+  m.raise("sysInstallPackage", "StickMUD", "/x")
+  m.advance(0)
+end
+
+-- A Mudlet in which 134 runs. The package that the harness loaded is put away first.
+local function with134(options, about)
+  local m = t.mudlet(options)
+  m.raise("sysUninstallPackage", "StickMUD")
+  return m, old134(m, about)
+end
+
+local function listen(m)
+  local raised = {}
+  registerAnonymousEventHandler("sysServerGuiInstalled", function(_, name) raised[#raised + 1] = name end)
+  return raised
+end
+
+-- ---- What 134 leaves --------------------------------------------------------------------------------------------
+
+t.test("an upgrade in a running Mudlet leaves nothing of 134 on the screen", function()
+  local m = with134()
+  t.ok(#old(m) > 200, "the stand-in for 134 is not there")
+  GUI.MyThing = Geyser.Label:new({ name = "GUI.MyThing", x = 5, y = 5, width = 50, height = 20 })
+  GUI.myNotes = { "mine" }
+  offer(m)
+  t.eq(old(m), { "GUI.MyThing" })
+  t.eq(named(m, "^GUI%.[^M]"), { "GUI.GameVideoLabel" })
+  t.eq(named(m, "^Chat"), {})
+  t.eq(m.widget("GUI.GameVideoLabel").visible, false)
+  t.ok(m.widget("sm_rail").visible)
+  m.advance(5)
+  local kept = {}
+  for key in pairs(GUI) do
+    kept[#kept + 1] = key
+  end
+  table.sort(kept)
+  t.eq(kept, { "MyThing", "myNotes" })
+end)
+
+t.test("without anything of the player's the global GUI stays, and is empty", function()
+  local m = with134()
+  offer(m)
+  m.advance(5)
+  t.eq(type(GUI), "table")
+  t.eq(next(GUI), nil)
+end)
+
+t.test("widgets of 134 that hang on a version before it go too", function()
+  local m, before = with134()
+  local list, container = GUI.CharEventsListLabel, before.all["GUI.EventsScrollBox"]
+  -- An upgrade from 133 in the same session makes the panels again and keeps what was already there.
+  for _, key in ipairs({ "Top", "Bottom", "Middle", "Right" }) do
+    GUI[key].container:remove(GUI[key])
+    GUI[key] = nil
+  end
+  GUI.Right = Geyser.Label:new({ name = "GUI.Right", x = 0, y = 0, width = 10, height = 10 })
+  t.ok(list.container == container)
+  offer(m)
+  for _, name in ipairs({ "GUI.CharEventsListLabel", "GUI.BoxHealth", "GUI.AbilityGauge1_back", "GUI.GamePlayersRow_1",
+    "GUI.HelpTopicLabel_1_1", "GUI.PlayerDetailPopup", "GUI.Right" }) do
+    t.ok(not m.widget(name), name)
+  end
+end)
+
+t.test("none of 134's handlers and timers runs on", function()
+  local m, before = with134()
+  offer(m)
+  local borders = m.borders()
+  for i = #before.ran, 1, -1 do
+    before.ran[i] = nil
+  end
+  m.raise("sysProtocolEnabled", "GMCP")
+  m.raise("sysMapDownloadEvent")
+  m.raise("sysMediaStarted", "a.mp3", "/a.mp3", "music", "", "")
+  m.raise("sysMediaFinished", "a.mp3", "/a.mp3", "music", "", "")
+  m.raise("sysWindowMousePressEvent", 1, 1)
+  for _, message in ipairs({ "Char.Events.Session", "Game.Events.Active", "Game.Events.Upcoming", "Game.Events.Start",
+    "Game.Events.End" }) do
+    m.receive(message, fixtures[message] or {})
+  end
+  m.advance(60)
+  t.eq(before.ran, {})
+  t.eq(m.borders(), borders)
+  m.resize(1300, 800)
+  t.eq({ m.borders().top, m.borders().left }, { 0, 0 })
+  t.eq(m.borders().bottom, StickMUD.layout.r.borders.bottom)
+  for _, name in ipairs({ "gmcpProtocolHandlerId", "mapDownloadHandlerId", "sysMediaStartedHandlerId",
+    "sysMediaFinishedHandlerId", "eventsCountdownTimer" }) do
+    t.eq(_G[name], nil, name)
+  end
+end)
+
+t.test("a 134 that was loaded only just now does not build its map or read its data later", function()
+  local m, before = with134({}, { fresh = true })
+  offer(m)
+  m.advance(5)
+  t.eq(before.ran, {})
+  t.ok(not m.widget("GUI.MapperConsole"))
+  t.eq(next(GUI), nil)
+  t.ok(m.widget("sm_panel_map").visible)
+end)
+
+t.test("the borders that 134 set are not taken for the player's", function()
+  local m = with134()
+  offer(m)
+  t.eq(StickMUD.settings.get("own").right, 0)
+  t.eq(StickMUD.settings.get("own").bottom, 0)
+  t.eq({ m.borders().top, m.borders().right }, { 0, StickMUD.layout.r.borders.right })
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq(m.borders(), { top = 0, right = 0, bottom = 0, left = 0 })
+end)
+
+t.test("the video that 134 showed is stopped", function()
+  local m = with134()
+  nextContentBox = "BoxVideo"
+  m.play({ name = "steps.mp4", type = "video", key = "GUI.GameVideoLabel" })
+  m.files[m.home .. "/media"] = "steps.mp4"
+  offer(m)
+  t.eq(m.calls.purgeMediaCache, 1)
+end)
+
+t.test("the restart line comes once, when something is left", function()
+  local m = with134()
+  offer(m)
+  t.eq(count(m.main().text, restartLine), 1)
+  m.advance(3)
+  GUI.Right = Geyser.Label:new({ name = "GUI.Right", x = 0, y = 0, width = 50, height = 50 })
+  offer(m)
+  m.start()
+  t.ok(m.widget("GUI.Right"), "the player's panel, made after the upgrade")
+  t.eq(count(m.main().text, restartLine), 1)
+end)
+
+t.test("cleaning up counts what is left: the scroll bars' style, and a widget that would not go", function()
+  local m = with134()
+  t.ok(StickMUD == nil)
+  m.loadScripts()
+  GUI.BoxGold.delete = function() error("stuck", 0) end
+  -- What it is in cannot go either.
+  t.ok(StickMUD.cleanup134.run() > 1)
+  t.eq(old(m), {})
+  t.eq(named(m, "^GUI%.Box"), { "GUI.BoxGold" })
+  t.eq(StickMUD.cleanup134.run(), 0)
+end)
+
+t.test("nothing is left of a 134 that did not touch the scroll bars, so no line comes", function()
+  local m = with134()
+  GUI.ScrollStyle = nil
+  offer(m)
+  t.eq(count(m.main().text, restartLine), 0)
+end)
+
+t.test("without 134 the clean-up touches nothing", function()
+  local m = t.mudlet{}
+  local updates = 0
+  function updateBorders() updates = updates + 1 end
+  m.start()
+  updateBorders()
+  t.eq({ StickMUD.cleanup134.run(), GUI, updates }, { 0, nil, 1 })
+  -- A player's own panels have the same names when they come from Mudlet's guide to Geyser.
+  GUI = { Right = Geyser.Label:new({ name = "GUI.Right", x = 0, y = 0, width = 50, height = 50 }), mobile = 7 }
+  t.eq(StickMUD.cleanup134.run(), 0)
+  t.eq(GUI.mobile, 7)
+  t.eq(m.widget("GUI.Right").visible, true)
+  t.eq(m.main().text, "")
+end)
+
+-- ---- 134's files ------------------------------------------------------------------------------------------------
+
+t.test("the chat's text size comes along, and then 134's two files go", function()
+  local m = with134({ files = { [t.home .. "/Content_Preferences.lua"] =
+    { ["GUI.ChatAllConsole"] = { fontSize = 18, timestamp = true } }, [t.home .. "/notes.lua"] = "mine" } })
+  offer(m)
+  t.eq(StickMUD.settings.get("textSize"), { chat = 18 })
+  t.eq(StickMUD.settings.get("chat").times, true)
+  t.eq(m.files[m.home .. "/Layout_Settings.lua"], nil)
+  t.eq(m.files[m.home .. "/Content_Preferences.lua"], nil)
+  t.eq(m.files[m.home .. "/notes.lua"], "mine")
+  t.ok(m.files[m.home .. "/StickMUD_Settings.lua"])
+end)
+
+t.test("134's preferences stay as long as ours are not on the disk", function()
+  local m = with134({ files = { [t.home .. "/Content_Preferences.lua"] =
+    { ["GUI.ChatAllConsole"] = { fontSize = 18 } } } })
+  m.raise("sysUninstallPackage", "StickMUD")
+  m.loadScripts()
+  local save = table.save
+  table.save = function() return nil, "the disk is full" end
+  m.raise("sysInstallPackage", "StickMUD", "/x")
+  table.save = save
+  t.ok(m.files[m.home .. "/Content_Preferences.lua"])
+end)
+
+-- ---- Start and stop ---------------------------------------------------------------------------------------------
+
+t.test("installed by hand it tells Mudlet's own interface, once and before it takes its place", function()
+  local m = t.mudlet{}
+  local raised, borders = listen(m), nil
+  setBorderSizes(0, 300, 0, 0)
+  -- Mudlet's starter interface gives its place back when it hears that a game has one.
+  registerAnonymousEventHandler("sysServerGuiInstalled", function() setBorderSizes(0) end)
+  m.raise("sysInstallPackage", "Other", "/x")
+  t.eq(raised, {})
+  m.raise("sysInstallPackage", "StickMUD", "/x")
+  m.advance(5)
+  t.eq(raised, { "StickMUD" })
+  t.eq(StickMUD.settings.get("own").right, 0)
+end)
+
+t.test("offered by the game it does not tell a second time", function()
+  local m = t.mudlet{}
+  local raised = listen(m)
+  offer(m)
+  m.advance(5)
+  t.eq(raised, { "StickMUD" })
+end)
+
+t.test("another game's interface is not taken for ours", function()
+  local m = t.mudlet{}
+  local raised = listen(m)
+  m.raise("sysServerGuiInstalled", "Other")
+  m.raise("sysInstallPackage", "StickMUD", "/x")
+  t.eq(raised, { "Other", "StickMUD" })
+end)
+
+t.test("an uninstall leaves nothing", function()
+  local m = t.mudlet{ bg = { 10, 0, 30 } }
+  setBorderSizes(3, 12, 8, 5)
+  offer(m)
+  StickMUD.settings.set("matchGame", true)
+  m.receive("Char.Vitals", fixtures["Char.Vitals"])
+  m.receive("Char.Status", fixtures["Char.Status"])
+  m.receive("Room.Info", fixtures["Room.Info"])
+  m.advance(3)
+  m.raise("sysUninstallPackage", "Other")
+  t.ok(m.widget("sm_rail").visible)
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq(m.widgets(), {})
+  t.eq({ m.handlerCount(), m.timerCount(), table.size(m.commands) }, { 0, 0, 0 })
+  t.eq(m.borders(), { top = 3, right = 12, bottom = 8, left = 5 })
+  t.eq(m.main().wrap, 100)
+  t.eq(m.main().background, { 10, 0, 30, 255 })
+  t.eq(m.profileStyle(), "")
+  t.ok(StickMUD == nil)
+end)
+
+t.test("a new sign-in after an uninstall raises no error", function()
+  local m = t.mudlet{}
+  offer(m)
+  m.receive("Char.Vitals", fixtures["Char.Vitals"])
+  m.raise("sysUninstallPackage", "StickMUD")
+  m.disconnect()
+  m.connect()
+  m.raise("sysProtocolEnabled", "GMCP")
+  for _, message in ipairs({ "Char.Vitals", "Char.Status", "Room.Info", "Char.Items.List" }) do
+    m.receive(message, fixtures[message] or {})
+  end
+  m.resize(1200, 700)
+  m.advance(120)
+  t.eq(m.takeErrors(), {})
+  t.eq(m.widgets(), {})
+end)
+
+t.test("an update keeps the choices, and forgets a panel that the new version does not have", function()
+  local m = t.mudlet{}
+  offer(m)
+  StickMUD.settings.set("mode", "quiet")
+  offer(m)
+  StickMUD.panels.register({ id = "gone", title = "Gone", icon = "map", topics = {}, build = function() end,
+    draw = function() end })
+  m.advance(0)
+  local widgets, handlers, timers = #m.widgets(), m.handlerCount(), m.timerCount()
+  offer(m)
+  t.eq(StickMUD.settings.get("mode"), "quiet")
+  t.eq(StickMUD.panels.defs.gone, nil)
+  t.eq({ #m.widgets(), m.handlerCount(), m.timerCount() }, { widgets, handlers, timers })
+end)
+
+t.test("an update gives the map's own list a font of another size first, and ours after it", function()
+  local m = t.mudlet{}
+  offer(m)
+  local sheets, set = {}, setProfileStyleSheet
+  setProfileStyleSheet = function(css)
+    sheets[#sheets + 1] = css
+    return set(css)
+  end
+  offer(m)
+  local at
+  for i, css in ipairs(sheets) do
+    at = css == "dlgMapper QComboBox{font-size: 1px;}" and i or at
+  end
+  t.ok(at and at > 1, "the list keeps the font that went with the old package")
+  t.has(sheets[at + 1], "dlgMapper QComboBox::drop-down")
+  t.has(m.profileStyle(), "dlgMapper QComboBox::drop-down")
+  -- With no panel on the screen nothing else sets the sheet, and the map may be in a window of Mudlet's.
+  StickMUD.settings.set("mode", "quiet")
+  offer(m)
+  t.has(m.profileStyle(), "dlgMapper QComboBox::drop-down")
+end)
+
+t.test("a video that plays during an update or an uninstall is stopped, and its file is kept", function()
+  local m = t.mudlet{}
+  offer(m)
+  local clip = { name = "steps.mp4", type = "video", key = "GUI.GameVideoLabel" }
+  m.files[m.home .. "/media"] = "steps.mp4"
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq(m.calls.purgeMediaCache, 0, "without a video other sounds must play on")
+  m.loadScripts()
+  m.raise("sysInstallPackage", "StickMUD", "/x")
+  m.play(clip)
+  m.advance(1)
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq(m.calls.purgeMediaCache, 1)
+  t.eq(m.files[m.home .. "/media"], "steps.mp4")
+end)
+
+t.test("files that cannot be put aside are not risked for a video", function()
+  local m = t.mudlet{}
+  offer(m)
+  m.play({ name = "steps.mp4", type = "video", key = "GUI.GameVideoLabel" })
+  m.files[m.home .. "/media"] = "bell.wav"
+  m.advance(1)
+  local rename = os.rename
+  os.rename = function() return nil, "in use" end
+  m.raise("sysUninstallPackage", "StickMUD")
+  os.rename = rename
+  t.eq(m.calls.purgeMediaCache, 0)
+end)
+
+t.test("a video that is streamed has no file, and is stopped too", function()
+  local m = t.mudlet{}
+  offer(m)
+  m.play({ name = "steps.mp4", type = "video", key = "GUI.GameVideoLabel" })
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq(m.calls.purgeMediaCache, 1)
+end)
+
+-- ---- On a phone -------------------------------------------------------------------------------------------------
+
+local function phone(m)
+  m.raise("sysInstallPackage", "StickMUD", "/x")
+  m.connect()
+  m.raise("sysProtocolEnabled", "GMCP")
+  m.receive("Char.Vitals", fixtures["Char.Vitals"])
+  m.advance(1)
+end
+
+for _, system in ipairs({ "android", "ios" }) do
+  t.test("a phone gets the vitals bar and nothing else: " .. system, function()
+    local m = t.mudlet{ os = system, width = 400, height = 760 }
+    phone(m)
+    for _, widget in ipairs(m.widgets()) do
+      t.ok(widget.name:find("^sm_phone") or widget.name:find("^sm_ruler_"), widget.name)
+    end
+    t.eq(m.gmcpSent[#m.gmcpSent - 1], 'Core.Supports.Add ["Core 1","Char 1"]')
+    t.eq(m.gmcpSent[#m.gmcpSent], 'Core.Supports.Remove ["Char.Items"]')
+    t.eq({ m.borders().top, m.borders().right, m.borders().left }, { 0, 0, 0 })
+    local bar = m.widget("sm_phone_back")
+    t.eq(m.borders().bottom, bar.h)
+    t.eq({ bar.x, bar.y + bar.h, bar.w }, { 0, 760, 400 })
+    t.eq(m.main().wrap, 100)
+    t.eq(table.size(m.commands), 0)
+    m.enter("main", "gui layout full")
+    m.advance(1)
+    t.eq(m.borders().right, 0)
+  end)
+end
+
+t.test("the phone's gauges say what the strip says, and the enemy comes and goes", function()
+  local m = t.mudlet{ os = "android", width = 400, height = 760 }
+  phone(m)
+  t.eq(m.widget("sm_phone_enemy_label").visible, false)
+  m.receive("Char.Vitals", t.copy(fixtures["Char.Vitals"],
+    { hp = 50, maxhp = 200, enemy = "Orc", enemyhealth = "in bad shape" }))
+  m.advance(0)
+  t.has(m.widget("sm_phone_health_value").html, "<b>50</b>")
+  t.eq(m.widget("sm_phone_health_label").text:find("Health", 1, true) ~= nil, true)
+  local track, fill = m.widget("sm_phone_health_track"), m.widget("sm_phone_health_fill")
+  t.eq(fill.w, math.floor(track.w / 4 + 0.5))
+  t.has(fill.style:lower(), StickMUD.theme.color("fire_fill"))
+  t.eq(m.widget("sm_phone_enemy_label").visible, true)
+  local last = m.widget("sm_phone_enemy_track")
+  t.ok(last.x + last.w <= 400, "the enemy hangs over the edge")
+end)
+
+t.test("the phone's bar follows the window, and knows the size of a phone's pixels where Mudlet tells it", function()
+  local m = t.mudlet{ os = "android", width = 400, height = 760 }
+  phone(m)
+  t.eq(m.borders().bottom, 38)
+  local small = m.widget("sm_phone_health_label").h
+  m.resize(1080, 2280)
+  t.eq(m.borders().bottom, 114)
+  t.eq(m.widget("sm_phone_health_label").h, math.floor(39 * 1.5))
+  t.ok(small < 20)
+  t.has(m.widget("sm_phone_health_value").html, " / ")
+  setBackgroundColor("main", 255, 255, 255)
+  m.resize(1080, 2281)
+  t.has(m.widget("sm_phone_back").style:lower(), StickMUD.theme.color("raised", "day"))
+  local told = {}
+  getMainWindowInfo = function() return { pixelScale = 2 } end
+  setAdaptiveLayout = function(...) told.fits = { ... } end
+  setPackageInfo = function(...) told.info = { ... } end
+  m.resize(1081, 2280)
+  t.eq(m.borders().bottom, 76)
+  m.raise("sysUninstallPackage", "StickMUD")
+  m.loadScripts()
+  m.raise("sysInstallPackage", "StickMUD", "/x")
+  t.eq(told, { fits = { "StickMUD", true }, info = { "StickMUD", "mobile", "yes" } })
+end)
+
+t.test("on a phone an uninstall leaves nothing", function()
+  local m = t.mudlet{ os = "android", width = 400, height = 760 }
+  setBorderSizes(4, 0, 9, 3)
+  phone(m)
+  m.start()
+  m.advance(0)
+  t.eq(m.borders(), { top = 4, right = 0, bottom = 38, left = 3 })
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq(m.widgets(), {})
+  t.eq({ m.handlerCount(), m.timerCount() }, { 0, 0 })
+  t.eq(m.borders(), { top = 4, right = 0, bottom = 9, left = 3 })
+  t.ok(StickMUD == nil)
+  -- What the player changes meanwhile counts the next time.
+  setBorderSizes(0, 0, 20, 0)
+  m.loadScripts()
+  phone(m)
+  StickMUD.app.stop()
+  StickMUD.bus.emit("vitals")
+  t.eq(m.borders().bottom, 20)
+  t.eq(m.widgets(), {})
+end)
+
+t.test("Mudlet closed on a phone does not take our border for the player's", function()
+  local m = t.mudlet{ os = "android", width = 400, height = 760 }
+  setBorderSizes(0, 0, 9, 0)
+  phone(m)
+  local files = t.copy(m.files)
+  m = t.mudlet{ os = "android", width = 400, height = 760, files = files }
+  setBorderSizes(0, 0, 38, 0)
+  phone(m)
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq(m.borders().bottom, 9)
+end)
+
+t.test("134's phone bar gives way to ours", function()
+  local m = with134({ os = "android", width = 400, height = 760 }, { phone = true })
+  offer(m)
+  t.eq(old(m), {})
+  m.resize(400, 700)
+  t.eq(m.borders().bottom, 38)
+  t.eq(mobileResizeHandlerId, nil)
+  t.eq(count(m.main().text, restartLine), 0)
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq(m.borders().bottom, 0)
+end)

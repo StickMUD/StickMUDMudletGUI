@@ -143,6 +143,21 @@ local function finished(_, name, _, kind, forKey)
   keepHidden()
 end
 
+-- Mudlet 5.1.2 has one way to end a video that the game started: it ends all sounds as well, and deletes the files that
+-- the game's media were loaded into. So the files step aside for it. Where they cannot, the video plays on unseen.
+function watch.silence()
+  local media = getMudletHomeDir() .. "/media"
+  local aside = io.exists(media) and media .. ".kept"
+  if aside and not os.rename(media, aside) then
+    return
+  end
+  purgeMediaCache()
+  if aside then
+    os.remove(media)
+    os.rename(aside, media)
+  end
+end
+
 function watch.start()
   watch.stop()
   watch.box = parts.container("sm_video", Geyser, { 0, 0, "100%", "100%" })
@@ -163,6 +178,9 @@ function watch.stop()
     watch.handlers[event] = nil
   end
   bus.off("watch")
+  if watch.name then
+    watch.silence()
+  end
   watch.name, watch.label = nil, nil
 end
 

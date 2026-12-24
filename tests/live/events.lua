@@ -8,6 +8,7 @@ end
 function mediaLog()
   local all = said
   said = {}
-  return { now = string.format("%.1f", getEpoch() - start), said = all, front = StickMUD.panels.front("sideTop"),
-    drawer = StickMUD.drawer.id, playing = StickMUD.watch.playing(), focus = hasFocus() }
+  local gui = StickMUD
+  return { now = string.format("%.1f", getEpoch() - start), said = all, focus = hasFocus(),
+    front = gui and gui.panels.front("sideTop"), drawer = gui and gui.drawer.id, playing = gui and gui.watch.playing() }
 end

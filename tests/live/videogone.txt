@@ -1,5 +1,6 @@
-# The GUI goes while a video plays: stopped, updated and uninstalled. Needs the files of video.txt, and
-# build/next.mpackage: a copy of the package with a higher version in its config.lua.
+# The GUI goes while a video plays: stopped, updated and uninstalled. The video ends with it, and what was in the media
+# folder stays. Needs the files of video.txt, and build/next.mpackage: a copy of the package with a higher version in its
+# config.lua.
 do uninstallPackage("generic_mapper")
 gui StickMUD
 wait 1
@@ -8,24 +9,30 @@ gmcp Room.Info {"num": 111, "name": "Myth Street", "area": "City of Eidolon", "e
 lua events.lua
 gmcp Client.Media.Play {"name": "clip20.mp4", "type": "video", "tag": "ambience", "volume": 40, "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
 wait 2
+do return mediaLog()
 do StickMUD.app.stop()
 wait 1
 shot stopped
+do return io.exists(getMudletHomeDir() .. "/media")
 do StickMUD.app.start()
-# The first still plays, so Mudlet does nothing for this one.
 gmcp Client.Media.Play {"name": "clip20.mp4", "type": "video", "tag": "ambience", "volume": 40, "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
 wait 1
-shot ignored
+shot again
 do return mediaLog()
-gmcp Client.Media.Play {"name": "clip5.mp4", "type": "video", "tag": "ambience", "volume": 40, "loops": "9", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
+# This one is loaded into the media folder, where a file of the player's is too.
+gmcp Client.Media.Play {"name": "clip5.mp4", "type": "video", "tag": "ambience", "volume": 40, "loops": "9", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/"}
 wait 2
+do local file = io.open(getMudletHomeDir() .. "/media/mine.txt", "w") file:write("mine") file:close()
+do return mediaLog()
 shot beforeupdate
 gui next
 wait 2
 shot updated
 do return mediaLog()
+do local names = {} for name in lfs.dir(getMudletHomeDir() .. "/media") do names[#names + 1] = name end return names
 gmcp Client.Media.Play {"name": "clip20.mp4", "type": "video", "tag": "ambience", "volume": 40, "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
 wait 2
+do return mediaLog()
 shot beforeuninstall
 do uninstallPackage("StickMUD")
 wait 2
@@ -34,3 +41,4 @@ do return mediaLog()
 wait 18
 shot end
 do return mediaLog()
+do local names = {} for name in lfs.dir(getMudletHomeDir() .. "/media") do names[#names + 1] = name end return { names, io.exists(getMudletHomeDir() .. "/media.kept") }

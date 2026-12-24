@@ -2,12 +2,12 @@ StickMUD.app = StickMUD.app or { handlers = {}, commands = {} }
 
 local app = StickMUD.app
 local bus, chat, drawer, layout, map = StickMUD.bus, StickMUD.chat, StickMUD.drawer, StickMUD.layout, StickMUD.map
-local match, moments, panels = StickMUD.match, StickMUD.moments, StickMUD.panels
+local match, moments, panels, phone = StickMUD.match, StickMUD.moments, StickMUD.panels, StickMUD.phone
 local parts, rail, settings, sound, state, strip = StickMUD.parts, StickMUD.rail, StickMUD.settings, StickMUD.sound,
   StickMUD.state, StickMUD.strip
 local theme, timers, typing, watch = StickMUD.theme, StickMUD.timers, StickMUD.typing, StickMUD.watch
 
-app.version = "135"
+app.version = "__VERSION__"
 
 local modes = { { "quiet", "Quiet layout" }, { "balanced", "Balanced layout" }, { "full", "Full layout" } }
 
@@ -64,10 +64,25 @@ local function deleteWidgets()
   end
 end
 
+-- 134's files are read once, for the chat's text size and for the borders it left. Only then may they go.
+local function deleteOldFiles()
+  local home = getMudletHomeDir()
+  os.remove(home .. "/Layout_Settings.lua")
+  if io.exists(settings.path()) then
+    os.remove(home .. "/Content_Preferences.lua")
+  end
+end
+
 function app.start(afterReset)
   app.stop()
-  app.running = true
   settings.load()
+  StickMUD.cleanup134.run()
+  if phone.here() then
+    phone.start()
+    deleteOldFiles()
+    return
+  end
+  app.running = true
   match.start()
   chooseTheme()
   state.start()
@@ -87,6 +102,7 @@ function app.start(afterReset)
   rail.start(app.setMode)
   strip.start()
   layout.start()
+  deleteOldFiles()
   watch.start()
   map.start(afterReset)
   panels.start()
@@ -116,6 +132,10 @@ function app.start(afterReset)
 end
 
 function app.stop()
+  if phone.running then
+    phone.stop()
+    deleteWidgets()
+  end
   if not app.running then
     return
   end
@@ -162,8 +182,16 @@ endLifecycle()
 app.lifecycle = {
   -- Mudlet says false after resetProfile(), and true when it has opened the profile.
   registerAnonymousEventHandler("sysLoadEvent", function(_, opened) app.start(opened == false) end),
+  registerAnonymousEventHandler("sysServerGuiInstalled", function(_, name)
+    app.offered = app.offered or name == "StickMUD"
+  end),
+  -- For a package that the game offers, sysServerGuiInstalled comes first, and Mudlet's starter interface goes when it
+  -- hears that. For one that the player installs it never comes. The starter has to go before we read the borders.
   registerAnonymousEventHandler("sysInstallPackage", function(_, name)
     if name == "StickMUD" then
+      if not app.offered then
+        raiseEvent("sysServerGuiInstalled", "StickMUD")
+      end
       app.start()
     end
   end),
@@ -171,6 +199,8 @@ app.lifecycle = {
     if name == "StickMUD" then
       app.stop()
       endLifecycle()
+      -- An update runs its own scripts next, and must not find what this version had.
+      StickMUD = nil
     end
   end),
 }

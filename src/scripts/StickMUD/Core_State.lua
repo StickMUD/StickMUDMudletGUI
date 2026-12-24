@@ -1371,7 +1371,10 @@ on["Core.Goodbye"] = lost
 
 -- Mudlet sends its own list on every connection, so this is added to it each time.
 local function declare()
-  sendGMCP("Core.Supports.Add " .. yajl.to_string(modules))
+  sendGMCP("Core.Supports.Add " .. yajl.to_string(state.modules or modules))
+  if state.unused then
+    sendGMCP("Core.Supports.Remove " .. yajl.to_string(state.unused))
+  end
 end
 
 local function read(message)
@@ -1398,8 +1401,10 @@ function state.stop()
   forgetRequests()
 end
 
-function state.start()
+-- With no lists it asks for all that the panels show. unused names what Mudlet's own list asks for in vain.
+function state.start(wanted, unused)
   state.stop()
+  state.modules, state.unused = wanted, unused
   for message, handle in pairs(on) do
     listen("gmcp." .. message, function() handle(read(message)) end)
   end

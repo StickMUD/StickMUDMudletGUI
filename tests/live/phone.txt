@@ -1,0 +1,28 @@
+# What a phone gets, in a Mudlet that is told it runs on one: 134's bar, then ours, an enemy, and the uninstall. For
+# 500x800, day and night.
+do uninstallPackage("generic_mapper")
+wait 1
+do getOS = function() return "android", "15" end
+gui 134
+wait 1
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+wait 1
+lua left.lua
+shot old
+gui StickMUD
+wait 2
+shot new
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+wait 1
+lua left.lua
+lua labels.lua
+shot vitals
+gmcp Char.Vitals {"hp": 120, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "An old troll", "enemyhealth": "in bad shape"}
+wait 1
+shot enemy
+lua labels.lua
+do expandAlias("gui layout full") return getBorderSizes()
+do uninstallPackage("StickMUD")
+wait 1
+lua left.lua
+shot uninstalled
