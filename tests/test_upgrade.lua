@@ -338,16 +338,9 @@ t.test("134's files stay while ours cannot be read", function()
   local m = t.mudlet{}
   local ours, layout = m.home .. "/StickMUD_Settings.lua", m.home .. "/Layout_Settings.lua"
   m.files[ours], m.files[layout] = { version = 1 }, { left = 1 }
-  local open = io.open
-  io.open = function(name, mode)
-    if name == ours then
-      return nil, name .. ": Permission denied"
-    end
-    return open(name, mode)
-  end
+  m.unreadable[ours] = true
   m.start()
   m.advance(3)
-  io.open = open
   t.ok(m.files[layout], "gone, though ours may never have held what it told")
 end)
 

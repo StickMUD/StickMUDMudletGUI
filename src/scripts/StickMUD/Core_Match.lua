@@ -4,7 +4,8 @@ local match = StickMUD.match
 local bus, settings, theme = StickMUD.bus, StickMUD.settings, StickMUD.theme
 
 -- match.last is the color that the window has through us while it matches, and nil while it does not. match.ink is the
--- text color read last, and match.state what the player should know: "waiting" for text, "faint" text, or nil.
+-- text color read last, and match.state what the player should know: "waiting" for text, "faint" text, "locked" while
+-- the player's own color could not be saved, or nil.
 
 -- How far up the game's window is searched for a line in the plain text color.
 local linesBack = 200
@@ -78,6 +79,9 @@ end
 -- While the window matches, any color in it but the one we left there is the player's new choice, and ends that. A
 -- choice made while it does not match is recorded as well, or a start would bring the one before it back.
 local function follow()
+  if settings.locked then
+    return
+  end
   local now = window()
   if match.last and not same(now, match.last) then
     match.last = nil
@@ -115,6 +119,8 @@ function match.apply()
   follow()
   if not settings.get("matchGame") then
     return giveBack()
+  elseif settings.locked then
+    return setState("locked")
   end
   readInk()
   local field = { theme.numbers(theme.color("field")) }

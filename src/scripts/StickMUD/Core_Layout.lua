@@ -152,7 +152,7 @@ end
 local function fitWrap(fit)
   noteWrap()
   -- So little is a window on its way to its real size, and text that arrives now would stay wrapped to it.
-  if fit < 10 then
+  if fit < 10 or settings.locked then
     return
   end
   local own = layout.own

@@ -1308,7 +1308,9 @@ return function(world)
 
   io.open = function(path, mode)
     mode = (mode or "r"):sub(1, 1)
-    if mode == "r" then
+    if world.files[path] and world.unreadable[path] then
+      return nil, path .. ": Permission denied"
+    elseif mode == "r" then
       if world.files[path] then
         return openText(path, world.files[path], false)
       end
@@ -1333,6 +1335,7 @@ return function(world)
       return nil, from .. ": No such file or directory"
     end
     world.files[to], world.files[from] = world.files[from], nil
+    world.unreadable[to], world.unreadable[from] = world.unreadable[from], nil
     return true
   end
 
@@ -1342,7 +1345,7 @@ return function(world)
     elseif not world.files[path] then
       return nil, path .. ": No such file or directory"
     end
-    world.files[path] = nil
+    world.files[path], world.unreadable[path] = nil, nil
     return true
   end
 

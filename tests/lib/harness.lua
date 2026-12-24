@@ -290,6 +290,7 @@ local function newWorld(options)
     dpi = options.dpi or 72,
     os = options.os or "mac", connected = options.connected ~= false, home = t.home, root = root,
     now = 1700000000, borders = { top = 0, right = 0, bottom = 0, left = 0 }, fonts = {}, files = {},
+    unreadable = {},
     widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
     debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, denied = false,
     mapperButton = "default", toolbarMap = false, keyboard = "main", autoClear = options.autoClear == true,
@@ -326,6 +327,8 @@ function t.mudlet(options)
     sent = world.sent, gmcpSent = world.gmcpSent, opened = world.opened, files = world.files, debug = world.debug,
     calls = world.calls, commands = world.commands, home = world.home, printed = world.printed,
     went = {},
+    -- The paths of files that are there, but that the computer opens for nobody.
+    unreadable = world.unreadable,
   }
   worlds[#worlds + 1] = m
 

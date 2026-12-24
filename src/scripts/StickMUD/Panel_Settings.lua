@@ -33,6 +33,8 @@ local matchWords = {
   usual = "Gives the game window the background of the panels. Your own comes back when you turn this off.",
   faint = "Your background stays for now: the game's text would be too faint on this one. Mudlet's settings can change "
     .. "the text color.",
+  locked = "Your background stays as it is, because the GUI could not read your saved choices. Restart Mudlet to try "
+    .. "again.",
   waiting = "This waits for more text from the game, to see whether it can be read on the new background.",
 }
 

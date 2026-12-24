@@ -815,6 +815,23 @@ t.test("match: while no line shows the text color the page says that it waits", 
   t.ok(not all(m, "settings"):find(waits, 1, true))
 end)
 
+t.test("match: when the saved choices could not be read the background stays, and the page says why", function()
+  local path = t.home .. "/StickMUD_Settings.lua"
+  local m = t.mudlet{ width = 1440, height = 900, bg = { 10, 0, 30 }, files = { [path] = { version = 1 } } }
+  m.unreadable[path] = true
+  m.start()
+  signIn(m)
+  StickMUD.panels.open("settings")
+  m.advance(0)
+  local why = "Your background stays as it is"
+  t.ok(not all(m, "settings"):find(why, 1, true))
+  press(m, "settings", matchOn)
+  t.has(all(m, "settings"), why)
+  t.eq({ background(m), get("matchGame") }, { { 10, 0, 30 }, true })
+  press(m, "settings", matchOff)
+  t.ok(not all(m, "settings"):find(why, 1, true))
+end)
+
 t.test("match: a script's cursor and what it has selected in the game's window stay", function()
   local m = window("settings", nil, { width = 1440, height = 900, gameLines = { true, false, true, true } })
   moveCursor("main", 7, 1)

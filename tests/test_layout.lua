@@ -594,6 +594,66 @@ t.test("a file of another version still gives the player's wrap and borders back
   t.eq({ getWindowWrap("main"), m.borders() }, { 200, { top = 0, right = 30, bottom = 20, left = 0 } })
 end)
 
+-- One run of Mudlet: it opens the profile as it was saved, and saves it when it ends.
+local function run(profile, files, about, act)
+  local m = t.mudlet{ width = about.width or 1440, bg = profile.background, files = files }
+  setWindowWrap("main", profile.wrap)
+  setBorderSizes(profile.borders.top, profile.borders.right, profile.borders.bottom, profile.borders.left)
+  m.unreadable[path] = about.locked
+  m.raise("sysLoadEvent", true)
+  if act then
+    act(m)
+  end
+  -- The colors are looked at each half minute.
+  m.advance(31)
+  t.eq(not StickMUD.settings.locked, not about.locked)
+  m.raise("sysExitEvent")
+  return { wrap = getWindowWrap("main"), borders = m.borders(), background = { unpack(m.main().background, 1, 3) } }, m
+end
+
+t.test("nothing of ours is taken for the player's after a session that could not read the settings", function()
+  local own = { wrap = 100, borders = { top = 0, right = 120, bottom = 10, left = 0 }, background = { 10, 20, 30 } }
+  local function set(changes)
+    return function()
+      for key, value in pairs(changes) do
+        StickMUD.settings.set(key, value)
+      end
+    end
+  end
+  for _, case in ipairs({
+    { "Full picked in that session", {}, {}, set{ mode = "full" } },
+    { "only a smaller window", {}, { width = 1100 } },
+    { "matching turned on in that session", {}, {}, set{ matchGame = true } },
+    { "all of it", {}, { width = 1100 }, set{ mode = "full", matchGame = true, theme = "day" } },
+    { "the profile holds ours already", { width = 1100 }, {}, set{ mode = "full" }, set{ matchGame = true } },
+    { "and it is another look", { width = 1100 }, {}, set{ theme = "day", matchGame = true }, set{ matchGame = true } },
+  }) do
+    local name, first, locked, act, before = unpack(case)
+    local profile, m = run(own, nil, first, before)
+    local had = profile
+    locked.locked = true
+    profile, m = run(profile, m.files, locked, act)
+    t.eq({ profile.wrap, profile.background }, { had.wrap, had.background }, name .. ": left alone")
+    profile, m = run(profile, m.files, {})
+    StickMUD.app.stop()
+    local back = { wrap = getWindowWrap("main"), borders = m.borders(),
+      background = { unpack(m.main().background, 1, 3) } }
+    t.eq(back, own, name)
+  end
+end)
+
+t.test("a wrap or a background that the player picks while the settings cannot be read is kept", function()
+  local own = { wrap = 100, borders = { top = 0, right = 0, bottom = 0, left = 0 }, background = { 10, 20, 30 } }
+  local profile, m = run(own, nil, { width = 1100 })
+  profile, m = run(profile, m.files, { locked = true }, function()
+    setWindowWrap("main", 110)
+    setBackgroundColor("main", 0, 60, 0)
+  end)
+  profile, m = run(profile, m.files, {})
+  StickMUD.app.stop()
+  t.eq({ getWindowWrap("main"), { unpack(m.main().background, 1, 3) } }, { 110, { 0, 60, 0 } })
+end)
+
 t.test("without a window there is a layout to draw on, and nothing of the player's is touched", function()
   local m, layout = ready({ wrap = 200, right = 30 })
   local real = getMainWindowSize

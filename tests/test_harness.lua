@@ -466,6 +466,18 @@ t.test("files stay in m.files", function()
   t.has(m.files[path .. ".old"], "full")
 end)
 
+t.test("a file can be there and open for nobody, and stays so under another name", function()
+  local path = t.home .. "/settings.lua"
+  local m = t.mudlet{ files = { [path] = "return {}" } }
+  m.unreadable[path] = true
+  t.eq({ io.exists(path), (pcall(table.load, path, {})) }, { true, false })
+  t.eq({ (io.open(path)), (io.open(path, "w")) }, {})
+  os.rename(path, path .. ".old")
+  t.eq({ (io.open(path .. ".old")) }, {})
+  os.remove(path .. ".old")
+  t.ok(io.open(path .. ".old", "w"), "a new file")
+end)
+
 -- ---- The harness: nothing passes silently -------------------------------------------------------------------
 
 t.test("a function or method the stand-in lacks is an error that names it", function()
