@@ -1,5 +1,5 @@
--- How long Bag, Effects and Skills take to draw, in milliseconds, whichever are on screen: with nothing changed, with
--- everything new, and what a passing second costs.
+-- How long Bag, Effects, Skills and Events take to draw, in milliseconds, whichever are on screen: with nothing
+-- changed, with everything new, and what a passing second costs.
 local function time(work)
   local watch = createStopWatch()
   startStopWatch(watch)
@@ -10,7 +10,7 @@ local function time(work)
 end
 
 local made = {}
-for _, id in ipairs({ "bag", "effects", "skills" }) do
+for _, id in ipairs({ "bag", "effects", "skills", "events" }) do
   local panel = StickMUD.panels.defs[id]
   if StickMUD.panels.isVisible(id) then
     local same = time(function() panel:draw() end)

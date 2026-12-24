@@ -15,8 +15,9 @@ local tellWords = { last = true, lock = true, conv = true }
 -- The gods that the game's help has a page about.
 local godPages = { boccob = true, caine = true, ellayrin = true, seth = true }
 
--- As the game's login takes them: 2 to 11 letters from a to z.
-local function nameForm(key)
+-- Whether a name can be a player's: the game's login takes 2 to 11 letters from a to z.
+function card.takes(name)
+  local key = lower(name)
   return key:find("^[a-z]+$") ~= nil and #key >= 2 and #key <= 11
 end
 
@@ -39,12 +40,6 @@ local function present(key)
   end
   return { gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level, race = told.race,
     guild = told.guild }
-end
-
--- "1st", "2nd", "11th"
-local function place(rank)
-  local last = rank % 100 >= 11 and rank % 100 <= 13 and 0 or rank % 10
-  return string.format("%d%s", rank, last == 1 and "st" or last == 2 and "nd" or last == 3 and "rd" or "th")
 end
 
 local function together(names)
@@ -83,12 +78,12 @@ local function ranks(details)
   local words = {}
   for _, one in ipairs(details.rankings) do
     if one.rank <= 5 then
-      words[#words + 1] = place(one.rank) .. " in " .. one.skill
+      words[#words + 1] = parts.nth(one.rank) .. " in " .. one.skill
     end
   end
   for _, one in ipairs(details.sailing) do
     if one.rank and one.rank <= 5 then
-      words[#words + 1] = place(one.rank) .. " in sailing " .. one.route
+      words[#words + 1] = parts.nth(one.rank) .. " in sailing " .. one.route
     end
   end
   return words
@@ -127,11 +122,11 @@ local function facts(details)
       id:find("^[a-z_]+$") and "clan members " .. id or nil, "See its members")
   end
   for i, one in ipairs(details.rankings) do
-    add("rank" .. i, i == 1 and "Ranked" or "", place(one.rank) .. " in " .. one.skill, "",
+    add("rank" .. i, i == 1 and "Ranked" or "", parts.nth(one.rank) .. " in " .. one.skill, "",
       one.skill:find("^[a-z0-9 ]+$") and "best " .. one.skill or nil, "See the best in " .. one.skill)
   end
   for i, one in ipairs(details.sailing) do
-    add("sail" .. i, i == 1 and "Sailing" or "", (one.rank and place(one.rank) .. ", " or "") .. one.route, "",
+    add("sail" .. i, i == 1 and "Sailing" or "", (one.rank and parts.nth(one.rank) .. ", " or "") .. one.route, "",
       one.num and string.format("shiptop %d", one.num) or nil, "See the fastest on this route")
   end
   if details.deity then
@@ -454,7 +449,7 @@ function card.open(name)
   if card.key == key and card.popup and not card.popup.closed then
     return
   end
-  local self = { key = key, name = capital(name), valid = nameForm(key) }
+  local self = { key = key, name = capital(name), valid = card.takes(key) }
 
   local timer
   function self.soon()

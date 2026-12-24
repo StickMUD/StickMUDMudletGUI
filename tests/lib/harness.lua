@@ -311,16 +311,19 @@ function t.mudlet(options)
   options = options or {}
   for name in pairs(options) do
     if not ({ width = 1, height = 1, bg = 1, charWidth = 1, dpi = 1, files = 1, os = 1, fonts = 1,
-      connected = 1, autoClear = 1, separator = 1, showSentText = 1 })[name] then
+      connected = 1, autoClear = 1, separator = 1, showSentText = 1, mapper = 1 })[name] then
       error("t.mudlet: there is no option '" .. tostring(name) .. "'", 2)
     end
   end
   resetGlobals()
+  -- What the mapper that Mudlet installs for this game leaves in the globals, as far as we look at it.
+  mmp = options.mapper and { gotoArea = function() end } or nil
   local before = t.globals()
   local world = newWorld(options)
   local m = {
     sent = world.sent, gmcpSent = world.gmcpSent, opened = world.opened, files = world.files, debug = world.debug,
     calls = world.calls, commands = world.commands, home = world.home, printed = world.printed,
+    went = {},
   }
   worlds[#worlds + 1] = m
 
@@ -701,7 +704,7 @@ function t.mudlet(options)
     local taken = false
     command = text
     for _, alias in ipairs(world.aliases) do
-      local found = regex.match(alias.regex, text)
+      local found = not alias.off and regex.match(alias.regex, text)
       if found then
         taken = true
         matches = found
@@ -768,6 +771,15 @@ function t.mudlet(options)
 
   loadScripts()
   world.aliases = loadAliases()
+  if options.mapper then
+    table.insert(world.aliases, { name = "Go to ID or area", regex = "^goto (.+)$",
+      fn = function() m.went[#m.went + 1] = matches[2] end })
+  end
+
+  -- Turns the mapper's alias on or off, as a player can in Mudlet's editor.
+  function m.mapper(on)
+    world.aliases[#world.aliases].off = not on
+  end
   return m
 end
 

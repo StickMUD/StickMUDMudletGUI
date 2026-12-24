@@ -625,8 +625,90 @@ t.test("Start adds an event once, and End takes it and its progress away", funct
   m.receive("Game.Events.Target", { event_id = "ENHANCEDEXP", target = { name = "x", area = "y" } })
   m.receive("Char.Events.Session", { { event_id = "ENHANCEDEXP", kills = 2 } })
   m.receive("Game.Events.End", { id = "ENHANCEDEXP", name = "n", type = 1 })
-  t.eq(state.events, { active = {}, upcoming = {}, targets = {}, session = {} })
+  t.eq({ state.events.active, state.events.targets, state.events.session }, { {}, {}, {} })
   t.eq(#sent.active, 1)
+end)
+
+t.test("the first list of what is running is news, also when nothing is", function()
+  local m, state = begin()
+  local calls = heard("events")
+  m.receive("Game.Events.Upcoming", {})
+  t.eq({ #calls, state.told.events }, { 0 })
+  m.receive("Game.Events.Active", {})
+  t.eq({ #calls, state.told.events }, { 1, true })
+  m.receive("Game.Events.Active", {})
+  t.eq(#calls, 1)
+  m.disconnect()
+  t.eq(state.told.events, nil)
+end)
+
+t.test("the game sends the start of an event as it happens, so it tells how far the computer's clock is off", function()
+  local m, state = begin()
+  t.eq(state.gameTime(), 1700000000)
+  m.receive("Game.Events.Active", { active("A", { start_time = 1699999000, end_time = 1700000500 }) })
+  t.eq({ state.gameTime(), state.events.unsure }, { 1700000000 })
+  m.receive("Game.Events.Start", active("B", { start_time = 1700007200, end_time = 1700009000 }))
+  t.eq({ state.gameTime(), state.events.unsure }, { 1700007200 })
+  m.advance(3)
+  m.receive("Game.Events.Start", active("B", { start_time = 1700007200, end_time = 1700009000 }))
+  t.eq(state.gameTime(), 1700007203, "the second word of one start is late")
+  -- What is running and what is not yet cannot unsettle what is known.
+  m.receive("Game.Events.Active", { active("A", { start_time = 1699999000, end_time = 1700000500 }) })
+  t.eq(state.events.unsure, nil)
+  m.disconnect()
+  t.eq(state.gameTime(), 1700000003)
+end)
+
+t.test("a hunt's target tells the game's time too", function()
+  local m, state = begin()
+  m.receive("Game.Events.Target", { event_id = "SOLOHUNT", target = { name = "Belt", area = "Chios", area_id = 3,
+    announced_at = 1699990000, time_limit = 900, time_remaining = 600 } })
+  t.eq(state.gameTime(), 1699990300)
+  -- One that ran out has nothing left at any time.
+  m.advance(10)
+  m.receive("Game.Events.Target", { event_id = "SOLOHUNT", target = { name = "Belt", area = "Chios", area_id = 3,
+    announced_at = 1699990000, time_limit = 900, time_remaining = 0 } })
+  t.eq(state.gameTime(), 1699990310)
+end)
+
+t.test("what is running and what is to come tell when the computer's clock cannot be right", function()
+  local now = 1700000000
+  local function told(running, coming)
+    local m, state = begin()
+    m.receive("Game.Events.Active", running)
+    m.receive("Game.Events.Upcoming", coming)
+    return state.events.unsure or false
+  end
+  local function soon(starts)
+    return { event_id = "SOLOHUNT", event_name = "Solo Hunt", event_type = 4, start_time = starts, end_time = 0,
+      description = "" }
+  end
+  t.eq(told({ active("A", { start_time = now + 50, end_time = now + 3600 }) }, {}), false, "less than a minute")
+  t.eq(told({ active("A", { start_time = now + 70, end_time = now + 3600 }) }, {}), true, "begun in the future")
+  t.eq(told({ active("A", { start_time = now - 9000, end_time = now - 50 }) }, {}), false)
+  t.eq(told({ active("A", { start_time = now - 9000, end_time = now - 70 }) }, {}), true, "over and still running")
+  t.eq(told({}, { soon(now - 50) }), false)
+  t.eq(told({}, { soon(now - 70) }), true, "to come, and in the past")
+  t.eq(told({ active("A", { start_time = 0, end_time = 0 }) }, { soon(0) }), false)
+end)
+
+t.test("a clock found wrong stays so when a later list alone would not show it", function()
+  local m, state = begin()
+  m.receive("Game.Events.Active", { active("A", { start_time = 1700007200, end_time = 0 }) })
+  t.eq(state.events.unsure, true)
+  m.receive("Game.Events.Active", {})
+  t.eq(state.events.unsure, true)
+  m.disconnect()
+  m.receive("Game.Events.Active", {})
+  t.eq(state.events.unsure, nil)
+end)
+
+t.test("an end before the start is the last run's, whatever the computer's clock says", function()
+  local m, state = begin()
+  m.receive("Game.Events.Start", active("A", { start_time = 1700007200, end_time = 1700000100 }))
+  t.eq(state.events.active[1].ends, nil)
+  m.receive("Game.Events.Start", active("B", { start_time = 1699000000, end_time = 1699003600 }))
+  t.eq(state.events.active[2].ends, 1699003600)
 end)
 
 t.test("an upcoming event's event_id and event_name are its id and name", function()
@@ -662,6 +744,36 @@ t.test("the session is the whole list by event, and Sail the World's entry has n
   t.eq(state.events.session.PLRINCENTIVE.next_milestone, 1)
   m.receive("Char.Events.Session", { { best_ship = "Gull", best_duration = 90, best_course = "a,b" } })
   t.eq(state.events.session, { SAILTHEWORLD = { best_ship = "Gull", best_duration = 90, best_course = "a,b" } })
+end)
+
+t.test("the raid's and the boss's entries have no id either", function()
+  local m, state = begin()
+  local raid = { damage = 1200, spawn_kills = 3, rank = 2, killed_ebonflow = 0 }
+  local boss = { boss_defeated = "", points = 0 }
+  m.receive("Char.Events.Session", { raid, boss, {}, { rank = 1 } })
+  t.eq(state.events.session, { EBONFLOWRAID = raid, SOLOBOSS = boss })
+end)
+
+t.test("a target comes with the progress after a reconnect, when the game does not send it again", function()
+  local m, state = begin()
+  m.receive("Char.Events.Session", {
+    { event_id = "SOLOHUNT", event_name = "Solo Hunt", treasures_found = 1, rank = 1, total_participants = 3,
+      current_treasure = { name = "Silver ring", area = "Chios", area_id = 12, time_remaining = 300 } },
+    { current_boss = "skeletor", current_area = "Tristeza", boss_defeated = "", points = 0 },
+  })
+  t.eq(state.events.targets, {
+    SOLOHUNT = { name = "Silver ring", area = "Chios", areaId = 12, ends = 1700000300 },
+    SOLOBOSS = { name = "Skeletor", area = "Tristeza" },
+  })
+  -- The same one keeps what its own message said of it.
+  m.receive("Game.Events.Target", { event_id = "SOLOBOSS", target = { name = "Skeletor", area = "Tristeza",
+    area_id = 4, teaser_next = "Soon." } })
+  m.receive("Char.Events.Session", {
+    { current_boss = "Skeletor", current_area = "Tristeza", boss_defeated = "", points = 0 } })
+  t.eq(state.events.targets.SOLOBOSS, { name = "Skeletor", area = "Tristeza", areaId = 4, teaser = "Soon." })
+  -- No boss is out now. The hunt is not in this list, so nothing is known against its target.
+  m.receive("Char.Events.Session", { { boss_defeated = "Skeletor", points = 40 } })
+  t.eq(column({ state.events.targets.SOLOHUNT, state.events.targets.SOLOBOSS }, "name"), { "Silver ring" })
 end)
 
 t.test("a skill's dotted name is its path, and its percent a number", function()

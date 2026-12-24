@@ -157,6 +157,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Panel Events"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "App Main"
     }
 ]

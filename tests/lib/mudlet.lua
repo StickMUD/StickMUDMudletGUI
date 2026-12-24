@@ -1066,6 +1066,19 @@ return function(world)
     return true
   end
 
+  -- How many of that name are on.
+  function api.isActive(name, kind)
+    name, kind = needString("isActive", 1, name), needString("isActive", 2, kind)
+    if kind ~= "alias" then
+      complain("isActive: the harness knows only aliases")
+    end
+    local count = 0
+    for _, alias in ipairs(world.aliases) do
+      count = count + (alias.name == name and not alias.off and 1 or 0)
+    end
+    return count
+  end
+
   function api.denyCurrentSend()
     world.denied = true
   end

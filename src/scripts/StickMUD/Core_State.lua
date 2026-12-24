@@ -162,6 +162,8 @@ local function empty()
     pending = {},
     statusSeen = false,
     events = { active = {}, upcoming = {}, targets = {}, session = {} },
+    -- By how many seconds the game's clock is ahead of this computer's: exact, or at the least and at the most.
+    clock = {},
     training = {},
     gains = {},
     help = {},
@@ -1065,7 +1067,7 @@ on["Group"] = function(body)
   publish("party", party or nil)
 end
 
-local incentiveEvent, sailingEvent = "PLRINCENTIVE", "SAILTHEWORLD"
+local incentiveEvent, huntEvent, bossEvent = "PLRINCENTIVE", "SOLOHUNT", "SOLOBOSS"
 
 -- Each event sends fields of its own, so they are passed on as they come, less anything that is not data.
 local function plain(v)
@@ -1128,28 +1130,65 @@ local function gameEvents(body)
   return rows
 end
 
-local function publishEvents(changes)
-  local events = copy(state.events)
+-- Its times are those of the game's clock, and the computer's may be off by hours. A clock that is off by less than
+-- this passes for right, as an event may begin and end some seconds late.
+local clockSlack = 60
+
+-- The game's time, as far as it is known.
+function state.gameTime()
+  return StickMUD.timers.now() + (state.clock.exact or 0)
+end
+
+local function clockIs(gameTime)
+  state.clock = { exact = gameTime - StickMUD.timers.now() }
+end
+
+local function clockIsBetween(from, to)
+  local clock, now = copy(state.clock), StickMUD.timers.now()
+  if from then
+    clock.least = math.max(from - now, clock.least or from - now)
+  end
+  if to then
+    clock.most = math.min(to - now, clock.most or to - now)
+  end
+  state.clock = clock
+end
+
+local function publishEvents(changes, how)
+  local events, clock = copy(state.events), state.clock
   for key, value in pairs(changes) do
     events[key] = value
   end
-  publish("events", events)
+  events.unsure = not clock.exact and ((clock.least or 0) > clockSlack or (clock.most or 0) < -clockSlack) or nil
+  how = how or publish
+  how("events", events)
 end
 
 on["Game.Events.Active"] = function(body)
-  publishEvents({ active = gameEvents(body) })
+  local active = gameEvents(body)
+  for _, event in ipairs(active) do
+    clockIsBetween(event.starts, event.ends)
+  end
+  publishEvents({ active = active }, tell)
 end
 
 on["Game.Events.Upcoming"] = function(body)
-  publishEvents({ upcoming = gameEvents(body) })
+  local upcoming = gameEvents(body)
+  for _, event in ipairs(upcoming) do
+    clockIsBetween(nil, event.starts)
+  end
+  publishEvents({ upcoming = upcoming })
 end
 
 -- A passive event is started twice, the second time after the Active list, and its end may be the last run's.
 on["Game.Events.Start"] = function(body)
   local started = gameEvent(body)
   if started and not position(state.events.active, "id", started.id) then
-    if started.ends and started.ends <= StickMUD.timers.now() then
-      started.ends = nil
+    if started.starts then
+      clockIs(started.starts)
+      if started.ends and started.ends <= started.starts then
+        started.ends = nil
+      end
     end
     local active = copy(state.events.active)
     active[#active + 1] = started
@@ -1174,6 +1213,10 @@ end
 on["Game.Events.Target"] = function(body)
   body = list(body)
   local id, target = text(body.event_id), list(body.target)
+  local announced, limit, left = stamp(target.announced_at), number(target.time_limit), number(target.time_remaining)
+  if announced and limit and left and left > 0 then
+    clockIs(announced + limit - left)
+  end
   if id and text(target.name) then
     local targets = copy(state.events.targets)
     targets[id] = {
@@ -1187,18 +1230,42 @@ on["Game.Events.Target"] = function(body)
   end
 end
 
+-- Three events send their progress without an id.
+local function sessionOf(row)
+  return text(row.event_id) or row.boss_defeated ~= nil and bossEvent or row.spawn_kills ~= nil and "EBONFLOWRAID"
+    or (text(row.best_ship) or text(row.current_ship)) and "SAILTHEWORLD" or nil
+end
+
+-- The game sends a target once, when it comes up. After a sign-in only the progress names it, and a boss there in
+-- small letters.
+local function targetIn(id, row)
+  local hunt = list(row.current_treasure)
+  if id == huntEvent and text(hunt.name) then
+    return { name = hunt.name, area = text(hunt.area), areaId = number(hunt.area_id),
+      ends = endsIn(hunt.time_remaining) }
+  elseif id == bossEvent and text(row.current_boss) then
+    return { name = capital(row.current_boss), area = text(row.current_area) }
+  end
+end
+
 on["Char.Events.Session"] = function(body)
-  local session = {}
+  local session, targets = {}, copy(state.events.targets)
   for _, row in ipairs(list(body)) do
     row = list(row)
-    -- Sail the World's entry carries no id.
-    local id = text(row.event_id) or (text(row.best_ship) or text(row.current_ship)) and sailingEvent
+    local id = sessionOf(row)
     if id then
       session[id] = plain(row)
       session[id].top = leaders(row.top)
     end
+    if id == huntEvent or id == bossEvent then
+      local old, new = targets[id], targetIn(id, row)
+      if old and new and lower(old.name) == lower(new.name) then
+        new.name, new.areaId, new.teaser = old.name, new.areaId or old.areaId, old.teaser
+      end
+      targets[id] = new
+    end
   end
-  publishEvents({ session = session })
+  publishEvents({ session = session, targets = targets })
 end
 
 local function percent(v)

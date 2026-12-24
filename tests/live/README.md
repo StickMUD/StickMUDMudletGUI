@@ -20,6 +20,7 @@ there was a Lua error. Only for macOS, as it uses `screencapture`, which takes n
 | `players.txt` | the Players panel: before the first list, 14 players, the filter, 100 players and how long each refresh takes, large text |
 | `card.txt` | the player card: before and after the game answers, everything on it, little on it, the own card, somebody gone, a creature, tells, one that is refused, one to somebody who left meanwhile, large text |
 | `party.txt` | the Party panel: none, a party, somebody far and weak, a member who leaves, large text |
+| `events.txt` | the Events panel: before the first message, none, two at once with a target and leaders, one that starts, one that is over, what is to come, a wrong clock, long names, large text, 50 leaders |
 | `map.txt` | the map in each place, a room it does not have, more exits than fit |
 | `mapwindow.txt` | the map open in Mudlet's own window at the start |
 | `mapbutton.txt` | the Map button on Mudlet's toolbar while the GUI runs, in each layout |
@@ -32,7 +33,7 @@ there was a Lua error. Only for macOS, as it uses `screencapture`, which takes n
 | `moments.txt` | the banners |
 | `stage2.txt` | what a script can do with a video: pause, go on, volume, stop; and that it cannot with the game's |
 
-`labels.lua` reads back every label of the panels from Character to Party and of the card with its place, and names what
+`labels.lua` reads back every label of the panels from Character to Events and of the card with its place, and names what
 is cut or covered. So their scripts tell much also while the screen is locked: take the `shot` lines out then.
 `card.txt` is also for 800x600.
 

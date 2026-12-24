@@ -144,6 +144,12 @@ function parts.shorten(text, width, size, kind, bold)
   return cut(table.concat(letters, "", 1, most(letters, 1, function(some) return fitting(cut(some)) end)))
 end
 
+-- "1st", "2nd", "11th"
+function parts.nth(rank)
+  local last = rank % 100 >= 11 and rank % 100 <= 13 and 0 or rank % 10
+  return string.format("%d%s", rank, last == 1 and "st" or last == 2 and "nd" or last == 3 and "rd" or "th")
+end
+
 -- What looks like a link. The click is the label's.
 function parts.link(text)
   return string.format('<span style="color: %s; text-decoration: underline;">%s</span>', theme.color("or_tint"),

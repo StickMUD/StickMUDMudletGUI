@@ -293,7 +293,7 @@ end)
 t.test("a panel that is not there is left out, and so is one that is not available", function()
   local m = window({}, function(made)
     made.players.available = function() return false end
-    StickMUD.panels.defs.party = nil
+    StickMUD.panels.defs.party, StickMUD.panels.defs.events = nil, nil
   end)
   t.ok(visible(m, "sm_sideTop_tab_map"))
   t.ok(not m.widget("sm_sideTop_tab_watch"))
@@ -616,7 +616,7 @@ t.test("every rail icon has a tooltip and the same accessible name", function()
       t.eq(widget.accessibleName, widget.tooltip, widget.name)
     end
   end
-  t.eq(seen, 10)
+  t.eq(seen, 11)
   t.has(m.widget("sm_rail_map").tooltip, "Map")
 end)
 
@@ -1212,7 +1212,7 @@ end)
 t.test("a place without a panel has no menu button", function()
   local m = window({}, function(made)
     made.players.available = function() return false end
-    StickMUD.panels.defs.party = nil
+    StickMUD.panels.defs.party, StickMUD.panels.defs.events = nil, nil
   end)
   mode(m, "full")
   t.ok(not visible(m, "sm_secondBottom_menu") and visible(m, "sm_secondTop_menu"))

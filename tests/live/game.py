@@ -7,7 +7,7 @@ It serves build/, and the folder that LIVE_FILES names at /files/. It agrees GMC
 as the game does, waits until Mudlet has installed it, and then plays the script, one line at a time. # starts a
 comment.
 
-    gmcp <Message> <json>   sends a GMCP message
+    gmcp <Message> <json>   sends a GMCP message. "now+90" in it becomes the time 90 seconds from now, as a number.
     answer <Message> <json> from now on answers that request of Mudlet with a Char.Items.List. Without json it no longer
                             does, as the game to a character who cannot see.
     text <line>             sends a line of game text
@@ -224,6 +224,7 @@ class Game:
         rest = rest.strip()
         if word == "gmcp":
             message, _, body = rest.partition(" ")
+            body = re.sub(r'"now([+-]\d+)"', lambda found: str(int(time.time()) + int(found.group(1))), body)
             json.loads(body)
             self.send_gmcp(message, body)
         elif word == "answer":

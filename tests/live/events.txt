@@ -1,0 +1,76 @@
+# Events: nothing known, none, what is to come, two at once with a target and leaders, one that starts and ends, large text,
+# 50 leaders, long names, a wrong clock. For 1440x900 and 1000x700. LIVE_FILES has to hold mudlet-mapper.xml, for its goto.
+text The obvious exits are north, east, south, west.
+do uninstallPackage("generic_mapper")
+do return installPackage("http://127.0.0.1:4178/files/mudlet-mapper.xml")
+wait 2
+lua panels.lua
+gmcp Char.Name {"name": "Rowena", "fullname": "Rowena"}
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "elf", "gender": "female", "level": 60, "class": "mage", "title": "the Weaver of Storms", "align": "Good", "xp": 900000000, "nl": 2050000, "qp": 412, "gold": 1204, "bank": 35000, "session_rooms": 124, "dead": "No", "hunger": "No", "incentive_eligible": "No"}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 2050000, "enemy": "None", "enemyhealth": "0"}
+gmcp Char.Stats {"con": 18, "int": 21, "dex": 15, "str": 12}
+gmcp Char.MaxStats {"maxcon": 18, "maxint": 21, "maxdex": 15, "maxstr": 12}
+gmcp Game.Players.Info {"name": "rowena", "level": 60, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "alignment": "good", "age": "58d 4h"}
+gmcp Game.Players.List [{"name": "tamarindo", "level": 1, "race": "human", "guild": "none", "gender": "male", "coder": 400, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "copilot", "level": 1, "race": "human", "guild": "none", "gender": "male", "coder": 400, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 60, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 812000}, {"name": "bob", "level": 88, "race": "half-elf", "guild": "druid", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 1200345}, {"name": "orin", "level": 61, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "mira", "level": 47, "race": "tiefling", "guild": "healer", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "jord", "level": 40, "race": "half-orc", "guild": "necromancer", "gender": "male", "coder": 0, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "rina", "level": 29, "race": "human", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "tam", "level": 3, "race": "hobbit", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "veda", "level": 54, "race": "aasimar", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "ulf", "level": 23, "race": "giant", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "silvana", "level": 123, "race": "dark elf", "guild": "necromancer", "gender": "female", "coder": 0, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "bramblefoot", "level": 212, "race": "deep gnome", "guild": "psionicist", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "ky", "level": 5, "race": "gnome", "guild": "thief", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+do StickMUD.layout.setMode("full")
+do if not StickMUD.panels.isVisible("events") then StickMUD.panels.open("events") end
+wait 1
+shot unknown
+lua labels.lua
+gmcp Game.Events.Active [{"id": "PLRINCENTIVE", "name": "Daily Player Incentive", "type": 6, "start_time": 0, "end_time": 0}]
+gmcp Char.Events.Session []
+gmcp Game.Events.Upcoming []
+wait 1
+shot none
+lua labels.lua
+gmcp Game.Events.Upcoming [{"event_id": "ZOMBIEAPOC", "event_name": "Zombie Apocalypse", "event_type": 2, "start_time": "now+2700", "end_time": 0, "description": ""}, {"event_id": "TROOPERAPOC", "event_name": "Storm Trooper Apocalypse", "event_type": 2, "start_time": "now+100000", "end_time": 0, "description": ""}, {"event_id": "SAILTHEWORLD", "event_name": "Sail the World", "event_type": 5, "start_time": "now+700000", "end_time": 0, "description": ""}]
+wait 1
+shot coming
+lua labels.lua
+gmcp Game.Events.Active [{"id": "ENHANCEDEXP", "name": "Enhanced Experience Rate", "type": 1, "start_time": "now-9000", "end_time": "now+90000"}, {"id": "CAPTURETHEFLAG", "name": "Capture the Flag", "type": 3, "start_time": "now-1900", "end_time": "now+1700", "top": {"event_id": "CAPTURETHEFLAG", "event_name": "Capture the Flag", "total_participants": 10, "leaderboard": [{"rank": 1, "name": "Bob", "timestamp": 1797743743, "points": 420, "red_flags": 9, "blue_flags": 5, "white_flags": 12}, {"rank": 2, "name": "Orin", "timestamp": 1797734743, "points": 383, "red_flags": 9, "blue_flags": 5, "white_flags": 12}, {"rank": 3, "name": "Mira", "timestamp": 1797725743, "points": 346, "red_flags": 8, "blue_flags": 5, "white_flags": 12}, {"rank": 4, "name": "Jord", "timestamp": 1797716743, "points": 309, "red_flags": 8, "blue_flags": 5, "white_flags": 12}, {"rank": 5, "name": "Rina", "timestamp": 1797707743, "points": 272, "red_flags": 7, "blue_flags": 5, "white_flags": 12}, {"rank": 6, "name": "Tam", "timestamp": 1797698743, "points": 235, "red_flags": 7, "blue_flags": 5, "white_flags": 12}, {"rank": 7, "name": "Rowena", "timestamp": 1797689743, "points": 198, "red_flags": 6, "blue_flags": 5, "white_flags": 12}, {"rank": 8, "name": "Veda", "timestamp": 1797680743, "points": 161, "red_flags": 6, "blue_flags": 5, "white_flags": 12}, {"rank": 9, "name": "Ulf", "timestamp": 1797671743, "points": 124, "red_flags": 5, "blue_flags": 5, "white_flags": 12}, {"rank": 10, "name": "Silvana", "timestamp": 1797662743, "points": 87, "red_flags": 5, "blue_flags": 5, "white_flags": 12}]}}, {"id": "SOLOHUNT", "name": "Solo Hunt", "type": 4, "start_time": "now-300", "end_time": "now+6900"}, {"id": "PLRINCENTIVE", "name": "Daily Player Incentive", "type": 6, "start_time": 0, "end_time": 0}]
+gmcp Char.Events.Session [{"event_id": "CAPTURETHEFLAG", "event_name": "Capture the Flag", "red_flags": 2, "blue_flags": 1, "white_flags": 4, "areas_total": 12, "areas_completed": 5, "areas_remaining": 7, "rank": 2, "total_participants": 9, "progress": [{"area_id": 29, "area_name": "Forest South of Tristeza", "completed": 1}]}, {"event_id": "SOLOHUNT", "event_name": "Solo Hunt", "treasures_found": 1, "rank": 1, "total_participants": 3}]
+gmcp Game.Events.Target {"event_id": "SOLOHUNT", "target": {"name": "Black leather belt", "area": "Forest South of Tristeza", "area_id": 29, "announced_at": "now-20", "time_limit": 900, "time_remaining": 880, "teaser_next": "The mystical device hums... another target will be revealed soon."}}
+wait 1
+shot running
+lua labels.lua
+do return { isActive("Go to ID or area", "alias", true), type(mmp) }
+do return pcall(liveRow, "events", "Black leather belt")
+wait 1
+do return getLines("main", math.max(0, getLineCount("main") - 6), getLineCount("main") + 1)
+do return liveRow("events", "1. Bob")
+wait 1
+shot leader
+do StickMUD.card.close()
+gmcp Game.Events.Start {"id": "SOLOBOSS", "name": "Solo Boss", "type": 4, "start_time": "now+0", "end_time": "now+4"}
+gmcp Game.Events.Target {"event_id": "SOLOBOSS", "target": {"name": "Skeletor", "area": "*Castle of Klamorkan", "area_id": 61, "teaser_next": "Defeat this boss quickly! Another target will be revealed soon."}}
+wait 5
+wait 1
+shot ending
+lua labels.lua
+gmcp Game.Events.End {"id": "SOLOBOSS", "name": "Solo Boss", "type": 4}
+lua speed.lua
+do StickMUD.settings.set("textSize", { events = 20 })
+wait 1
+shot large
+lua labels.lua
+do StickMUD.settings.set("textSize", {})
+gmcp Game.Events.Active [{"id": "ZOMBIEAPOC", "name": "Zombie Apocalypse", "type": 2, "start_time": "now-60", "end_time": "now+3540", "top": {"event_id": "ZOMBIEAPOC", "event_name": "Zombie Apocalypse", "total_participants": 50, "leaderboard": [{"rank": 1, "name": "Playeraa", "timestamp": 1797743743, "kills": 500}, {"rank": 2, "name": "Playerab", "timestamp": 1797734743, "kills": 491}, {"rank": 3, "name": "Playerac", "timestamp": 1797725743, "kills": 482}, {"rank": 4, "name": "Playerad", "timestamp": 1797716743, "kills": 473}, {"rank": 5, "name": "Playerae", "timestamp": 1797707743, "kills": 464}, {"rank": 6, "name": "Playeraf", "timestamp": 1797698743, "kills": 455}, {"rank": 7, "name": "Playerag", "timestamp": 1797689743, "kills": 446}, {"rank": 8, "name": "Playerah", "timestamp": 1797680743, "kills": 437}, {"rank": 9, "name": "Playerai", "timestamp": 1797671743, "kills": 428}, {"rank": 10, "name": "Playeraj", "timestamp": 1797662743, "kills": 419}, {"rank": 11, "name": "Playerak", "timestamp": 1797653743, "kills": 410}, {"rank": 12, "name": "Playeral", "timestamp": 1797644743, "kills": 401}, {"rank": 13, "name": "Playeram", "timestamp": 1797635743, "kills": 392}, {"rank": 14, "name": "Playeran", "timestamp": 1797626743, "kills": 383}, {"rank": 15, "name": "Playerao", "timestamp": 1797617743, "kills": 374}, {"rank": 16, "name": "Playerap", "timestamp": 1797608743, "kills": 365}, {"rank": 17, "name": "Playeraq", "timestamp": 1797599743, "kills": 356}, {"rank": 18, "name": "Playerar", "timestamp": 1797590743, "kills": 347}, {"rank": 19, "name": "Playeras", "timestamp": 1797581743, "kills": 338}, {"rank": 20, "name": "Playerat", "timestamp": 1797572743, "kills": 329}, {"rank": 21, "name": "Playerau", "timestamp": 1797563743, "kills": 320}, {"rank": 22, "name": "Playerav", "timestamp": 1797554743, "kills": 311}, {"rank": 23, "name": "Playeraw", "timestamp": 1797545743, "kills": 302}, {"rank": 24, "name": "Playerax", "timestamp": 1797536743, "kills": 293}, {"rank": 25, "name": "Playeray", "timestamp": 1797527743, "kills": 284}, {"rank": 26, "name": "Playeraz", "timestamp": 1797518743, "kills": 275}, {"rank": 27, "name": "Playerba", "timestamp": 1797509743, "kills": 266}, {"rank": 28, "name": "Playerbb", "timestamp": 1797500743, "kills": 257}, {"rank": 29, "name": "Playerbc", "timestamp": 1797491743, "kills": 248}, {"rank": 30, "name": "Playerbd", "timestamp": 1797482743, "kills": 239}, {"rank": 31, "name": "Playerbe", "timestamp": 1797473743, "kills": 230}, {"rank": 32, "name": "Playerbf", "timestamp": 1797464743, "kills": 221}, {"rank": 33, "name": "Playerbg", "timestamp": 1797455743, "kills": 212}, {"rank": 34, "name": "Playerbh", "timestamp": 1797446743, "kills": 203}, {"rank": 35, "name": "Playerbi", "timestamp": 1797437743, "kills": 194}, {"rank": 36, "name": "Playerbj", "timestamp": 1797428743, "kills": 185}, {"rank": 37, "name": "Playerbk", "timestamp": 1797419743, "kills": 176}, {"rank": 38, "name": "Playerbl", "timestamp": 1797410743, "kills": 167}, {"rank": 39, "name": "Playerbm", "timestamp": 1797401743, "kills": 158}, {"rank": 40, "name": "Playerbn", "timestamp": 1797392743, "kills": 149}, {"rank": 41, "name": "Playerbo", "timestamp": 1797383743, "kills": 140}, {"rank": 42, "name": "Playerbp", "timestamp": 1797374743, "kills": 131}, {"rank": 43, "name": "Playerbq", "timestamp": 1797365743, "kills": 122}, {"rank": 44, "name": "Playerbr", "timestamp": 1797356743, "kills": 113}, {"rank": 45, "name": "Playerbs", "timestamp": 1797347743, "kills": 104}, {"rank": 46, "name": "Playerbt", "timestamp": 1797338743, "kills": 95}, {"rank": 47, "name": "Playerbu", "timestamp": 1797329743, "kills": 86}, {"rank": 48, "name": "Playerbv", "timestamp": 1797320743, "kills": 77}, {"rank": 49, "name": "Playerbw", "timestamp": 1797311743, "kills": 68}, {"rank": 50, "name": "Rowena", "timestamp": 1797302743, "kills": 59}]}}]
+gmcp Char.Events.Session [{"event_id": "ZOMBIEAPOC", "event_name": "Zombie Apocalypse", "kills": 0, "rank": 1, "total_participants": 1}]
+wait 1
+shot fifty
+lua labels.lua
+gmcp Game.Events.Active [{"id": "SAILTHEWORLD", "name": "Sail the World in the Name of the Old Lighthouse Keepers <b>and</b> Everybody Else", "type": 5, "start_time": "now-60", "end_time": "now+3540", "top": {"entries": [{"rank": 1, "name": "Bob", "ship": "Gull of the Seventeen Northern Seas", "course": "Tr,Ch,As,Ma,Or,Ka,Hy,Ne", "duration": 3725}, {"rank": 2, "name": "Rowena", "ship": "Tern", "course": "Tr,Ch", "duration": 5100}]}}]
+gmcp Char.Events.Session [{"best_ship": "Tern", "best_duration": 5100, "best_course": "Tr,Ch", "current_ship": "Tern", "current_duration": 60, "current_course": "Tr"}]
+wait 1
+shot long
+lua labels.lua
+do dropped = tempTimer(3, function() reconnect() end)
+drop
+back
+wait 1
+gmcp Game.Events.Active [{"id": "ZOMBIEAPOC", "name": "Zombie Apocalypse", "type": 2, "start_time": "now+7200", "end_time": "now+10800"}]
+gmcp Char.Events.Session []
+gmcp Game.Events.Upcoming [{"event_id": "ZOMBIEAPOC", "event_name": "Zombie Apocalypse", "event_type": 2, "start_time": "now+2700", "end_time": 0, "description": ""}, {"event_id": "TROOPERAPOC", "event_name": "Storm Trooper Apocalypse", "event_type": 2, "start_time": "now+100000", "end_time": 0, "description": ""}, {"event_id": "SAILTHEWORLD", "event_name": "Sail the World", "event_type": 5, "start_time": "now+700000", "end_time": 0, "description": ""}]
+wait 1
+shot clock
+lua labels.lua
