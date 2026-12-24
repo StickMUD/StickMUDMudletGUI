@@ -1364,11 +1364,20 @@ end
 
 -- ---- The connection -------------------------------------------------------------------------------------------
 
+-- With GMCP off in Mudlet's settings nobody is ever signed in here, as the game cannot say so.
+local function withoutGmcp()
+  return state.connected and not state.status.name and getConfig("enableGMCP") == false
+end
+
 -- Why nothing may go to the game, or nil while a character is signed in. At its prompts the game takes every line for a
 -- name or a password. After an install or update in mid-session it takes up to five seconds to say who is signed in.
 function state.notSignedIn()
   if state.connected and state.status.name then
     return nil
+  end
+  if withoutGmcp() then
+    return "GMCP is off, so the game cannot tell the GUI who you are. Turn it on in Mudlet's settings, under Connection, "
+      .. "Game protocols, and then reconnect."
   end
   return state.unsure and "The game has not said yet who you are." or "You are not signed in."
 end
@@ -1377,6 +1386,8 @@ end
 function state.standing()
   if not state.connected then
     return "Not connected"
+  elseif withoutGmcp() then
+    return "GMCP is off in Mudlet"
   end
   return (state.unsure or state.status.name) and "Waiting for the game" or "Not signed in"
 end

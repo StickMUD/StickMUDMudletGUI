@@ -244,10 +244,11 @@ return function(world)
     return true
   end
 
-  -- Only what the GUI sets: whether a command line empties itself after Enter, and what Mudlet's own buttons for the
-  -- map do, which Mudlet forgets with the session.
+  -- Only what the GUI uses: whether a command line empties itself after Enter, what Mudlet's own buttons for the map
+  -- do, which Mudlet forgets with the session, and whether GMCP is on, which the GUI only reads.
   local function needKnownKey(caller, key)
-    if key ~= "mapperButton" and key ~= "autoClearInputLine" and key ~= "showSentText" then
+    if key ~= "mapperButton" and key ~= "autoClearInputLine" and key ~= "showSentText"
+      and not (key == "enableGMCP" and caller == "getConfig") then
       error(caller .. ": the stand-in does not know '" .. tostring(key) .. "'", 3)
     end
   end
@@ -258,6 +259,8 @@ return function(world)
       return world.autoClear
     elseif key == "showSentText" then
       return inWords and world.showSentText or not inWords and world.showSentText ~= "never"
+    elseif key == "enableGMCP" then
+      return world.gmcpWanted
     end
     return world.mapperButton
   end
@@ -1162,6 +1165,8 @@ return function(world)
     end
     if not world.connected then
       return nil, "not connected to game server - connect first before sending GMCP"
+    elseif not world.gmcpAgreed then
+      return nil, "GMCP is not currently enabled"
     end
     world.gmcpSent[#world.gmcpSent + 1] = message
     return true

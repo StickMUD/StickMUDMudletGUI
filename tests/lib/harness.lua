@@ -290,6 +290,7 @@ local function newWorld(options)
     width = options.width or 1440, height = options.height or 900, charWidth = options.charWidth or 8,
     dpi = options.dpi or 72,
     os = options.os or "mac", connected = options.connected ~= false, home = t.home, root = root,
+    gmcpWanted = options.gmcp ~= false, gmcpAgreed = options.connected ~= false and options.gmcp ~= false,
     now = 1700000000, borders = { top = 0, right = 0, bottom = 0, left = 0 }, fonts = {}, files = {},
     unreadable = {},
     widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
@@ -314,7 +315,7 @@ function t.mudlet(options)
   options = options or {}
   for name in pairs(options) do
     if not ({ width = 1, height = 1, bg = 1, charWidth = 1, dpi = 1, files = 1, os = 1, fonts = 1,
-      connected = 1, autoClear = 1, separator = 1, showSentText = 1, mapper = 1,
+      connected = 1, gmcp = 1, autoClear = 1, separator = 1, showSentText = 1, mapper = 1,
       ink = 1, gameLines = 1 })[name] then
       error("t.mudlet: there is no option '" .. tostring(name) .. "'", 2)
     end
@@ -360,6 +361,7 @@ function t.mudlet(options)
   function world.raise(event, ...)
     if event == "sysConnectionEvent" or event == "sysDisconnectionEvent" then
       world.connected = event == "sysConnectionEvent"
+      world.gmcpAgreed = world.connected and world.gmcpWanted
     elseif event == "sysWindowResizeEvent" then
       world.repositionAll()
     end
@@ -413,6 +415,9 @@ function t.mudlet(options)
   -- As Mudlet does: the message lands in the gmcp table, then an event is raised for each part of its name.
   -- Only Char.Status is merged with what was there; every other message replaces it.
   function m.receive(message, payload)
+    if world.connected and not world.gmcpAgreed then
+      error("m.receive: GMCP is off, so nothing comes", 2)
+    end
     local parts = {}
     for part in message:gmatch("[^%.]+") do
       parts[#parts + 1] = part
@@ -436,6 +441,11 @@ function t.mudlet(options)
       event = event .. "." .. part
       world.raise(event, "gmcp." .. message)
     end
+  end
+
+  -- The box for GMCP in Mudlet's settings. Mudlet and the game agree on GMCP when they connect, so it counts from then.
+  function m.setGmcp(on)
+    world.gmcpWanted = on
   end
 
   -- Puts the computer's clock right, or wrong. No time passes, and Mudlet's timers do not go by that clock.

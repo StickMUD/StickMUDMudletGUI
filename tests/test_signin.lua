@@ -230,6 +230,41 @@ t.test("a player who is signed in during an install is never told that they are 
   t.eq({ m.sent, said(m) }, { {}, refusal }, "the link dropped before the answer")
 end)
 
+local gmcpOff = "GMCP is off, so the game cannot tell the GUI who you are. Turn it on in Mudlet's settings, under"
+  .. " Connection, Game protocols, and then reconnect."
+
+t.test("with GMCP turned off in Mudlet the GUI says that, and where to turn it on", function()
+  for _, install in ipairs({ true, false }) do
+    local m = t.mudlet{ gmcp = false, connected = install }
+    m.start()
+    if not install then
+      m.connect()
+    end
+    m.advance(10)
+    t.has(m.widget("sm_strip_note").text, "GMCP is off in Mudlet")
+    m.click("sm_rail_sound")
+    t.eq({ m.sent, m.gmcpSent, said(m) }, { {}, {}, "Not sent. " .. gmcpOff })
+    StickMUD.card.open("Orin")
+    m.advance(1)
+    t.has(m.widget("sm_popup_who").text:gsub("<br>", " "), "GMCP is off")
+    m.command("Escape")
+    m.disconnect()
+    m.advance(0)
+    t.has(m.widget("sm_strip_note").text, "Not connected")
+    m.setGmcp(true)
+    m.connect()
+    m.click("sm_rail_sound")
+    t.eq({ m.sent, said(m) }, { {}, refusal })
+    receiveAll(m)
+    m.setGmcp(false)
+    m.click("sm_rail_sound")
+    t.eq(m.sent, { "\\media off" }, "GMCP goes on until the connection ends")
+  end
+  local m = t.mudlet{ gmcp = false, os = "android", width = 400, height = 760 }
+  m.start()
+  t.has(m.widget("sm_phone_note").text, "GMCP is off in Mudlet")
+end)
+
 t.test("nor does the bar on a phone say so", function()
   local m = t.mudlet{ os = "android", width = 400, height = 760 }
   m.raise("sysInstallPackage", "StickMUD", "/x")

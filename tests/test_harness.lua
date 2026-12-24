@@ -470,6 +470,19 @@ t.test("send, sendGMCP and openUrl are kept, and nothing goes out when not conne
   t.eq(sendGMCP("Char.Items.Inv"), true)
 end)
 
+t.test("with GMCP off nothing goes out and nothing comes, and a change counts from the next connection", function()
+  local m = t.mudlet{ gmcp = false }
+  t.eq({ getConfig("enableGMCP"), { sendGMCP("Core.Ping") } }, { false, { nil, "GMCP is not currently enabled" } })
+  t.ok(not pcall(m.receive, "Char.Name", { name = "Rowena" }))
+  m.setGmcp(true)
+  t.eq({ getConfig("enableGMCP"), (sendGMCP("Core.Ping")) }, { true })
+  m.disconnect()
+  m.connect()
+  m.setGmcp(false)
+  t.eq({ getConfig("enableGMCP"), sendGMCP("Core.Ping") }, { false, true })
+  t.eq(m.gmcpSent, { "Core.Ping" })
+end)
+
 t.test("a sent line is printed whole, then split, and each piece may be turned down", function()
   local m = t.mudlet{ separator = ";", showSentText = "script" }
   registerAnonymousEventHandler("sysDataSendRequest", function(_, piece)
