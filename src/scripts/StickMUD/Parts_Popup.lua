@@ -1,0 +1,122 @@
+local parts = StickMUD.parts
+
+local open
+
+function parts.closePopup()
+  local popup = open
+  open = nil
+  if popup then
+    if popup.command then
+      removeCommand(popup.command)
+      killAnonymousEventHandler(popup.handler)
+    end
+    popup.whole:delete()
+  end
+end
+
+-- A widget that a panel made meanwhile lies over an open popup.
+function parts.raisePopup()
+  if open then
+    open.whole:raiseAll()
+  end
+end
+
+-- The command line keeps the keyboard, and it does not pass Escape on to a key binding. A menu command's shortcut
+-- comes first.
+local function closeOnEscape(popup)
+  if type(addCommand) ~= "function" then
+    return
+  end
+  popup.command = addCommand({
+    name = "Close the popup", menuPath = "StickMUD", surfaces = "menu", shortcut = "Escape",
+  })
+  if popup.command then
+    popup.handler = registerAnonymousEventHandler("sysCommandClicked", function(_, id)
+      if id == popup.command then
+        parts.closePopup()
+      end
+    end)
+  end
+end
+
+-- Under the anchor, else above it, else beside it, and always inside the window.
+local function beside(anchor, w, h)
+  local width, height = Geyser:get_width(), Geyser:get_height()
+  local x, y
+  if not anchor then
+    x, y = math.floor((width - w) / 2), math.floor((height - h) / 3)
+  else
+    x, y = anchor.x + anchor.w - w, anchor.y + anchor.h
+    if y + h > height then
+      y = anchor.y - h
+    end
+    if y < 0 then
+      x, y = anchor.x - w, anchor.y
+    end
+  end
+  return math.max(0, math.min(x, width - w)), math.max(0, math.min(y, height - h))
+end
+
+-- The anchor is { x, y, w, h } in the window, or nil for the middle. build(box, popup) fills it.
+function parts.popup(anchor, w, h, build)
+  parts.closePopup()
+  local whole = Geyser.Container:new({ name = "sm_over", x = 0, y = 0, width = "100%", height = "100%" })
+  local popup = { whole = whole }
+  open = popup
+  local outside = parts.label(whole, "outside", { 0, 0, "100%", "100%" }, "text")
+  parts.tip(outside, nil, "Close")
+  parts.click(outside, parts.closePopup)
+  outside:resetCursor()
+  local x, y = beside(anchor, w, h)
+  parts.label(whole, "card", { x, y, w, h }, "popup")
+  popup.box = parts.container("sm_popup", whole, { x + 1, y + 1, w - 2, h - 2 })
+  closeOnEscape(popup)
+  build(popup.box, popup)
+  return popup
+end
+
+-- items: { text =, onClick =, icon =, on = (a chosen one) }. A choice closes the menu, then runs.
+function parts.menu(anchor, items)
+  local high, widest, icons = 30, 120, false
+  for _, item in ipairs(items) do
+    widest = math.max(widest, parts.width(parts.escape(item.text), 14))
+    icons = icons or item.icon ~= nil or item.on ~= nil
+  end
+  local left = icons and 36 or 14
+  return parts.popup(anchor, widest + left + 18, #items * high + 10, function(box)
+    for i, item in ipairs(items) do
+      local y = 4 + (i - 1) * high
+      local label = parts.label(box, "item" .. i, { 0, y, "100%", high }, "spot")
+      parts.style(label, "spot", nil, string.format("0px 0px 0px %dpx", left))
+      parts.write(label, parts.escape(item.text), 14)
+      if item.icon or item.on then
+        parts.icon(item.icon or "check", box, { 12, y + 6, 18, 18 }, "ink")
+      end
+      parts.tip(label, nil, item.text .. (item.on and ", chosen" or ""))
+      parts.click(label, function(which)
+        if which == "LeftButton" then
+          parts.closePopup()
+          item.onClick()
+        end
+      end)
+    end
+  end)
+end
+
+-- Asks before something that cannot be taken back. onYes runs only on the main button.
+function parts.confirm(question, yesText, onYes)
+  local w = 320
+  local words, lines = parts.wrap(question, w - 34, 15)
+  local high = math.floor(lines * 15 * 1.5)
+  return parts.popup(nil, w, high + 78, function(box)
+    local label = parts.label(box, "question", { 16, 14, w - 34, high }, "text")
+    parts.write(label, words, 15)
+    local yes = math.min(math.max(parts.width("<b>" .. parts.escape(yesText) .. "</b>", 14) + 40, 90), 180)
+    local y = high + 30
+    parts.button(box, { w - 18 - yes, y, yes, 30 }, { id = "yes", text = yesText, main = true, onClick = function()
+      parts.closePopup()
+      onYes()
+    end })
+    parts.button(box, { w - 28 - yes - 90, y, 90, 30 }, { id = "no", text = "Cancel", onClick = parts.closePopup })
+  end)
+end

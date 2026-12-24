@@ -289,6 +289,28 @@ return function(world)
     return true
   end
 
+  -- A hidden label can be measured too. Real widths depend on the font; here a character is half as wide as high,
+  -- and a fifth wider in bold. Mudlet would draw a sign of its own for half a letter.
+  function api.getLabelSizeHint(name)
+    local text = need("getLabelSizeHint", name, "label").text
+    local size = tonumber(text:match("font%-size: (%d+)px")) or 13
+    local widest, lines = 0, 0
+    for line in (text:gsub("<br/?>", "\n") .. "\n"):gmatch("(.-)\n") do
+      if (line .. " "):find("[\194-\244][%z\1-\127\194-\244]") then
+        complain("getLabelSizeHint: the text of '" .. name .. "' is cut within a letter")
+      end
+      local function letters(html)
+        return #html:gsub("<[^>]*>", ""):gsub("&#?%w+;", "x"):gsub("[\128-\191]", "")
+      end
+      local bold = 0
+      for part in line:gmatch("<b>(.-)</b>") do
+        bold = bold + letters(part)
+      end
+      widest, lines = math.max(widest, letters(line) + bold / 5), lines + 1
+    end
+    return math.ceil(widest * size / 2), math.ceil(lines * size * 1.4)
+  end
+
   function api.setLabelToolTip(name, text, duration)
     if duration ~= nil then
       needNumber("setLabelToolTip", 3, duration)
@@ -840,6 +862,11 @@ return function(world)
       world.sent[#world.sent + 1] = command
     end
     world.denied = outer
+    return true
+  end
+
+  function api.expandAlias(command)
+    world.typed(needString("expandAlias", 1, command))
     return true
   end
 

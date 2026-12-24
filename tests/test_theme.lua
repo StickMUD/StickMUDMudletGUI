@@ -4,7 +4,8 @@ local root = arg[0]:match("^(.*)[/\\]tests[/\\][^/\\]*$") or "."
 
 local accents = { "or", "fire", "water", "earth", "wind", "spirit" }
 local kinds = { "page", "raised", "sunk", "text", "dim", "heading", "tab", "tab_on", "button", "button_main", "row",
-  "row_hover", "gauge_back", "gauge_hp", "gauge_sp", "gauge_fp", "gauge_enemy", "tooltip", "scroll", "input" }
+  "row_link", "mono", "slot", "rail", "strip", "popup", "badge", "spot", "chip", "choice", "choice_on", "tooltip",
+  "scroll", "input" }
 
 local function theme()
   t.mudlet{}
@@ -185,21 +186,35 @@ end)
 
 t.test("a label's style carries the tooltip's, so that the tooltip does not take the label's", function()
   local theme = theme()
-  for _, kind in ipairs({ "page", "raised", "sunk", "text", "dim", "heading", "tab", "tab_on", "button",
-    "button_main", "row", "row_hover" }) do
-    t.ok(theme.css(kind):find("^QLabel{"), kind)
-    t.has(theme.css(kind), theme.css("tooltip"))
+  for _, kind in ipairs(kinds) do
+    if kind ~= "tooltip" and kind ~= "scroll" and kind ~= "input" then
+      t.ok(theme.css(kind):find("^QLabel{"), kind)
+      t.has(theme.css(kind), theme.css("tooltip"))
+      -- Else a border would push the text to the right.
+      t.eq(declarations(theme.css(kind))["qproperty-indent"], "0", kind)
+    end
   end
 end)
 
--- Geyser.Gauge reads the first margin, border and padding in the back sheet, so a second rule would mislead it.
-t.test("gauge styles are bare declarations, filled by stat", function()
+t.test("a block takes a color's name, an icon and a portrait a path", function()
   local theme = theme()
-  local fills = { gauge_back = "sunk", gauge_hp = "fire_fill", gauge_sp = "water_fill", gauge_fp = "earth_fill",
-    gauge_enemy = "spirit_fill" }
-  for kind, token in pairs(fills) do
-    t.ok(not theme.css(kind):find("{"), kind)
-    t.eq(declarations(theme.css(kind))["background-color"], theme.color(token), kind)
+  t.eq(declarations(theme.css("block", "fire_fill"))["background-color"], theme.color("fire_fill"))
+  t.has(theme.css("icon", "/a b/map.svg"), 'image: url("/a b/map.svg");')
+  local notch = declarations(theme.css("notch", { path = "/n.svg", surface = "raised" }))
+  t.eq(notch["background-color"], theme.color("raised"))
+  t.eq(declarations(theme.css("portrait", "/x.png"))["background-color"], theme.color("paper"))
+  -- The paper is close to the page by day, so a line shows where it ends.
+  t.eq(declarations(theme.css("portrait", "/x.png")).border, "1px solid " .. theme.color("paper"))
+  theme.set{ mode = "day" }
+  t.eq(declarations(theme.css("portrait", "/x.png")).border, "1px solid " .. theme.color("line"))
+end)
+
+t.test("the scroll style reaches our scroll boxes only", function()
+  local css = theme().css("scroll")
+  for selector in css:gmatch("([^{}]+){") do
+    for one in selector:gmatch("[^,]+") do
+      t.ok(one:find('^%s*QScrollArea%[objectName%^="sm_"%]'), one)
+    end
   end
 end)
 
@@ -208,10 +223,9 @@ t.test("the chosen tab and the focused input differ from their resting styles by
   local tab, on = declarations(theme.css("tab")), declarations(theme.css("tab_on"))
   t.eq(tab["font-weight"], "normal")
   t.eq(on["font-weight"], "bold")
-  t.has(tab["border-bottom"], "transparent")
-  t.ok(not on["border-bottom"]:find("transparent"))
-  -- The bar is there on both, so choosing a tab does not move its text.
-  t.eq(tab["border-bottom"]:match("^%d+px"), on["border-bottom"]:match("^%d+px"))
+  t.eq({ on["background-color"], on.color }, { theme.color("fill"), theme.color("on") })
+  local choice, chosen = declarations(theme.css("choice")), declarations(theme.css("choice_on"))
+  t.eq({ choice["font-weight"], chosen["font-weight"] }, { "normal", "bold" })
   local input = theme.css("input")
   t.ok(input:match("QPlainTextEdit{.-border: (%d+px)") ~= input:match("QPlainTextEdit:focus{.-border: (%d+px)"))
 end)
@@ -244,7 +258,7 @@ t.test("towns belong to their realm", function()
 end)
 
 t.test("only the theme holds colors, and nothing sets the application's style sheet", function()
-  local listing = io.popen('find "' .. root .. '/src" -type f -name "*.lua"')
+  local listing = io.popen('find "' .. root .. '/src" -type f \\( -name "*.lua" -o -name aliases.json \\)')
   local seen, found = 0, {}
   for path in listing:lines() do
     seen = seen + 1

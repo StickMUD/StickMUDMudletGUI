@@ -1,0 +1,465 @@
+StickMUD.panels = StickMUD.panels or { defs = {} }
+
+local panels = StickMUD.panels
+local bus, layout, parts, settings = StickMUD.bus, StickMUD.layout, StickMUD.parts, StickMUD.settings
+
+local slotNames = { "sideTop", "sideBottom", "secondTop", "secondBottom" }
+local slotWords = {
+  balanced = { sideTop = "Move to top", sideBottom = "Move to bottom" },
+  full = {
+    sideTop = "Move to left top", sideBottom = "Move to left bottom", secondTop = "Move to right top",
+    secondBottom = "Move to right bottom",
+  },
+}
+
+panels.running = panels.running or false
+panels.level = panels.level or 0
+panels.hosts = panels.hosts or {}
+-- What waits for the next drawing, by panel: the arguments of its draw.
+panels.due = panels.due or {}
+-- What the frame knows of each panel. It is not in the panel's own table, where it could meet a field of the panel's.
+panels.kept = panels.kept or {}
+
+local function kept(id)
+  panels.kept[id] = panels.kept[id] or {}
+  return panels.kept[id]
+end
+
+local function there(id)
+  local def = panels.defs[id]
+  return def ~= nil and (not def.available or def.available() == true)
+end
+panels.there = there
+
+-- What the panels say about themselves changed: which are open, which hold something new.
+local function announce()
+  bus.emit("panels")
+end
+
+-- ---- Drawing --------------------------------------------------------------------------------------------------
+
+local function run(self, fn, ...)
+  if not fn then
+    return true
+  end
+  local done, problem = pcall(fn, self, ...)
+  if not done and kept(self.id).reported ~= problem then
+    kept(self.id).reported = problem
+    debugc(string.format("StickMUD: the panel %s failed: %s", self.id, tostring(problem)))
+  end
+  return done
+end
+
+local function draw(self, ...)
+  local own, done = kept(self.id), true
+  if not own.built then
+    done = run(self, self.build, self.box)
+    own.built = done
+  end
+  done = done and run(self, self.draw, ...)
+  if not done and not own.problem then
+    own.problem = parts.label(self.box, "problem", { 0, 0, "100%", "100%" }, "page")
+    parts.write(own.problem, "This panel hit a problem.", 14, "center")
+  end
+  if own.problem then
+    parts.shown(own.problem, not done)
+    if not done then
+      own.problem:raise()
+    end
+  end
+end
+
+local function drawDue()
+  panels.timer = nil
+  local due = panels.due
+  panels.due = {}
+  for id, what in pairs(due) do
+    if panels.isVisible(id) then
+      draw(panels.defs[id], unpack(what, 1, what.count))
+    end
+  end
+  parts.raisePopup()
+end
+
+-- However much happens at once, a panel draws once: with the topic and what came with it for one event, with the
+-- topic alone for several of one kind, and with nothing for more, which means draw everything.
+local function ask(id, ...)
+  local old = panels.due[id]
+  if not old then
+    panels.due[id] = { count = select("#", ...), ... }
+  elseif old[1] == nil or old[1] ~= (...) then
+    panels.due[id] = { count = 0 }
+  else
+    panels.due[id] = { count = 1, old[1] }
+  end
+  panels.timer = panels.timer or tempTimer(0, drawDue)
+end
+
+function panels.refresh(id)
+  if panels.isVisible(id) then
+    ask(id)
+  end
+end
+
+-- ---- Places ---------------------------------------------------------------------------------------------------
+
+-- The panels of a slot that a player can see there, in their order.
+local function inSlot(slot)
+  local hidden, ids = settings.get("hidden"), {}
+  for _, id in ipairs(settings.get("slots")[slot]) do
+    if there(id) and not hidden[id] then
+      ids[#ids + 1] = id
+    end
+  end
+  return ids
+end
+
+panels.inSlot = inSlot
+
+local function slotOf(id)
+  for slot, ids in pairs(settings.get("slots")) do
+    if table.contains(ids, id) then
+      return slot
+    end
+  end
+end
+panels.slotOf = slotOf
+
+-- The slot a panel has on screen now, or nil.
+local function place(id)
+  local slot = slotOf(id)
+  if slot and there(id) and layout.r and layout.r.slots[slot] and not settings.get("hidden")[id] then
+    return slot
+  end
+end
+panels.place = place
+
+function panels.front(slot)
+  local ids = inSlot(slot)
+  local front = settings.get("front")[slot]
+  return table.contains(ids, front) and front or ids[1]
+end
+
+function panels.isVisible(id)
+  return panels.running and kept(id).shown == true
+end
+
+-- Whether a panel got something new while it was not on screen.
+function panels.isNew(id)
+  return kept(id).fresh == true
+end
+
+local function putAway(self)
+  if kept(self.id).shown then
+    kept(self.id).shown = false
+    parts.shown(self.box, false)
+  end
+end
+
+-- Puts a panel's box on the window. It draws when it was not there, and when its size is new.
+local function put(self, x, y, w, h)
+  local own = kept(self.id)
+  self.textSize = settings.get("textSize")[self.id] or 14
+  if not self.box then
+    self.box = parts.container("sm_panel_" .. self.id, Geyser, { x, y, w, h })
+  end
+  local again = not own.shown or self.w ~= w or self.h ~= h
+  self.w, self.h = w, h
+  parts.place(self.box, x, y, w, h)
+  if not own.shown then
+    own.shown, own.fresh = true, nil
+    parts.shown(self.box, true)
+  end
+  -- A frame that was made after the panel lies over it.
+  if (own.level or 0) < panels.level then
+    self.box:raiseAll()
+    own.level = panels.level
+  end
+  if again then
+    ask(self.id)
+  end
+end
+
+local function menuOf(id, anchor, hiddenTabs, pick)
+  local self, items = panels.defs[id], {}
+  for _, tab in ipairs(hiddenTabs or {}) do
+    items[#items + 1] = { text = tab.title, onClick = function() pick(tab.id) end }
+  end
+  for _, item in ipairs(self and self.options and self:options() or {}) do
+    items[#items + 1] = item
+  end
+  if self then
+    local own, hidden = slotOf(id), settings.get("hidden")[id]
+    if hidden then
+      items[#items + 1] = { text = "Put back", onClick = function() panels.show(id) end }
+    elseif own then
+      for _, slot in ipairs(slotNames) do
+        local words = (slotWords[layout.r.mode] or {})[slot]
+        if words and slot ~= own then
+          items[#items + 1] = { text = words, onClick = function() panels.move(id, slot) end }
+        end
+      end
+    end
+    local function size(by)
+      return function()
+        local sizes = settings.get("textSize")
+        sizes[id] = math.max(10, math.min(24, (sizes[id] or 14) + by))
+        settings.set("textSize", sizes)
+      end
+    end
+    items[#items + 1] = { text = "Smaller text", onClick = size(-1) }
+    items[#items + 1] = { text = "Larger text", onClick = size(1) }
+    if place(id) then
+      items[#items + 1] = { text = "Hide", onClick = function() panels.hide(id) end }
+    end
+  end
+  if #items > 0 then
+    parts.menu(anchor, items)
+  end
+end
+
+-- A frame with a row of tabs over one panel: a slot, or the drawer. pick(id) chooses among its panels.
+function panels.host(name, pick, closes)
+  local host = { box = parts.container("sm_" .. name, Geyser, { 0, 0, 10, 10 }) }
+  panels.level = panels.level + 1
+  parts.label(host.box, "back", { 0, 0, "100%", "100%" }, "slot")
+  local empty = parts.label(host.box, "empty", { 14, 0, "100%-28", "100%" }, "dim")
+
+  local function pickOwn(tab)
+    local self = panels.defs[host.id]
+    if self and self.pickTab then
+      self:pickTab(tab)
+      host.tabs()
+      ask(host.id)
+    end
+  end
+
+  local alone = false
+  local top = parts.tabs(host.box, { x = 1, closes = closes, onPick = function(id)
+    (alone and pickOwn or pick)(id)
+  end, onMenu = function(anchor, hiddenTabs)
+    menuOf(host.id, anchor, hiddenTabs, alone and pickOwn or pick)
+  end })
+  local own = parts.tabs(host.box, { id = "own", x = 1, y = parts.tabHeight, onPick = pickOwn })
+
+  -- Writes the tabs again, for a new count or a new front tab.
+  function host.tabs()
+    local self = panels.defs[host.id]
+    local note = self and self.note and self:note() or nil
+    local ownTabs, ownFront
+    if self and self.tabs then
+      ownTabs, ownFront = self:tabs()
+    end
+    if alone then
+      top.set(ownTabs, ownFront, note)
+    else
+      local list = {}
+      for _, id in ipairs(host.ids) do
+        list[#list + 1] = { id = id, title = panels.defs[id].title, badge = panels.defs[id].badge }
+      end
+      top.set(list, host.id, note)
+    end
+    own.set(not alone and ownTabs or {}, ownFront)
+  end
+
+  -- ids are the panels to choose from, and id the one to show, or nil for an empty frame.
+  function host.set(r, ids, id)
+    host.ids, host.id = ids, id
+    parts.place(host.box, r.x, r.y, r.w, r.h)
+    parts.shown(host.box, true)
+    local self = panels.defs[id]
+    local hasOwn = self ~= nil and self.tabs ~= nil
+    alone = hasOwn and #ids == 1 and not closes
+    local second = hasOwn and not alone
+    parts.shown(empty, id == nil)
+    if not id then
+      parts.write(empty, (parts.wrap("No panel is here. Any panel's menu can move it here.", r.w - 28)), 14)
+    end
+    host.tabs()
+    if self then
+      local down = parts.tabHeight * (second and 2 or 1)
+      put(self, r.x + 1, r.y + down, r.w - 1, r.h - down)
+    end
+  end
+
+  function host.hide()
+    host.id = nil
+    parts.shown(host.box, false)
+  end
+
+  return host
+end
+
+-- ---- What a player and the rest of the GUI can do ---------------------------------------------------------------
+
+-- Puts every panel where the layout and the player's choices say.
+function panels.arrange()
+  local r = layout.r
+  if not (panels.running and r) then
+    return
+  end
+  -- A drawer's panel that has a place now goes to the front there.
+  local drawer = StickMUD.drawer
+  local wanted, opened = {}, drawer.id
+  if opened and (place(opened) or not there(opened)) then
+    drawer.id = nil
+    panels.show(opened)
+  end
+  if drawer.id then
+    wanted[drawer.id] = true
+  end
+  for _, slot in ipairs(slotNames) do
+    local at, host = r.slots[slot], panels.hosts[slot]
+    if at then
+      local ids, front = inSlot(slot), panels.front(slot)
+      if not host then
+        host = panels.host(slot, panels.show)
+        panels.hosts[slot] = host
+      end
+      if front then
+        wanted[front] = true
+      end
+      host.want = { at, ids, front }
+    elseif host then
+      host.hide()
+      host.want = nil
+    end
+  end
+  for id, def in pairs(panels.defs) do
+    if not wanted[id] then
+      putAway(def)
+    end
+  end
+  for _, slot in ipairs(slotNames) do
+    local host = panels.hosts[slot]
+    if host and host.want then
+      host.set(unpack(host.want, 1, 3))
+    end
+  end
+  drawer.arrange()
+  announce()
+end
+
+-- id, title, icon, topics (a list); build(self, box) once; draw(self, topic, ...) with no topic for everything.
+-- Optional: options(self) -> menu items; available() -> boolean; tabs(self) -> list, front, with pickTab(self, id);
+-- note(self) -> a word for the tab row; news(self, topic, ...) -> true when a hidden panel has something new.
+function panels.register(def)
+  local old = panels.defs[def.id]
+  if old and old.box then
+    old.box:delete()
+    panels.kept[def.id] = nil
+  end
+  panels.defs[def.id] = def
+  if panels.running then
+    panels.listen(def)
+    panels.arrange()
+  end
+end
+
+function panels.listen(def)
+  bus.off("panel." .. def.id)
+  for _, topic in ipairs(def.topics or {}) do
+    bus.on(topic, "panel." .. def.id, function(...)
+      if panels.isVisible(def.id) then
+        ask(def.id, topic, ...)
+      elseif def.news and not kept(def.id).fresh and def:news(topic, ...) then
+        kept(def.id).fresh = true
+        announce()
+      end
+    end)
+  end
+end
+
+-- The tab row of the frame a panel is in, after a count or a note of it changed.
+function panels.tabs(id)
+  for _, host in pairs(panels.hosts) do
+    if host.id == id then
+      host.tabs()
+    end
+  end
+end
+
+-- Brings a panel to the front of its slot, and back when it was hidden.
+function panels.show(id)
+  local slot = slotOf(id)
+  if not (slot and there(id)) then
+    return
+  end
+  local hidden, front = settings.get("hidden"), settings.get("front")
+  hidden[id], front[slot] = nil, id
+  settings.set("hidden", hidden)
+  settings.set("front", front)
+end
+
+function panels.hide(id)
+  local hidden = settings.get("hidden")
+  hidden[id] = true
+  settings.set("hidden", hidden)
+end
+
+function panels.move(id, slot)
+  local slots = settings.get("slots")
+  for _, ids in pairs(slots) do
+    local at = table.index_of(ids, id)
+    if at then
+      table.remove(ids, at)
+    end
+  end
+  table.insert(slots[slot], id)
+  settings.set("slots", slots)
+  local front = settings.get("front")
+  front[slot] = id
+  settings.set("front", front)
+end
+
+-- What a click on a panel's icon does: to the front where it has a place, else in and out as a drawer.
+function panels.open(id)
+  if place(id) then
+    StickMUD.drawer.id = nil
+    panels.show(id)
+    panels.arrange()
+  else
+    StickMUD.drawer.toggle(id)
+  end
+end
+
+function panels.start()
+  panels.running = true
+  for _, def in pairs(panels.defs) do
+    panels.listen(def)
+  end
+  bus.on("layout", "panels", panels.arrange)
+  bus.on("theme", "panels", function()
+    for id in pairs(panels.defs) do
+      panels.refresh(id)
+    end
+  end)
+  bus.on("settings", "panels", function(key)
+    if key == "slots" or key == "front" or key == "hidden" then
+      panels.arrange()
+    elseif key == "textSize" then
+      for id, def in pairs(panels.defs) do
+        local size = settings.get("textSize")[id] or 14
+        if size ~= def.textSize then
+          def.textSize = size
+          panels.refresh(id)
+        end
+      end
+    end
+  end)
+  panels.arrange()
+end
+
+function panels.stop()
+  panels.running = false
+  bus.off("panels")
+  if panels.timer then
+    killTimer(panels.timer)
+    panels.timer = nil
+  end
+  panels.due, panels.hosts, panels.kept, panels.level = {}, {}, {}, 0
+  for id, def in pairs(panels.defs) do
+    bus.off("panel." .. id)
+    def.box, def.w, def.h = nil, nil, nil
+  end
+end

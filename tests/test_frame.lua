@@ -1,0 +1,1010 @@
+local t = require("harness")
+local fixtures = require("fixtures")
+
+local titles = {
+  map = "Map", watch = "Watch", room = "Room", bag = "Bag", chat = "Chat", character = "Character",
+  effects = "Effects", skills = "Skills", players = "Players", party = "Party", events = "Events", help = "Help",
+  sound = "Sound", support = "Support", settings = "Settings",
+}
+local icons = { watch = "play", room = "god", support = "heart", settings = "gear", party = "players" }
+
+-- A stand-in panel. It notes how often it was drawn and with what.
+local function stand(id, more)
+  local def = { id = id, title = titles[id], icon = icons[id] or id, topics = {}, draws = {} }
+  function def.build(self, box)
+    self.said = StickMUD.parts.label(box, "said", { 0, 0, "100%", 30 }, "text")
+  end
+  function def.draw(self, ...)
+    self.draws[#self.draws + 1] = { ... }
+  end
+  for key, value in pairs(more or {}) do
+    def[key] = value
+  end
+  StickMUD.panels.register(def)
+  return def
+end
+
+local function window(options, prepare)
+  local m = t.mudlet(options)
+  local made = {}
+  for _, id in ipairs({ "map", "room", "chat", "character", "players" }) do
+    made[id] = stand(id)
+  end
+  if prepare then
+    prepare(made, m)
+  end
+  m.start()
+  m.advance(0)
+  return m, made
+end
+
+local function mode(m, name)
+  m.enter("main", "gui layout " .. name)
+  m.advance(0)
+end
+
+local function visible(m, name)
+  local widget = m.widget(name)
+  return widget ~= nil and widget.visible
+end
+
+local function sm(m)
+  local list = {}
+  for _, widget in ipairs(m.widgets()) do
+    if widget.name:find("^sm_") and not widget.name:find("^sm_ruler_") then
+      list[#list + 1] = widget
+    end
+  end
+  return list
+end
+
+local function changesDuring(m, fn)
+  local before = m.changes()
+  fn()
+  return m.changes() - before
+end
+
+-- ---- When a panel draws -------------------------------------------------------------------------------------
+
+t.test("a hidden panel does not draw, and draws once with no topic when it is shown", function()
+  local m = t.mudlet{}
+  stand("map")
+  local room = stand("room", { topics = { "vitals" } })
+  m.start()
+  m.advance(0)
+  StickMUD.bus.emit("vitals")
+  m.advance(0)
+  t.eq(#room.draws, 0)
+  t.ok(not m.widget("sm_panel_room"), "a panel nobody has seen was built")
+  StickMUD.panels.show("room")
+  m.advance(0)
+  t.eq(room.draws, { {} })
+  t.eq(StickMUD.panels.front("sideTop"), "room")
+  t.ok(StickMUD.panels.isVisible("room"))
+  t.ok(not StickMUD.panels.isVisible("map"))
+end)
+
+t.test("a visible panel draws with the topic and what came with it, on the next timer", function()
+  local m = t.mudlet{}
+  local chat = stand("chat", { topics = { "chat" } })
+  m.start()
+  m.advance(0)
+  chat.draws = {}
+  StickMUD.bus.emit("chat", "all", "line")
+  t.eq(#chat.draws, 0)
+  m.advance(0)
+  t.eq(chat.draws, { { "chat", "all", "line" } })
+end)
+
+t.test("a panel that was put away before its turn does not draw", function()
+  local m, made = window({}, function(made) made.map.topics = { "room" } end)
+  local before = #made.map.draws
+  StickMUD.bus.emit("room")
+  StickMUD.panels.show("room")
+  m.advance(0)
+  t.eq(#made.map.draws, before)
+end)
+
+t.test("what comes in one step is drawn once", function()
+  local m = t.mudlet{}
+  local topics = { topics = { "vitals", "room", "stats" } }
+  local map, chat = stand("map", topics), stand("chat", topics)
+  m.start()
+  m.advance(0)
+  map.draws, chat.draws = {}, {}
+  for _, topic in ipairs(topics.topics) do
+    StickMUD.bus.emit(topic)
+  end
+  m.advance(0)
+  t.eq(map.draws, { {} })
+  t.eq(chat.draws, { {} })
+  -- Twice the same topic: its name still says what to draw, but which line it was does not.
+  StickMUD.bus.emit("room", 1)
+  StickMUD.bus.emit("room", 2)
+  m.advance(0)
+  t.eq(map.draws, { {}, { "room" } })
+end)
+
+t.test("a panel draws again when its size or the theme changes", function()
+  local m, made = window()
+  local before = #made.chat.draws
+  local w = made.chat.w
+  t.ok(w > 0 and made.chat.h > 0)
+  m.resize(1700, 1000)
+  m.advance(0)
+  t.eq(#made.chat.draws, before + 1)
+  t.ok(made.chat.w > w)
+  t.eq(made.chat.w, made.chat.box:get_width())
+  StickMUD.theme.set{ mode = "day" }
+  m.advance(0)
+  t.eq(#made.chat.draws, before + 2)
+  t.eq(#made.room.draws, 0)
+end)
+
+t.test("a panel that fails says so, and the others still draw", function()
+  local m, made = window({}, function(made)
+    made.map.draw = function() error("no such exit") end
+    made.map.topics, made.chat.topics = { "room" }, { "room" }
+  end)
+  t.has(table.concat(m.debug, "\n"), "no such exit")
+  local reported = #m.debug
+  t.eq(m.widget("sm_panel_map_problem").text:gsub("<[^>]+>", ""), "This panel hit a problem.")
+  t.ok(visible(m, "sm_panel_map_problem"))
+  local before = #made.chat.draws
+  StickMUD.bus.emit("room")
+  m.advance(0)
+  t.eq(#made.chat.draws, before + 1)
+  t.eq(#m.debug, reported, "the same problem is reported once")
+  made.map.draw = function() end
+  StickMUD.bus.emit("room")
+  m.advance(0)
+  t.ok(not visible(m, "sm_panel_map_problem"))
+end)
+
+t.test("a panel may call its own fields what it likes", function()
+  local own = { "shown", "built", "fresh", "level", "problem", "reported", "due", "kept" }
+  local m, made = window({}, function(made)
+    made.map.draw = function(self)
+      for _, name in ipairs(own) do
+        self[name] = { "mine" }
+      end
+    end
+  end)
+  mode(m, "full")
+  m.click("sm_rail_room")
+  m.click("sm_rail_map")
+  m.advance(0)
+  t.ok(StickMUD.panels.isVisible("map"))
+  for _, name in ipairs(own) do
+    t.eq(made.map[name], { "mine" }, name)
+  end
+end)
+
+t.test("a panel that is not there is left out, and so is one that is not available", function()
+  local m = window({}, function(made)
+    made.players.available = function() return false end
+  end)
+  t.ok(visible(m, "sm_sideTop_tab_map"))
+  t.ok(not m.widget("sm_sideTop_tab_watch"))
+  t.ok(not m.widget("sm_rail_bag"))
+  t.ok(not visible(m, "sm_rail_players"))
+  mode(m, "full")
+  t.eq(StickMUD.panels.front("secondBottom"), nil)
+  t.ok(visible(m, "sm_secondBottom_empty"))
+end)
+
+-- ---- The list -----------------------------------------------------------------------------------------------
+
+local function listed(count)
+  local rows = {}
+  for i = 1, count do
+    rows[i] = { key = "k" .. i, icon = "person", text = "Player " .. i, right = tostring(i), tip = "Look at " .. i,
+      onClick = function() end }
+  end
+  return rows
+end
+
+local function listOf(m, options)
+  local box = Geyser.Container:new({ name = "sm_box", x = 1000, y = 100, width = 300, height = 400 })
+  return StickMUD.parts.list(box, options or { rowHeight = 30, empty = "Nobody else is here." })
+end
+
+local function rowsOf(m)
+  local all, hidden = 0, 0
+  for _, widget in ipairs(m.widgets()) do
+    if widget.name:find("^sm_box_list_row%d+$") then
+      all = all + 1
+      hidden = hidden + (widget.visible and 0 or 1)
+    end
+  end
+  return all, hidden
+end
+
+t.test("a list keeps its rows, and touches only what changed", function()
+  local m = t.mudlet{}
+  local list = listOf(m)
+  list.set(listed(60))
+  t.eq({ rowsOf(m) }, { 60, 0 })
+  list.set(listed(40))
+  t.eq({ rowsOf(m) }, { 60, 20 })
+  t.eq(changesDuring(m, function() list.set(listed(40)) end), 0)
+  local rows = listed(40)
+  rows[7].right = "8"
+  t.eq(changesDuring(m, function() list.set(rows) end), 1)
+  t.eq(m.calls.deleteLabel or 0, 0)
+end)
+
+t.test("a new list asks for the scroll style again, which reaches only the boxes that are there", function()
+  local m = t.mudlet{}
+  local boxes
+  local set = setProfileStyleSheet
+  setProfileStyleSheet = function(css)
+    boxes = m.widget("sm_box_list") and "list" or "none"
+    return set(css)
+  end
+  listOf(m)
+  t.eq(boxes, "list")
+  t.eq(m.profileStyle(), StickMUD.theme.css("scroll"))
+end)
+
+t.test("a row that moves takes its widgets along", function()
+  local m = t.mudlet{}
+  local list = listOf(m)
+  list.set(listed(3))
+  local rows = listed(3)
+  table.remove(rows, 1)
+  local writes = m.calls.echo
+  list.set(rows)
+  t.eq(m.calls.echo, writes, "nothing was written again")
+  t.ok(not visible(m, "sm_box_list_row1"))
+  t.eq(m.widget("sm_box_list_row2").y, 100)
+end)
+
+t.test("a click on a row runs what the row last said", function()
+  local m = t.mudlet{}
+  local list = listOf(m)
+  local heard = {}
+  local function rows(word)
+    return { { key = "a", text = "A", onClick = function() heard[#heard + 1] = word end,
+      actions = { { text = "get", tip = "Get it", onClick = function() heard[#heard + 1] = "get " .. word end } } } }
+  end
+  list.set(rows("one"))
+  list.set(rows("two"))
+  m.click("sm_box_list_row1")
+  m.click("sm_box_list_row1_action1")
+  t.eq(heard, { "two", "get two" })
+  t.eq(m.widget("sm_box_list_row1_action1").accessibleName, "Get it")
+end)
+
+t.test("an empty list says what would fill it", function()
+  local m = t.mudlet{}
+  local list = listOf(m)
+  list.set({})
+  t.has(m.widget("sm_box_list_empty").text, "Nobody else is here.")
+  t.ok(visible(m, "sm_box_list_empty"))
+  list.set(listed(1))
+  t.ok(not visible(m, "sm_box_list_empty"))
+end)
+
+t.test("a list escapes its text, shortens what does not fit, and keeps the whole of it for the tooltip", function()
+  local m = t.mudlet{}
+  local list = listOf(m)
+  local long = "a <b>very</b> long name of a thing that lies here since the world was made and never moved"
+  list.set({ { key = "a", text = long }, { key = "b", text = "<i>" }, { key = "h", text = "Things", heading = true } })
+  t.has(m.widget("sm_box_list_row1_text").text, "a &lt;b&gt;very")
+  t.has(m.widget("sm_box_list_row1_text").text, "…")
+  t.has(m.widget("sm_box_list_row1").tooltip, "never moved")
+  t.has(m.widget("sm_box_list_row2_text").text, "&lt;i&gt;")
+  list.set({ { key = "a", text = long, note = "a thing" } })
+  t.ok(StickMUD.parts.width("<b>" .. m.widget("sm_box_list_row1_text").text:match("<b>(.-)</b>") .. "</b>", 14)
+    <= m.widget("sm_box_list_row1_text").w)
+  t.ok((getLabelSizeHint("sm_box_list_row1_text")) <= m.widget("sm_box_list_row1_text").w)
+end)
+
+-- ---- Modes --------------------------------------------------------------------------------------------------
+
+t.test("the mark steps through the modes", function()
+  local m = window()
+  local function now()
+    return StickMUD.layout.r.mode
+  end
+  t.eq(now(), "balanced")
+  m.click("sm_rail_mark")
+  t.eq(now(), "full")
+  m.click("sm_rail_mark")
+  t.eq(now(), "quiet")
+  t.eq(m.borders().right, 46)
+  m.click("sm_rail_mark")
+  t.eq(now(), "balanced")
+end)
+
+t.test("the alias chooses a mode, or takes the next one, and is not sent to the game", function()
+  local m = window()
+  m.enter("main", "gui layout quiet")
+  t.eq(StickMUD.settings.get("mode"), "quiet")
+  m.enter("main", "gui layout")
+  t.eq(StickMUD.settings.get("mode"), "balanced")
+  m.enter("main", "gui layout full")
+  t.eq(StickMUD.settings.get("mode"), "full")
+  t.eq(m.sent, {})
+  m.enter("main", "gui layout huge")
+  t.eq(m.sent, { "gui layout huge" })
+end)
+
+t.test("Mudlet's menu has the three modes while the GUI runs", function()
+  local m = window()
+  t.eq(table.size(m.commands), 3)
+  m.command("Quiet layout")
+  t.eq(StickMUD.settings.get("mode"), "quiet")
+  StickMUD.app.stop()
+  t.eq(table.size(m.commands), 0)
+end)
+
+t.test("a Mudlet without a command menu works too", function()
+  local m = t.mudlet{}
+  addCommand = nil
+  stand("map")
+  m.start()
+  m.advance(0)
+  m.click("sm_sideTop_menu")
+  m.click("sm_over_outside")
+  StickMUD.app.stop()
+end)
+
+t.test("a window that is too small for a mode says why nothing changed", function()
+  local m = window({ width = 1100 })
+  t.eq(StickMUD.layout.r.mode, "balanced")
+  m.click("sm_rail_mark")
+  t.eq(StickMUD.layout.r.mode, "balanced")
+  t.has(m.widget("sm_rail_mark").tooltip, "The window is too small for Full.")
+  t.has(m.main().text, "The window is too small for Full.")
+  m.resize(1440, 900)
+  t.eq(StickMUD.layout.r.mode, "full")
+  t.ok(not m.widget("sm_rail_mark").tooltip:find("too small", 1, true))
+end)
+
+-- ---- The rail -----------------------------------------------------------------------------------------------
+
+t.test("a rail icon brings its panel to the front, or opens and closes it as a drawer", function()
+  local m = window()
+  t.eq(StickMUD.panels.front("sideTop"), "map")
+  m.click("sm_rail_room")
+  t.eq(StickMUD.panels.front("sideTop"), "room")
+  t.eq(StickMUD.settings.get("front").sideTop, "room")
+  t.ok(not visible(m, "sm_drawer"))
+  mode(m, "quiet")
+  local borders = m.borders()
+  t.ok(not visible(m, "sm_panel_room"))
+  m.click("sm_rail_room")
+  t.ok(visible(m, "sm_drawer") and visible(m, "sm_panel_room"))
+  t.eq(m.borders(), borders)
+  t.eq(StickMUD.drawer.id, "room")
+  m.click("sm_rail_room")
+  t.ok(not visible(m, "sm_drawer") and not visible(m, "sm_panel_room"))
+end)
+
+t.test("a drawer lies beside the rail, over the game, and has a button that closes it", function()
+  local m = window()
+  m.click("sm_rail_character")
+  local r = StickMUD.layout.r
+  local drawer = m.widget("sm_drawer")
+  t.eq({ drawer.x, drawer.y, drawer.w, drawer.h }, { r.drawer.x, r.drawer.y, r.drawer.w, r.drawer.h })
+  t.ok(visible(m, "sm_panel_character"))
+  m.click("sm_rail_players")
+  t.ok(visible(m, "sm_panel_players") and not visible(m, "sm_panel_character"))
+  m.click("sm_drawer_close")
+  t.ok(not visible(m, "sm_drawer"))
+end)
+
+t.test("a drawer closes when its panel gets a place of its own", function()
+  local m = window()
+  m.click("sm_rail_players")
+  t.ok(visible(m, "sm_drawer"))
+  mode(m, "full")
+  t.ok(not visible(m, "sm_drawer"))
+  t.eq(StickMUD.panels.front("secondBottom"), "players")
+  local panel, slot = m.widget("sm_panel_players"), StickMUD.layout.r.slots.secondBottom
+  t.ok(panel.visible and panel.x >= slot.x and panel.x + panel.w <= slot.x + slot.w and panel.y > slot.y)
+end)
+
+t.test("every rail icon has a tooltip and the same accessible name", function()
+  local m = window()
+  local seen = 0
+  for _, widget in ipairs(m.widgets()) do
+    if widget.name:find("^sm_rail_%a+$") and widget.name ~= "sm_rail_back" then
+      seen = seen + 1
+      t.ok(widget.tooltip and widget.tooltip ~= "", widget.name)
+      t.eq(widget.accessibleName, widget.tooltip, widget.name)
+    end
+  end
+  t.eq(seen, 7)
+  t.has(m.widget("sm_rail_map").tooltip, "Map")
+end)
+
+t.test("something new in a hidden panel shows on the rail until the panel is shown", function()
+  local m = window({}, function(made)
+    made.chat.topics = { "chat" }
+    made.chat.news = function(_, topic) return topic == "chat" end
+  end)
+  StickMUD.bus.emit("chat", "all", {})
+  m.advance(0)
+  t.ok(not visible(m, "sm_rail_chat_news"), "the chat is on screen")
+  mode(m, "quiet")
+  StickMUD.bus.emit("chat", "all", {})
+  m.advance(0)
+  t.ok(visible(m, "sm_rail_chat_news"))
+  t.has(m.widget("sm_rail_chat").tooltip, "something new")
+  m.click("sm_rail_chat")
+  m.advance(0)
+  t.ok(not visible(m, "sm_rail_chat_news"))
+  t.eq(m.widget("sm_rail_chat").tooltip, "Chat")
+  m.click("sm_rail_chat")
+  t.ok(not visible(m, "sm_rail_chat_news"), "seen is seen")
+end)
+
+t.test("the panels on screen are marked on the rail", function()
+  local m = window()
+  t.ok(visible(m, "sm_rail_map_on") and visible(m, "sm_rail_chat_on"))
+  t.ok(not visible(m, "sm_rail_room_on"))
+  m.click("sm_rail_room")
+  t.ok(visible(m, "sm_rail_room_on") and not visible(m, "sm_rail_map_on"))
+end)
+
+t.test("the rail stays inside a low window", function()
+  local m = window({ width = 1000, height = 420 }, function()
+    for id in pairs(titles) do
+      stand(id)
+    end
+  end)
+  local r = StickMUD.layout.r.rail
+  local below = 0
+  for _, widget in ipairs(m.widgets()) do
+    if widget.name:find("^sm_rail_%a+$") and widget.visible then
+      t.ok(widget.y >= below and widget.y + widget.h <= r.y + r.h, widget.name)
+    end
+  end
+end)
+
+-- ---- The speaker --------------------------------------------------------------------------------------------
+
+t.test("the speaker turns all sound off and on", function()
+  local m = window({}, function() stand("sound") end)
+  t.eq(StickMUD.sound.known, nil)
+  t.eq(m.widget("sm_rail_sound").tooltip, "Turn sound off. Right-click for more.")
+  m.click("sm_rail_sound")
+  t.eq(m.sent, { "media off" })
+  t.eq(StickMUD.sound.known, "off")
+  t.has(m.widget("sm_rail_sound_icon").style, "/sound_off-")
+  t.eq(m.widget("sm_rail_sound").tooltip, "Turn sound on. Right-click for more.")
+  m.click("sm_rail_sound")
+  t.eq(m.sent, { "media off", "media on" })
+  t.eq(StickMUD.sound.known, "on")
+  t.ok(not m.widget("sm_rail_sound_icon").style:find("sound_off", 1, true))
+  m.click("sm_rail_sound", "RightButton")
+  t.eq(#m.sent, 2)
+  t.eq(StickMUD.drawer.id, "sound")
+end)
+
+t.test("the speaker does not promise a panel that is not there", function()
+  local m = window()
+  t.eq(m.widget("sm_rail_sound").tooltip, "Turn sound off.")
+  m.click("sm_rail_sound", "RightButton")
+  t.eq(m.sent, {})
+end)
+
+t.test("sound that plays shows that sound is on", function()
+  local m = window()
+  local sound = StickMUD.sound
+  m.raise("sysMediaStarted", "intro.mp4", "/media", "video", "clip", "")
+  t.eq(sound.known, nil)
+  t.eq(sound.playing, {})
+  m.raise("sysMediaStarted", "rain.mp3", "/media", "music", "weather", "")
+  t.eq(sound.known, "on")
+  t.eq(sound.playing, { { key = "weather", name = "rain.mp3", type = "music" } })
+  m.raise("sysMediaStarted", "bell.wav", "/media", "sound", "", "")
+  t.eq(#sound.playing, 2)
+  m.raise("sysMediaFinished", "rain.mp3", "/media", "music", "other", "")
+  t.eq(#sound.playing, 2)
+  m.raise("sysMediaFinished", "rain.mp3", "/media", "music", "weather", "")
+  t.eq(#sound.playing, 1)
+end)
+
+t.test("the speaker hears what the player or an alias sends", function()
+  local m = window()
+  m.enter("main", "media off")
+  t.eq(StickMUD.sound.known, "off")
+  send("media on")
+  t.eq(StickMUD.sound.known, "on")
+  send(" MEDIA  off ")
+  t.eq(StickMUD.sound.known, "off")
+  send("say media on")
+  t.eq(StickMUD.sound.known, "off")
+  m.raise("sysMediaStarted", "bell.wav", "/media", "sound", "", "")
+  m.disconnect()
+  t.eq(StickMUD.sound.known, nil)
+  t.eq(StickMUD.sound.playing, {})
+  t.eq(m.widget("sm_rail_sound").tooltip, "Turn sound off.")
+end)
+
+-- ---- The strip ----------------------------------------------------------------------------------------------
+
+local function vitals(changes)
+  return t.copy({ hp = 312, maxhp = 400, sp = 205, maxsp = 260, fp = 181, maxfp = 190, nl = 1, enemy = "None",
+    enemyhealth = "0" }, changes)
+end
+
+local function plainText(widget)
+  return (widget.text:gsub("<[^>]*>", ""))
+end
+
+t.test("before any data the strip says so", function()
+  local m = window({ connected = false })
+  t.eq(plainText(m.widget("sm_strip_note")), "Not connected")
+  t.ok(visible(m, "sm_strip_note"))
+  t.ok(not visible(m, "sm_strip_health") and not visible(m, "sm_strip_enemy"))
+  m.connect()
+  m.receive("Char.Vitals", vitals())
+  m.advance(0)
+  t.ok(not visible(m, "sm_strip_note"))
+  t.eq(plainText(m.widget("sm_strip_health_value")), "312 / 400")
+  t.eq(plainText(m.widget("sm_strip_spell_value")), "205 / 260")
+  t.eq(plainText(m.widget("sm_strip_fatigue_value")), "181 / 190")
+  m.disconnect()
+  m.advance(0)
+  t.ok(visible(m, "sm_strip_note") and not visible(m, "sm_strip_health"))
+end)
+
+t.test("a gauge fills by what is left", function()
+  local m = window()
+  m.receive("Char.Vitals", vitals({ hp = 100 }))
+  m.advance(0)
+  local track, fill = m.widget("sm_strip_health_track"), m.widget("sm_strip_health_fill")
+  t.eq(track.h, 9)
+  t.ok(math.abs(fill.w - track.w / 4) <= 1, fill.w .. " of " .. track.w)
+  m.receive("Char.Vitals", vitals({ hp = 500 }))
+  m.advance(0)
+  t.eq(m.widget("sm_strip_health_fill").w, track.w)
+  m.receive("Char.Vitals", vitals({ hp = -20 }))
+  m.advance(0)
+  t.ok(not visible(m, "sm_strip_health_fill"))
+  t.eq(plainText(m.widget("sm_strip_health_value")), "-20 / 400")
+end)
+
+t.test("the enemy shows while there is one, with a bar only when its health is known", function()
+  local m = window()
+  m.receive("Char.Vitals", vitals())
+  m.advance(0)
+  t.ok(not visible(m, "sm_strip_enemy"))
+  m.receive("Char.Vitals", vitals({ enemy = "Wraith & co", enemyhealth = "bad shape" }))
+  m.advance(0)
+  t.ok(visible(m, "sm_strip_enemy"))
+  t.eq(plainText(m.widget("sm_strip_enemy_label")), "Wraith &amp; co")
+  t.eq(plainText(m.widget("sm_strip_enemy_value")), "bad shape")
+  t.ok(not StickMUD.state.vitals.enemy.percent or visible(m, "sm_strip_enemy_fill"))
+  m.receive("Char.Vitals", vitals({ enemy = "Wraith", enemyhealth = "strangely calm" }))
+  m.advance(0)
+  t.eq(StickMUD.state.vitals.enemy.percent, nil)
+  t.ok(visible(m, "sm_strip_enemy_label") and not visible(m, "sm_strip_enemy_track"))
+end)
+
+local function buffs(count, ends)
+  local list = {}
+  for i = 1, count do
+    list[i] = { name = "ward " .. i, expires = ends and tostring(ends) or nil }
+  end
+  return list
+end
+
+local function effects(count, seconds)
+  local list = {}
+  for i = 1, count do
+    list[i] = { id = "e" .. i, name = "Ward " .. i, kind = i == 2 and "affliction" or "buff",
+      ends = seconds and StickMUD.timers.now() + seconds }
+  end
+  StickMUD.state.effects = list
+  StickMUD.bus.emit("effects")
+end
+
+t.test("what does not fit leaves the strip: effects beyond three, then the portrait", function()
+  local m = window({ width = 1000 })
+  m.receive("Char.Vitals", vitals())
+  effects(5)
+  m.advance(0)
+  local shown = 0
+  for i = 1, 5 do
+    shown = shown + (visible(m, "sm_strip_effect" .. i) and 1 or 0)
+  end
+  t.ok(shown <= 3 and shown >= 1)
+  t.eq(plainText(m.widget("sm_strip_more")), "+" .. 5 - shown)
+  t.ok(visible(m, "sm_strip_portrait"))
+  m.resize(640, 700)
+  m.advance(0)
+  t.ok(not visible(m, "sm_strip_portrait"))
+  local right = 0
+  for _, name in ipairs({ "health", "spell", "fatigue" }) do
+    local gauge = m.widget("sm_strip_" .. name)
+    t.ok(gauge.visible and gauge.w >= 96 and gauge.x >= right, name)
+    right = gauge.x + gauge.w
+  end
+  t.ok(right <= 640)
+end)
+
+t.test("the gauges write their numbers alike", function()
+  local m = window({ width = 1000 })
+  m.receive("Char.Vitals", vitals({ enemy = "Wraith" }))
+  effects(5, 65)
+  m.advance(0)
+  t.eq(plainText(m.widget("sm_strip_health_value")), "312")
+  t.eq(plainText(m.widget("sm_strip_spell_value")), "205")
+  t.eq(plainText(m.widget("sm_strip_fatigue_value")), "181")
+end)
+
+t.test("three effects and a count fit at 1000 when there is no enemy", function()
+  local m = window({ width = 1000 })
+  m.receive("Char.Vitals", vitals())
+  effects(5)
+  m.advance(0)
+  t.eq(plainText(m.widget("sm_strip_more")), "+2")
+end)
+
+t.test("effects count down once a second, and only while one has an end", function()
+  local m = window()
+  m.receive("Char.Vitals", vitals())
+  effects(2)
+  m.advance(0)
+  t.eq(changesDuring(m, function() m.advance(5) end), 0)
+  t.eq(StickMUD.timers.listeners.strip, nil)
+  effects(1, 65)
+  m.advance(0)
+  t.has(plainText(m.widget("sm_strip_effect1")), "1m 05s")
+  t.eq(changesDuring(m, function() m.advance(1) end), 1)
+  t.has(plainText(m.widget("sm_strip_effect1")), "1m 04s")
+  m.advance(70)
+  t.eq(plainText(m.widget("sm_strip_effect1")):gsub("%s+$", ""), "Ward 1")
+  t.eq(changesDuring(m, function() m.advance(5) end), 0)
+end)
+
+t.test("a bad effect differs from a good one by its sign and its words", function()
+  local m = window()
+  m.receive("Char.Vitals", vitals())
+  effects(2)
+  m.advance(0)
+  t.ok(m.widget("sm_strip_effect1_sign").style ~= m.widget("sm_strip_effect2_sign").style)
+  t.has(m.widget("sm_strip_effect2").accessibleName, "affliction")
+end)
+
+-- ---- Tabs and menus -----------------------------------------------------------------------------------------
+
+t.test("a tab brings its panel to the front, and the front tab looks different", function()
+  local m = window()
+  m.click("sm_sideTop_tab_room")
+  m.advance(0)
+  t.eq(StickMUD.panels.front("sideTop"), "room")
+  t.has(m.widget("sm_sideTop_tab_room").style, "font-weight: bold")
+  t.has(m.widget("sm_sideTop_tab_map").style, "font-weight: normal")
+  t.ok(visible(m, "sm_sideTop_tab_room_notch") and not visible(m, "sm_sideTop_tab_map_notch"))
+  t.has(m.widget("sm_sideTop_tab_room").accessibleName, "open")
+end)
+
+local function menu(m)
+  local texts, names = {}, {}
+  for i = 1, 20 do
+    local item = m.widget("sm_popup_item" .. i)
+    if item then
+      texts[i] = item.accessibleName
+      names[item.accessibleName] = item.name
+    end
+  end
+  return texts, names
+end
+
+t.test("a panel's menu moves it, hides it and sizes its text", function()
+  local m, made = window({}, function(made)
+    made.room.options = function() return { { text = "Show exits", onClick = function() end } } end
+  end)
+  m.click("sm_rail_room")
+  m.click("sm_sideTop_menu")
+  local texts, names = menu(m)
+  t.eq(texts, { "Show exits", "Move to bottom", "Smaller text", "Larger text", "Hide" })
+  m.click(names["Larger text"])
+  m.advance(0)
+  t.eq(made.room.textSize, 15)
+  t.eq(StickMUD.settings.get("textSize").room, 15)
+  t.ok(not m.widget("sm_popup"), "a menu closes with its choice")
+  m.click("sm_sideTop_menu")
+  m.click(select(2, menu(m))["Move to bottom"])
+  m.advance(0)
+  t.eq(StickMUD.panels.front("sideBottom"), "room")
+  t.ok(visible(m, "sm_panel_room"))
+  t.eq(StickMUD.panels.front("sideTop"), "map")
+  m.click("sm_sideBottom_menu")
+  m.click(select(2, menu(m))["Hide"])
+  m.advance(0)
+  t.eq(StickMUD.settings.get("hidden"), { room = true })
+  t.eq(StickMUD.panels.front("sideBottom"), "chat")
+  t.ok(not visible(m, "sm_panel_room"))
+  -- The rail still opens it, and its menu there puts it back.
+  m.click("sm_rail_room")
+  t.eq(StickMUD.drawer.id, "room")
+  m.click("sm_drawer_menu")
+  m.click(select(2, menu(m))["Put back"])
+  m.advance(0)
+  t.eq(StickMUD.panels.front("sideBottom"), "room")
+  t.ok(not visible(m, "sm_drawer"))
+end)
+
+t.test("a popup closes on Escape, on a click outside it, and when the window changes", function()
+  local m = window()
+  local commands = table.size(m.commands)
+  local function open()
+    m.click("sm_sideTop_menu")
+    t.ok(visible(m, "sm_over_card"))
+    local card = m.widget("sm_over_card")
+    t.ok(card.x >= 0 and card.y >= 0 and card.x + card.w <= 1440 and card.y + card.h <= 900)
+  end
+  open()
+  m.command("Escape")
+  t.ok(not m.widget("sm_popup"))
+  t.eq(table.size(m.commands), commands)
+  open()
+  m.click("sm_over_outside")
+  t.ok(not m.widget("sm_popup"))
+  open()
+  m.resize(1300, 900)
+  t.ok(not m.widget("sm_popup"))
+  open()
+  open()
+  m.click("sm_over_outside")
+  t.ok(not m.widget("sm_popup"), "one at a time")
+  t.eq(table.size(m.commands), commands, "the first one left its Escape behind")
+end)
+
+t.test("what a panel makes while a popup is open stays under the popup", function()
+  local m = window({}, function(made)
+    made.map.topics = { "room" }
+    made.map.draw = function(self, topic)
+      if topic then
+        StickMUD.parts.label(self.box, "late", { 0, 0, 50, 50 }, "sunk")
+      end
+    end
+  end)
+  m.click("sm_sideTop_menu")
+  StickMUD.bus.emit("room")
+  m.advance(0)
+  t.ok(m.widget("sm_popup_item1").z > m.widget("sm_over_card").z)
+  t.ok(m.widget("sm_over_outside").z > m.widget("sm_panel_map_late").z)
+end)
+
+t.test("a question runs its answer once, and Cancel does nothing", function()
+  local m = window()
+  local asked = 0
+  local function ask()
+    StickMUD.parts.confirm("Drop the <Lantern>?", "Drop it", function() asked = asked + 1 end)
+  end
+  ask()
+  t.has(m.widget("sm_popup_question").text, "&lt;Lantern&gt;")
+  m.click("sm_popup_no")
+  t.eq(asked, 0)
+  ask()
+  m.click("sm_popup_yes")
+  t.eq(asked, 1)
+  t.ok(not m.widget("sm_popup"))
+end)
+
+t.test("a panel alone in its place shows its own tabs there", function()
+  local m, made = window({}, function(made)
+    made.chat.tab = "all"
+    made.chat.tabs = function(self)
+      return { { id = "all", title = "All" }, { id = "tells", title = "Tells", badge = 3 } }, self.tab
+    end
+    made.chat.pickTab = function(self, id) self.tab = id end
+  end)
+  t.ok(not m.widget("sm_sideBottom_tab_chat"))
+  t.has(m.widget("sm_sideBottom_tab_tells").accessibleName, "3 new")
+  m.click("sm_sideBottom_tab_tells")
+  m.advance(0)
+  t.eq(made.chat.tab, "tells")
+  t.ok(visible(m, "sm_sideBottom_tab_tells_notch"))
+  -- With another panel beside it, its tabs take a row of their own.
+  local h = made.chat.h
+  StickMUD.panels.move("room", "sideBottom")
+  StickMUD.panels.show("chat")
+  m.advance(0)
+  t.ok(visible(m, "sm_sideBottom_tab_chat") and visible(m, "sm_sideBottom_own_tab_tells"))
+  t.eq(made.chat.h, h - 32)
+end)
+
+-- ---- Parts --------------------------------------------------------------------------------------------------
+
+t.test("text from the game cannot bring markup of its own", function()
+  t.mudlet{}
+  t.eq(StickMUD.parts.escape([[<b>"Rock" & 'Roll'</b>]]), "&lt;b&gt;&quot;Rock&quot; &amp; &#39;Roll&#39;&lt;/b&gt;")
+  t.eq(StickMUD.parts.escape(12), "12")
+  t.eq(StickMUD.parts.escape(nil), "")
+end)
+
+t.test("a tooltip reads as written, with the same words for a screen reader", function()
+  local m = t.mudlet{}
+  local box = Geyser.Container:new({ name = "sm_box", x = 0, y = 0, width = 100, height = 100 })
+  local label = StickMUD.parts.label(box, "a", { 0, 0, 10, 10 }, "text")
+  StickMUD.parts.tip(label, "Look at Orin")
+  t.eq(m.widget("sm_box_a").tooltip, "Look at Orin")
+  -- Without the tag Qt would show the entity itself.
+  StickMUD.parts.tip(label, "Look at Orin's <axe>")
+  t.eq(m.widget("sm_box_a").tooltip, "<qt>Look at Orin&#39;s &lt;axe&gt;</qt>")
+  t.eq(m.widget("sm_box_a").accessibleName, "Look at Orin's <axe>")
+  StickMUD.parts.tip(label, nil, "Orin")
+  t.eq({ m.widget("sm_box_a").tooltip or "", m.widget("sm_box_a").accessibleName }, { "", "Orin" })
+end)
+
+t.test("an icon is a file in the color of its token, written once", function()
+  local m = t.mudlet{}
+  local box = Geyser.Container:new({ name = "sm_box", x = 0, y = 0, width = 100, height = 100 })
+  local icon = StickMUD.parts.icon("map", box, { 0, 0, 21, 21 }, "dim")
+  local color = StickMUD.theme.color("dim"):sub(2)
+  local path = m.home .. "/StickMUD/icons/map-" .. color .. ".svg"
+  t.has(m.widget(icon.name).style, 'image: url("' .. path .. '")')
+  t.has(m.files[path], "#" .. color)
+  t.ok(not m.files[path]:find("#000[^%x]"))
+  m.files[path] = "kept"
+  StickMUD.parts.icon("map", box, { 30, 0, 21, 21 }, "dim")
+  t.eq(m.files[path], "kept")
+  icon.setToken("ink")
+  t.has(m.widget(icon.name).style, "map-" .. StickMUD.theme.color("ink"):sub(2))
+end)
+
+t.test("a switch shows its choice by more than color and tells of a new one", function()
+  local m = t.mudlet{}
+  local box = Geyser.Container:new({ name = "sm_box", x = 0, y = 0, width = 300, height = 100 })
+  local heard = {}
+  local switch = StickMUD.parts.switch(box, { 0, 0, 240, 28 }, { name = "Theme", value = "auto",
+    options = { { id = "auto", text = "Auto" }, { id = "day", text = "Day" } },
+    onChange = function(id) heard[#heard + 1] = id end })
+  t.eq(m.widget("sm_box_switch_auto").accessibleName, "Theme: Auto, chosen")
+  t.eq(m.widget("sm_box_switch_day").accessibleName, "Theme: Day")
+  t.has(m.widget("sm_box_switch_auto").style, "bold")
+  m.click("sm_box_switch_day")
+  m.click("sm_box_switch_day")
+  t.eq(heard, { "day" })
+  switch.set("auto")
+  t.eq(heard, { "day" })
+  t.eq(m.widget("sm_box_switch_auto").accessibleName, "Theme: Auto, chosen")
+end)
+
+t.test("a button has a name, and a main one a notch in the color of what it sits on", function()
+  local m = t.mudlet{}
+  local box = Geyser.Container:new({ name = "sm_box", x = 0, y = 0, width = 300, height = 100 })
+  local clicks = 0
+  StickMUD.parts.button(box, { 0, 0, 100, 30 }, { text = "Watch", tip = "Watch the video", main = true, id = "go",
+    surface = "field", onClick = function() clicks = clicks + 1 end })
+  m.click("sm_box_go")
+  m.click("sm_box_go", "RightButton")
+  t.eq(clicks, 1)
+  t.eq(m.widget("sm_box_go").accessibleName, "Watch the video")
+  local notch = m.widget("sm_box_go_notch").style
+  t.has(notch, "button_notch-" .. StickMUD.theme.color("fill"):sub(2))
+  t.has(notch, "background-color: " .. StickMUD.theme.color("field"))
+end)
+
+t.test("long words are cut and long texts are broken to a width", function()
+  t.mudlet{}
+  local parts = StickMUD.parts
+  t.eq(parts.shorten("short", 200, 14), "short")
+  local cut = parts.shorten("Überaus lange Rüstung", 70, 14)
+  t.has(cut, "…")
+  t.ok(parts.width(parts.escape(cut), 14) <= 70)
+  -- Never half of a letter that takes two bytes.
+  for i = 1, 21 do
+    t.ok(not parts.shorten("ÜÜÜÜÜÜÜÜÜÜ", i * 7, 14):find("\195…", 1, true), i)
+  end
+  local lines = parts.wrap("one two three four five six", 70, 14)
+  t.has(lines, "<br>")
+  for line in (lines .. "<br>"):gmatch("(.-)<br>") do
+    t.ok(parts.width(line, 14) <= 70, line)
+  end
+end)
+
+-- ---- Start, theme and stop ----------------------------------------------------------------------------------
+
+t.test("the theme follows the window and the place, or what the player chose", function()
+  local m = window()
+  local theme = StickMUD.theme
+  t.eq({ theme.mode, theme.accent }, { "night", "or" })
+  setBackgroundColor("main", 247, 247, 244)
+  m.advance(30)
+  t.eq(theme.mode, "day")
+  StickMUD.state.room.realm = "fire"
+  StickMUD.bus.emit("room")
+  t.eq(theme.accent, "fire")
+  StickMUD.settings.set("theme", "night")
+  StickMUD.settings.set("accent", "water")
+  t.eq({ theme.mode, theme.accent }, { "night", "water" })
+  t.has(m.widget("sm_rail_back").style, theme.color("raised"))
+end)
+
+t.test("a new theme reaches every widget, also a hidden one", function()
+  local m = window()
+  mode(m, "quiet")
+  local night = StickMUD.theme.color("raised")
+  local before = {}
+  for _, widget in ipairs(sm(m)) do
+    before[widget.name] = widget.style
+  end
+  StickMUD.theme.set{ mode = "day" }
+  m.advance(0)
+  for _, widget in ipairs(sm(m)) do
+    t.ok(not (widget.style or ""):lower():find(night, 1, true), widget.name)
+  end
+  t.has(m.profileStyle(), StickMUD.theme.color("sunk"))
+end)
+
+t.test("starting twice makes nothing twice, and stopping twice leaves nothing", function()
+  local m = t.mudlet{}
+  setBorderSizes(0, 12, 8, 0)
+  local handlers, timers = m.handlerCount(), m.timerCount()
+  stand("map", { build = function(_, box) StickMUD.parts.list(box, { rowHeight = 30 }) end })
+  stand("sound")
+  m.start()
+  m.advance(0)
+  local count, running, ticking = #sm(m), m.handlerCount(), m.timerCount()
+  m.start()
+  m.advance(0)
+  t.eq({ #sm(m), m.handlerCount(), m.timerCount() }, { count, running, ticking })
+  t.eq(table.size(m.commands), 3)
+  m.receive("Char.Vitals", fixtures["Char.Vitals"])
+  effects(2, 60)
+  m.click("sm_rail_sound", "RightButton")
+  m.click("sm_sideTop_menu")
+  StickMUD.app.stop()
+  StickMUD.app.stop()
+  t.eq(sm(m), {})
+  t.eq(m.widgets(), {})
+  t.eq({ m.handlerCount(), m.timerCount(), table.size(m.commands) }, { handlers, timers, 0 })
+  t.eq({ m.borders().right, m.borders().bottom }, { 12, 8 })
+  t.eq(m.main().wrap, 100)
+  t.eq(m.profileStyle(), "")
+  m.enter("main", "gui layout quiet")
+  StickMUD.bus.emit("vitals")
+  m.resize(1200, 800)
+  m.advance(60)
+  t.eq(sm(m), {})
+  m.start()
+  m.advance(0)
+  t.eq(#sm(m) > 5, true)
+end)
+
+t.test("Mudlet's own events start and stop it", function()
+  local m = t.mudlet{}
+  stand("map")
+  m.raise("sysInstallPackage", "Other", "/x")
+  t.eq(sm(m), {})
+  m.raise("sysLoadEvent")
+  t.ok(m.widget("sm_rail"))
+  m.raise("sysUninstallPackage", "Other")
+  t.ok(m.widget("sm_rail"))
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq(sm(m), {})
+  m.raise("sysInstallPackage", "StickMUD", "/x")
+  t.ok(m.widget("sm_rail"))
+end)
+
+t.test("a choice reaches the file when the GUI stops", function()
+  local m = window()
+  m.click("sm_rail_mark")
+  StickMUD.app.stop()
+  local saved = {}
+  table.load(StickMUD.settings.path(), saved)
+  t.eq(saved.mode, "full")
+end)
+
+t.test("the version is written in one place", function()
+  t.mudlet{}
+  t.eq(StickMUD.app.version, "135")
+end)
+
+t.test("no global but one", function()
+  local before = t.globals()
+  window()
+  local new = t.newGlobals(before)
+  t.eq(new, { "StickMUD" })
+end)

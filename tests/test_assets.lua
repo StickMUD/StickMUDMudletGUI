@@ -3,7 +3,7 @@ local t = require("harness")
 local root = arg[0]:match("^(.*)[/\\]tests[/\\][^/\\]*$") or "."
 
 local icons = [[
-  mark map chat character effects bag players skills events sound sound_off help heart gear
+  mark map room chat character effects bag players skills events sound sound_off help heart gear
   fire water earth wind spirit gold
   guild shop pub post bank trainer quest
   amulet armour belt boots bracers cloak girdle gloves helmet leggings mask necklace ring ring2 shield shoulders
@@ -14,7 +14,7 @@ local icons = [[
   level rank grave boom monster snowflake egg clover flag parcel
   play pause stop volume close menu more left right check search person creature
 ]]
-local shapes = "tab_notch button_notch"
+local shapes = "tab_notch button_notch bad"
 
 -- As the game's race.h spells them.
 local races = {
@@ -111,7 +111,7 @@ t.test("every icon has a drawing Qt can show, in the one color a tint replaces",
     checkDrawing(name, read(StickMUD.parts.iconPath(name)))
     wanted[#wanted + 1] = name
   end
-  t.eq(#wanted, 99)
+  t.eq(#wanted, 101)
   local there = {}
   for _, path in ipairs(lines('ls "' .. root .. '/src/resources/icons"')) do
     there[#there + 1] = path:match("^(.*)%.svg$") or path
@@ -210,7 +210,8 @@ t.test("every icon a script names exists", function()
   local seen = 0
   for _, path in ipairs(lines('find "' .. root .. '/src/scripts" -name "*.lua"')) do
     local script = read(path)
-    for _, call in ipairs({ 'icon%("([^"]+)"', 'iconPath%("([^"]+)"' }) do
+    for _, call in ipairs({ 'icon%("([^"]+)"', 'iconPath%("([^"]+)"', 'tinted%("([^"]+)"', 'notch%("([^"]+)"',
+      'icon = "([^"]+)"' }) do
       for name in script:gmatch(call) do
         seen = seen + 1
         read(StickMUD.parts.iconPath(name))

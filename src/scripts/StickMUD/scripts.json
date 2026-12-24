@@ -38,5 +38,50 @@
            "isActive": "yes",
            "isFolder": "no",
            "name": "Parts Basic"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts List"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts Tabs"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts Popup"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Sound"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Panels"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Frame Drawer"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Frame Rail"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Frame Strip"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "App Main"
     }
 ]

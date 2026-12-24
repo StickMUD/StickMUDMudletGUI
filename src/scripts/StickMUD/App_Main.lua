@@ -1,0 +1,150 @@
+StickMUD.app = StickMUD.app or { handlers = {}, commands = {} }
+
+local app = StickMUD.app
+local bus, drawer, layout, panels, parts, rail = StickMUD.bus, StickMUD.drawer, StickMUD.layout, StickMUD.panels,
+  StickMUD.parts, StickMUD.rail
+local settings, sound, state, strip, theme, timers = StickMUD.settings, StickMUD.sound, StickMUD.state, StickMUD.strip,
+  StickMUD.theme, StickMUD.timers
+
+app.version = "135"
+
+local modes = { { "quiet", "Quiet layout" }, { "balanced", "Balanced layout" }, { "full", "Full layout" } }
+
+local function chooseTheme()
+  local accent = settings.get("accent")
+  theme.set{
+    mode = theme.resolve(settings.get("theme"), { getBackgroundColor("main") }),
+    accent = accent == "auto" and (state.room.realm or "or") or accent,
+  }
+end
+
+-- With no mode it takes the next one. The mark, the alias and Mudlet's menu all end here.
+function app.setMode(mode)
+  if not app.running then
+    return
+  end
+  if mode then
+    layout.setMode(mode)
+  else
+    layout.nextMode()
+  end
+  local small = rail.tooSmall()
+  if small then
+    echo("main", "\n" .. small .. "\n")
+  end
+end
+
+local function addCommands()
+  if type(addCommand) ~= "function" then
+    return
+  end
+  for _, mode in ipairs(modes) do
+    local id = addCommand({ name = mode[2], menuPath = "StickMUD", surfaces = "menu" })
+    if id then
+      app.commands[id] = mode[1]
+    end
+  end
+end
+
+local function deleteWidgets()
+  local ours = {}
+  for name, widget in pairs(Geyser.windowList) do
+    if name:find("^sm_") then
+      ours[#ours + 1] = widget
+    end
+  end
+  for _, widget in ipairs(ours) do
+    widget:delete()
+  end
+end
+
+function app.start()
+  app.stop()
+  app.running = true
+  settings.load()
+  chooseTheme()
+  state.start()
+  sound.start()
+  bus.on("theme", "app", function()
+    parts.redress()
+    parts.styleScrolls()
+  end)
+  bus.on("room", "app", chooseTheme)
+  bus.on("settings", "app", function(key)
+    if key == "theme" or key == "accent" then
+      chooseTheme()
+    end
+  end)
+  bus.on("layout", "app", parts.closePopup)
+  rail.start(app.setMode)
+  strip.start()
+  layout.start()
+  panels.start()
+  rail.draw()
+  strip.draw()
+  addCommands()
+
+  for event, fn in pairs({
+    sysWindowResizeEvent = chooseTheme,
+    sysCommandClicked = function(_, id)
+      if app.commands[id] then
+        app.setMode(app.commands[id])
+      end
+    end,
+  }) do
+    app.handlers[#app.handlers + 1] = registerAnonymousEventHandler(event, fn)
+  end
+  -- Mudlet has no event for a new background color.
+  local passed = 0
+  timers.every("app", function()
+    passed = passed + 1
+    if passed % 30 == 0 then
+      chooseTheme()
+    end
+  end)
+end
+
+function app.stop()
+  if not app.running then
+    return
+  end
+  app.running = false
+  for _, id in ipairs(app.handlers) do
+    killAnonymousEventHandler(id)
+  end
+  for id in pairs(app.commands) do
+    removeCommand(id)
+  end
+  app.handlers, app.commands = {}, {}
+  bus.off("app")
+  timers.stop("app")
+  drawer.id = nil
+  parts.closePopup()
+  panels.stop()
+  rail.stop()
+  strip.stop()
+  sound.stop()
+  state.stop()
+  layout.stop()
+  settings.flush()
+  deleteWidgets()
+  setProfileStyleSheet("")
+end
+
+-- Kept for as long as the package is installed, so running this script again must not add them again.
+for _, id in ipairs(app.lifecycle or {}) do
+  killAnonymousEventHandler(id)
+end
+app.lifecycle = {
+  registerAnonymousEventHandler("sysLoadEvent", function() app.start() end),
+  registerAnonymousEventHandler("sysInstallPackage", function(_, name)
+    if name == "StickMUD" then
+      app.start()
+    end
+  end),
+  registerAnonymousEventHandler("sysUninstallPackage", function(_, name)
+    if name == "StickMUD" then
+      app.stop()
+    end
+  end),
+}

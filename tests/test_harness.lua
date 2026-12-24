@@ -344,9 +344,9 @@ end)
 
 t.test("borders raise a resize with what is left, and a killed handler stays quiet", function()
   local m = t.mudlet{ width = 1000, height = 800 }
-  local got = {}
+  local got, before = {}, m.handlerCount()
   local id = registerAnonymousEventHandler("sysWindowResizeEvent", function(_, w, h, name) got[#got + 1] = { w, h, name } end)
-  t.eq(m.handlerCount(), 1)
+  t.eq(m.handlerCount(), before + 1)
   setBorderSizes(10, 300, 54, 46)
   setBorderSizes(10, 300, 54, 46)
   t.eq(m.borders(), { top = 10, right = 300, bottom = 54, left = 46 })
@@ -354,7 +354,7 @@ t.test("borders raise a resize with what is left, and a killed handler stays qui
   t.eq(getColumnCount("main"), 80)
   killAnonymousEventHandler(id)
   m.resize(500, 500)
-  t.eq({ #got, m.handlerCount() }, { 1, 0 })
+  t.eq({ #got, m.handlerCount() }, { 1, before })
 end)
 
 t.test("send, sendGMCP and openUrl are kept, and nothing goes out when not connected", function()
@@ -503,4 +503,45 @@ t.test("table.save hands back a failed write or close, as Mudlet's does", functi
     end
     t.eq({ table.save(t.home .. "/kept.lua", {}) }, { nil, "disk full" })
   end
+end)
+
+t.test("patterns match as Perl's do", function()
+  local match = require("regex").match
+  local layout = "^gui layout(?: (quiet|balanced|full))?$"
+  t.eq(match(layout, "gui layout"), { "gui layout", "" })
+  t.eq(match(layout, "gui layout full"), { "gui layout full", "full" })
+  t.eq(match(layout, "gui layout fuller"), nil)
+  t.eq(match(layout, "say gui layout"), nil)
+  t.eq(match("(a+)(b*)c", "xaabbc"), { "aabbc", "aa", "bb" })
+  t.eq(match("^(\\w+) (\\d+)\\.$", "gold 12."), { "gold 12.", "gold", "12" })
+  t.eq(match("[^a-c]+$", "abcxyz"), { "xyz" })
+  t.eq(match("^(a|ab)c$", "abc"), { "abc", "ab" })
+  t.ok(not pcall(match, "a{2}", "aa"), "what the stand-in does not know must not pass for a mismatch")
+end)
+
+t.test("what is typed goes through the aliases, and what an alias does not take goes to the game", function()
+  local m = t.mudlet{}
+  local seen = {}
+  StickMUD.app.setMode = function(mode) seen[#seen + 1] = mode or "next" end
+  m.enter("main", "gui layout full")
+  expandAlias("gui layout")
+  m.enter("main", "north")
+  send("gui layout")
+  t.eq(seen, { "full", "next" })
+  t.eq(m.sent, { "north", "gui layout" })
+end)
+
+t.test("a label's size grows with its text, a command is picked by its name or shortcut", function()
+  local m = t.mudlet{}
+  local label = Geyser.Label:new({ name = "a", x = 0, y = 0, width = 10, height = 10 })
+  label:rawEcho('<div style="font-size: 20px;"><b>four</b><br>&lt;</div>')
+  t.eq({ getLabelSizeHint("a") }, { 48, 56 })
+  local heard
+  registerAnonymousEventHandler("sysCommandClicked", function(_, id) heard = id end)
+  local id = addCommand({ name = "Close", shortcut = "Escape" })
+  m.command("Escape")
+  t.eq(heard, id)
+  heard = nil
+  m.command("Close")
+  t.eq(heard, id)
 end)

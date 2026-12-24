@@ -1,6 +1,7 @@
 -- The logic tests' tools, and a pretend Mudlet to run the package in. Nothing here needs Mudlet.
--- mudlet.lua holds the Mudlet functions, geyser.lua the widgets, json.lua what yajl does.
+-- mudlet.lua holds the Mudlet functions, geyser.lua the widgets, json.lua what yajl does, regex.lua what PCRE does.
 local json = require("json")
+local regex = require("regex")
 local installMudlet = require("mudlet")
 local installGeyser = require("geyser")
 
@@ -45,7 +46,7 @@ end
 -- The pretend Mudlets the running test has made so far.
 local worlds = {}
 -- Names the stand-ins add, so that newGlobals reports only what the scripts added.
-local standIns = {}
+local standIns = { matches = true, command = true }
 
 function t.globals()
   local names = {}
@@ -241,6 +242,27 @@ local function loadScripts()
       assert(loadstring(text, "@" .. path))()
     end
   end
+end
+
+-- The package's aliases, in their order: { regex = , fn = }. A script gets the global table `matches`.
+local function loadAliases()
+  local aliases = {}
+  for _, alias in ipairs(json.decode(readFile("src/aliases/aliases.json") or "[]")) do
+    for key in pairs(alias) do
+      if not ({ name = 1, isActive = 1, isFolder = 1, regex = 1, command = 1, script = 1 })[key] then
+        error("aliases.json: the harness does not know '" .. key .. "' of " .. tostring(alias.name), 0)
+      end
+    end
+    if alias.isFolder == "yes" or (alias.command or "") ~= "" then
+      error("aliases.json: the harness knows neither folders nor commands, as in " .. alias.name, 0)
+    end
+    if alias.isActive ~= "no" then
+      local path = "src/aliases/" .. alias.name:gsub(" ", "_") .. ".lua"
+      local text = readFile(path) or alias.script or error(path .. " missing", 0)
+      aliases[#aliases + 1] = { regex = alias.regex, fn = assert(loadstring(text, "@" .. path)) }
+    end
+  end
+  return aliases
 end
 
 -- ---- The pretend Mudlet -------------------------------------------------------------------------------------
@@ -476,6 +498,10 @@ function t.mudlet(options)
     return #world.handlers
   end
 
+  function m.profileStyle()
+    return world.profileStyle or ""
+  end
+
   function m.timerCount()
     return table.size(world.timers)
   end
@@ -564,10 +590,26 @@ function t.mudlet(options)
     end
   end
 
+  -- What is typed goes through the aliases, and to the game when none of them takes it.
+  function world.typed(text)
+    local taken = false
+    for _, alias in ipairs(world.aliases) do
+      local found = regex.match(alias.regex, text)
+      if found then
+        taken = true
+        matches, command = found, text
+        guarded(alias.fn)
+      end
+    end
+    if not taken then
+      send(text)
+    end
+  end
+
   -- Types a text into a command line and presses Enter. "main" is the game's.
   function m.enter(name, text)
     if name == "main" then
-      return send(text)
+      return world.typed(text)
     end
     local widget = target("enter", name)
     if widget.kind ~= "commandline" or not widget.callbacks.enter then
@@ -577,7 +619,18 @@ function t.mudlet(options)
     guarded(widget.callbacks.enter, text)
   end
 
+  -- Picks a command that addCommand added, or presses its shortcut.
+  function m.command(name)
+    for id, command in pairs(world.commands) do
+      if command.name == name or command.shortcut == name then
+        return world.raise("sysCommandClicked", id)
+      end
+    end
+    error("m.command: there is no command '" .. tostring(name) .. "'", 2)
+  end
+
   loadScripts()
+  world.aliases = loadAliases()
   return m
 end
 

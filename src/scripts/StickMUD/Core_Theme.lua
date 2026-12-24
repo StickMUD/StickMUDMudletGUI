@@ -95,28 +95,33 @@ end
 local c = theme.color
 
 local function tooltip()
-  return string.format('QToolTip{background-color: %s; color: %s; border: 1px solid %s; padding: 4px; font-family: "%s";}',
+  return string.format(
+    'QToolTip{background-color: %s; color: %s; border: 1px solid %s; padding: 4px; font-family: "%s";}',
     c("raised"), c("ink"), c("ink"), fonts.text)
 end
 
 -- A label's tooltip takes the label's sheet, so each label style names its selector and brings the tooltip's.
+-- A label with a border would else move its text to the right by an indent of its own.
 local function label(background, color, more, role)
-  return string.format('QLabel{background-color: %s; color: %s; font-family: "%s"; %s}', background, color,
-    fonts[role or "text"], more or "border: none;") .. tooltip()
+  return string.format(
+    'QLabel{background-color: %s; color: %s; font-family: "%s"; qproperty-indent: 0; %s}',
+    background, color, fonts[role or "text"], more or "border: none;") .. tooltip()
 end
 
-local function tab(color, weight, bar)
-  return label(c("raised"), color, string.format("border: none; border-bottom: 3px solid %s; font-weight: %s;",
-    bar, weight))
+local function hover(sheet, declarations)
+  return sheet .. string.format("QLabel:hover{%s}", declarations)
+end
+
+local function framed(token, sides)
+  return string.format("border: none; border-%s: 1px solid %s;", sides, c(token))
 end
 
 local function row(background)
-  return label(background, c("ink"), string.format("border: none; border-bottom: 1px solid %s;", c("line")))
+  return label(background, c("ink"), framed("line", "bottom"))
 end
 
--- Bare declarations: Geyser.Gauge reads the margin, border and padding out of the back sheet.
-local function filled(background, more)
-  return string.format("background-color: %s; %s", background, more or "border: none;")
+local function picture(background, path, border)
+  return label(background, c("ink"), string.format('%s image: url("%s");', border or "border: none;", path))
 end
 
 local styles = {
@@ -125,26 +130,60 @@ local styles = {
   sunk = function() return label(c("sunk"), c("ink")) end,
   text = function() return label("transparent", c("ink")) end,
   dim = function() return label("transparent", c("dim")) end,
+  mono = function() return label("transparent", c("ink"), nil, "mono") end,
   heading = function() return label("transparent", c("ink"), "border: none; font-weight: 600;", "display") end,
-  tab = function() return tab(c("dim"), "normal", "transparent") end,
-  tab_on = function() return tab(c("ink"), "bold", c("tint")) end,
-  button = function()
-    return label(c("raised"), c("ink"), string.format("border: 1px solid %s;", c("line")))
+  block = function(token) return label(c(token), c("ink")) end,
+  icon = function(path) return picture("transparent", path) end,
+  -- The end of a pennant: the picture is what is left of the banner, the background what lies behind it.
+  notch = function(detail) return picture(c(detail.surface), detail.path) end,
+  -- By day the paper is so close to the page that only a line shows where the tile ends.
+  portrait = function(path)
+    local border = c(theme.mode == "day" and "line" or "paper")
+    return picture(c("paper"), path, string.format("border: 1px solid %s;", border))
   end,
-  button_main = function() return label(c("fill"), c("on"), "border: none; font-weight: bold;") end,
+  slot = function() return label(c("field"), c("ink"), framed("line", "left")) end,
+  rail = function() return label(c("raised"), c("ink"), framed("line", "left")) end,
+  strip = function() return label(c("raised"), c("ink"), framed("line", "top")) end,
+  popup = function() return label(c("raised"), c("ink"), string.format("border: 1px solid %s;", c("dim"))) end,
+  tab = function()
+    return hover(label("transparent", c("dim"), "border: none; font-weight: normal;"),
+      string.format("color: %s;", c("ink")))
+  end,
+  tab_on = function() return label(c("fill"), c("on"), "border: none; font-weight: bold;") end,
+  badge = function() return label(c("fire_fill"), c("fire_on"), "border: none; font-weight: bold;", "mono") end,
+  spot = function()
+    return hover(label("transparent", c("ink")), string.format("background-color: %s;", c("sunk")))
+  end,
+  chip = function() return label("transparent", c("ink"), string.format("border: 1px solid %s;", c("line"))) end,
+  button = function()
+    return hover(label(c("raised"), c("ink"), string.format("border: 1px solid %s;", c("line"))),
+      string.format("border-color: %s;", c("ink")))
+  end,
+  button_main = function()
+    return hover(label(c("fill"), c("on"), string.format("border: 1px solid %s; font-weight: bold;", c("fill"))),
+      string.format("border-color: %s;", c("on")))
+  end,
+  choice = function()
+    return hover(label("transparent", c("ink"), string.format("border: 1px solid %s; font-weight: normal;", c("line"))),
+      string.format("border-color: %s;", c("ink")))
+  end,
+  choice_on = function()
+    return label(c("ink"), c("field"), string.format("border: 1px solid %s; font-weight: bold;", c("ink")))
+  end,
   row = function() return row("transparent") end,
-  row_hover = function() return row(c("sunk")) end,
-  gauge_back = function() return filled(c("sunk"), string.format("border: 1px solid %s;", c("line"))) end,
-  gauge_hp = function() return filled(c("fire_fill")) end,
-  gauge_sp = function() return filled(c("water_fill")) end,
-  gauge_fp = function() return filled(c("earth_fill")) end,
-  gauge_enemy = function() return filled(c("spirit_fill")) end,
+  row_link = function() return hover(row("transparent"), string.format("background-color: %s;", c("sunk"))) end,
   tooltip = tooltip,
+  -- For setProfileStyleSheet: only the scroll boxes whose names are ours, not the player's scroll bars.
   scroll = function()
-    return string.format("QScrollBar:vertical{background: %s; width: 12px; margin: 0px; border: none;}"
-      .. "QScrollBar::handle:vertical{background: %s; min-height: 24px;}"
-      .. "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical{height: 0px;}"
-      .. "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical{background: none;}", c("sunk"), c("dim"))
+    local box = 'QScrollArea[objectName^="sm_"]'
+    local bar = box .. " QScrollBar"
+    return string.format("%s{background: %s; border: none;}", box, c("field"))
+      -- Without this Qt paints what the rows leave free in its own grey.
+      .. string.format("%s > QWidget > QWidget{background: transparent;}", box)
+      .. string.format("%s:vertical{background: %s; width: 12px; margin: 0px; border: none;}", bar, c("sunk"))
+      .. string.format("%s::handle:vertical{background: %s; min-height: 24px; margin: 0px 3px;}", bar, c("dim"))
+      .. string.format("%s::add-line:vertical, %s::sub-line:vertical{height: 0px;}", bar, bar)
+      .. string.format("%s::add-page:vertical, %s::sub-page:vertical{background: none;}", bar, bar)
   end,
   input = function()
     return string.format('QPlainTextEdit{background-color: %s; color: %s; border: 2px solid %s; font-family: "%s";}'
@@ -152,7 +191,9 @@ local styles = {
   end,
 }
 
-function theme.css(kind)
+-- The detail is a color's token for "block", a picture's path for "icon" and "portrait", and both for "notch":
+-- { path =, surface = }.
+function theme.css(kind, detail)
   local style = styles[kind] or unknown("style", kind)
-  return style()
+  return style(detail)
 end
