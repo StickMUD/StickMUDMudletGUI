@@ -75,7 +75,8 @@ local function setState(state)
   end
 end
 
--- While the window matches, any color in it but the one we left there is the player's new choice, and ends that.
+-- While the window matches, any color in it but the one we left there is the player's new choice, and ends that. A
+-- choice made while it does not match is recorded as well, or a start would bring the one before it back.
 local function follow()
   local now = window()
   if match.last and not same(now, match.last) then
@@ -85,6 +86,8 @@ local function follow()
   elseif not match.last and settings.get("matchGame") then
     match.last = now
     record(isOurs(now) and recorded() or now)
+  elseif not match.last and recorded() and not same(now, recorded()) then
+    record(now, true)
   end
 end
 

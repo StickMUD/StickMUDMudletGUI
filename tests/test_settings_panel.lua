@@ -743,6 +743,23 @@ t.test("match: after Off a color that the player picks is theirs, and the next O
   t.eq(background(m), field("night"))
 end)
 
+t.test("match: a color that is by chance ours, picked after Off, is there after a restart too", function()
+  local m = matchedAndSaved()
+  press(m, "settings", matchOff)
+  setBackgroundColor("main", unpack(field("night")))
+  m.advance(31)
+  m = crash(m, field("night"))
+  t.eq({ background(m), get("matchGame") }, { field("night"), false })
+end)
+
+t.test("match: after Off a new color is not lost when Mudlet ends without saving the profile", function()
+  local m = matchedAndSaved()
+  press(m, "settings", matchOff)
+  setBackgroundColor("main", 0, 60, 0)
+  m.advance(31)
+  onAndOff(crash(m, field("night")), { 0, 60, 0 })
+end)
+
 t.test("match: a color picked while the GUI was gone is the player's own when it comes back", function()
   local m = matchedAndSaved()
   StickMUD.app.stop()

@@ -423,9 +423,11 @@ function panels.arrange()
     drawer.id, panels.under = guest, drawer.id
   end
   local wanted, opened = {}, drawer.id
-  if opened and (place(opened) or not there(opened)) then
+  if opened and place(opened) then
     drawer.id = nil
     panels.show(opened)
+  elseif opened and not there(opened) then
+    drawer.id = nil
   end
   if drawer.id then
     wanted[drawer.id] = true

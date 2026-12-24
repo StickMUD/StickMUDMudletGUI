@@ -606,6 +606,22 @@ t.test("a drawer closes when its panel gets a place of its own", function()
   t.ok(panel.visible and panel.x >= slot.x and panel.x + panel.w <= slot.x + slot.w and panel.y > slot.y)
 end)
 
+t.test("a drawer's panel that is gone leaves the drawer, and one that the player hid stays hidden", function()
+  local here = true
+  local m = window({}, function(made)
+    made.room.available = function() return here end
+  end)
+  StickMUD.panels.hide("room")
+  StickMUD.panels.open("room")
+  m.advance(0)
+  t.eq(StickMUD.drawer.id, "room")
+  here = false
+  StickMUD.panels.arrange()
+  m.advance(0)
+  t.eq({ StickMUD.drawer.id, visible(m, "sm_drawer") }, { nil, false })
+  t.eq(StickMUD.settings.get("hidden"), { room = true })
+end)
+
 t.test("every rail icon has a tooltip and the same accessible name", function()
   local m = window()
   local seen = 0
