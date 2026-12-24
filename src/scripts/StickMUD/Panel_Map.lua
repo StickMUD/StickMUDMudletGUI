@@ -322,10 +322,11 @@ function panel:draw()
 end
 
 -- Mudlet's own answer to its Map button is a second window that takes the map away from the panel. It forgets this
--- choice with the session.
-function map.start()
+-- choice with the session. After a profile reset it still has ours, but no handler is left for it.
+function map.start(afterReset)
   map.stop()
-  if getConfig("mapperButton") == "default" and setConfig("mapperButton", "scripted") then
+  local button = getConfig("mapperButton")
+  if button == "scripted" and afterReset or button == "default" and setConfig("mapperButton", "scripted") then
     map.handler = registerAnonymousEventHandler("sysMapperButtonAction", function() panels.open("map") end)
   end
 end
@@ -336,7 +337,9 @@ function map.stop()
   if map.handler then
     killAnonymousEventHandler(map.handler)
     map.handler = nil
-    setConfig("mapperButton", "default")
+    if getConfig("mapperButton") == "scripted" then
+      setConfig("mapperButton", "default")
+    end
   end
   map.wanted, map.lost = nil, nil
   if map.widget then

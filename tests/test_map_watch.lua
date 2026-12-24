@@ -325,6 +325,28 @@ t.test("what another package made of the Map button stays", function()
   end
 end)
 
+-- resetProfile() drops every handler and starts the scripts again, but keeps what was chosen for the button.
+t.test("after a profile reset the Map button is still ours, and Mudlet's again after the GUI", function()
+  local m = t.mudlet{}
+  stand("room", "Room")
+  setConfig("mapperButton", "scripted")
+  m.raise("sysLoadEvent", false)
+  m.advance(0)
+  StickMUD.panels.show("room")
+  m.pressMapButton()
+  m.advance(0)
+  t.eq(front(), "map")
+  StickMUD.app.stop()
+  t.eq(getConfig("mapperButton"), "default")
+end)
+
+t.test("what another package makes of the Map button while the GUI runs stays after it", function()
+  window()
+  setConfig("mapperButton", "disabled")
+  StickMUD.app.stop()
+  t.eq(getConfig("mapperButton"), "disabled")
+end)
+
 t.test("a map that Mudlet's button opened before the GUI came is not left dead without a word", function()
   local m = t.mudlet{}
   m.mapRooms(7)

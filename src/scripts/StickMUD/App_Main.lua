@@ -63,7 +63,7 @@ local function deleteWidgets()
   end
 end
 
-function app.start()
+function app.start(afterReset)
   app.stop()
   app.running = true
   settings.load()
@@ -85,7 +85,7 @@ function app.start()
   strip.start()
   layout.start()
   watch.start()
-  map.start()
+  map.start(afterReset)
   panels.start()
   moments.start()
   rail.draw()
@@ -154,7 +154,8 @@ end
 
 endLifecycle()
 app.lifecycle = {
-  registerAnonymousEventHandler("sysLoadEvent", function() app.start() end),
+  -- Mudlet says false after resetProfile(), and true when it has opened the profile.
+  registerAnonymousEventHandler("sysLoadEvent", function(_, opened) app.start(opened == false) end),
   registerAnonymousEventHandler("sysInstallPackage", function(_, name)
     if name == "StickMUD" then
       app.start()
