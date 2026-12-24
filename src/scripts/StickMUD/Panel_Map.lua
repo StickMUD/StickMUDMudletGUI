@@ -28,8 +28,8 @@ local function coloredAs(ground, lines)
     and string.format("#%02x%02x%02x", r2, g2, b2) == lines
 end
 
--- Mudlet saves these with the profile. Only its own two colors are replaced, never any that the player chose, so
--- there is nothing to remember: ours always give way to Mudlet's.
+-- Mudlet saves these with the profile. Only the two that Mudlet itself gives a map, or ours of the other theme, are
+-- replaced, never any that the player chose. So there is nothing to remember: ours always give way to Mudlet's.
 local function paint(ground, lines)
   if coloredAs(ground, lines) then
     return

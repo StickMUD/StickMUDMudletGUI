@@ -1,4 +1,5 @@
--- The one file that reads gmcp. What it hands out is replaced, never changed, so a panel may keep it.
+-- The one file that reads gmcp. What it hands out is replaced, never changed, so a panel may keep it. Only the lists of
+-- the chat grow in place.
 StickMUD.state = StickMUD.state or { handlers = {} }
 
 local state = StickMUD.state
@@ -134,7 +135,7 @@ end
 
 local function empty()
   return {
-    -- The subjects that the game has said something about: effects, players, training and gains.
+    -- The subjects that the game has said something about: effects, players, events, training and gains.
     told = {},
     vitals = {},
     status = { conditions = {}, equipment = {} },
@@ -318,7 +319,7 @@ on["Char.Status"] = function(body)
   local newGuild = state.statusSeen and status.guild ~= state.status.guild
   state.statusSeen = true
   publish("status", status)
-  -- The game sends these two only at login, on declaration or on request.
+  -- The game sends these two only at login, on declaration or on request, and the guild's help on joining it as well.
   if newGuild then
     publish("guildHelp", {}, "help")
     sendGMCP("Comm.Channel.List")
@@ -813,7 +814,8 @@ local function tabFor(channel, listed)
   end
 end
 
--- The game leaves clan channels and the party out of its list. Both have a command, and notices nobody spoke have none.
+-- The game leaves clan channels, private ones ("@") and the party out of its list. The clan's and the party get their
+-- command here, but not a notice that nobody spoke.
 local function commandFor(channel, listed, who)
   if listed then
     return state.channels[listed].command

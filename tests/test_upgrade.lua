@@ -30,12 +30,12 @@ local function count(text, words)
 end
 
 -- The game offers the package in a running Mudlet: the old one goes, the new scripts run, then the events come, in
--- this order in 5.1.2.
+-- this order in 5.1.2, which raises the first one at once and the second on the next tick.
 local function offer(m)
   m.raise("sysUninstallPackage", "StickMUD")
   m.loadScripts()
-  m.raise("sysInstallPackage", "StickMUD", "/x")
   m.raise("sysServerGuiInstalled", "StickMUD")
+  m.raise("sysInstallPackage", "StickMUD", "/x")
   m.advance(0)
 end
 
@@ -409,8 +409,8 @@ t.test("offered by the game it starts once, after Mudlet's own interface has gon
     starts = starts + 1
     load()
   end
-  m.raise("sysInstallPackage", "StickMUD", "/x")
   m.raise("sysServerGuiInstalled", "StickMUD")
+  m.raise("sysInstallPackage", "StickMUD", "/x")
   m.advance(5)
   t.eq({ starts, StickMUD.settings.get("own").right }, { 1, 0 })
 end)
