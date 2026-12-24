@@ -11,7 +11,11 @@ local modules = {
   "Game.Events 1",
 }
 
-local topics = { "connected", "vitals", "enemy", "status", "stats", "room", "people", "items" }
+-- "moment", "player" and "guildPage" report that something happened, so clear() leaves them out.
+local topics = {
+  "connected", "vitals", "enemy", "status", "stats", "room", "people", "items", "effects", "resists", "channels",
+  "chat", "players", "party", "events", "training", "gains", "help",
+}
 
 local vitalNumbers = { "hp", "maxhp", "sp", "maxsp", "fp", "maxfp", "nl" }
 
@@ -93,11 +97,10 @@ local function copy(what)
   return made
 end
 
--- The key is also the topic.
-local function publish(key, value)
+local function publish(key, value, topic)
   if not same(state[key], value) then
     state[key] = value
-    bus.emit(key)
+    bus.emit(topic or key)
   end
 end
 
@@ -109,6 +112,21 @@ local function empty()
     room = { details = {}, exits = {} },
     people = {},
     items = { inv = {}, room = {}, inside = {} },
+    effects = {},
+    held = { affliction = {}, ability = {}, defense = {}, buff = {}, cooldown = {} },
+    resists = {},
+    channels = {},
+    members = {},
+    chat = { all = {}, guild = {}, clan = {}, tells = {}, ["local"] = {}, party = {} },
+    players = {},
+    details = {},
+    asked = {},
+    pending = {},
+    events = { active = {}, upcoming = {}, targets = {}, session = {} },
+    training = {},
+    gains = {},
+    help = {},
+    guildHelp = {},
   }
 end
 
@@ -116,6 +134,8 @@ function state.clear()
   for key, value in pairs(empty()) do
     state[key] = value
   end
+  state.party = nil
+  StickMUD.timers.stop("state")
   for _, topic in ipairs(topics) do
     bus.emit(topic)
   end
@@ -400,6 +420,661 @@ function state.openContainer(id)
   end
 end
 
+-- The same monitor may arrive as an affliction, an ability and a defense, under one id.
+local precedence = { "affliction", "ability", "defense", "buff", "cooldown" }
+local shown = { "affliction", "buff", "defense", "ability", "cooldown" }
+
+local countDown
+
+local function showEffects()
+  local seen, kept, effects = {}, {}, {}
+  for _, kind in ipairs(precedence) do
+    kept[kind] = {}
+    for _, entry in ipairs(state.held[kind]) do
+      if not seen[entry.id] then
+        seen[entry.id] = true
+        table.insert(kept[kind], entry)
+      end
+    end
+  end
+  for _, kind in ipairs(shown) do
+    for _, entry in ipairs(kept[kind]) do
+      effects[#effects + 1] = entry
+    end
+  end
+  countDown()
+  publish("effects", effects)
+end
+
+local function expire()
+  local now, gone = StickMUD.timers.now(), false
+  for _, rows in pairs(state.held) do
+    for i = #rows, 1, -1 do
+      if rows[i].ends and rows[i].ends <= now then
+        table.remove(rows, i)
+        gone = true
+      end
+    end
+  end
+  if gone then
+    showEffects()
+  end
+end
+
+function countDown()
+  for _, rows in pairs(state.held) do
+    for _, entry in ipairs(rows) do
+      if entry.ends then
+        StickMUD.timers.every("state", expire)
+        return
+      end
+    end
+  end
+  StickMUD.timers.stop("state")
+end
+
+local function endsIn(seconds)
+  seconds = number(seconds)
+  if seconds and seconds >= 0 then
+    return StickMUD.timers.now() + seconds
+  end
+end
+
+local function effect(kind, id, body, seconds)
+  return {
+    id = id,
+    name = text(body.name) or "something",
+    kind = kind,
+    desc = text(body.desc),
+    cure = text(body.cure),
+    ends = endsIn(seconds),
+    warn = false,
+  }
+end
+
+local function hold(kind, entry)
+  local rows = state.held[kind]
+  rows[position(rows, "id", entry.id) or #rows + 1] = entry
+  showEffects()
+end
+
+local function drop(kind, id)
+  local at = position(state.held[kind], "id", id)
+  if at then
+    table.remove(state.held[kind], at)
+    showEffects()
+  end
+end
+
+local function clears(body)
+  return type(body) == "table" and next(body) == nil
+end
+
+on["Char.Abilities.Add"] = function(body)
+  if clears(body) then
+    state.held.ability = {}
+    showEffects()
+    return
+  end
+  body = list(body)
+  local monitor = list(body.monitor)
+  local id = text(monitor.id)
+  if id then
+    hold("ability", effect("ability", id, body, monitor.expires))
+  end
+end
+
+on["Char.Abilities.Remove"] = function(body)
+  drop("ability", text(list(list(body).monitor).id))
+end
+
+on["Char.Abilities.Update"] = function(body)
+  local monitor = list(list(body).monitor)
+  local at = position(state.held.ability, "id", text(monitor.id))
+  if at and number(monitor.warn) == 1 then
+    local entry = copy(state.held.ability[at])
+    entry.warn = true
+    hold("ability", entry)
+  end
+end
+
+-- The game says nothing when a cooldown ends.
+on["Char.Cooldowns.Add"] = function(body)
+  if clears(body) then
+    state.held.cooldown = {}
+    showEffects()
+    return
+  end
+  body = list(body)
+  local cooldown = list(body.cooldown)
+  local id, remaining = text(cooldown.id), number(cooldown.remaining)
+  if id and remaining and remaining > 0 then
+    hold("cooldown", effect("cooldown", id, body, remaining))
+  end
+end
+
+-- Defenses, afflictions and buffs share their shapes; a defense has no time.
+for kind, message in pairs({ defense = "Char.Defenses", affliction = "Char.Afflictions", buff = "Char.Buffs" }) do
+  local function read(body)
+    body = list(body)
+    local id = text(body.id)
+    if id then
+      return effect(kind, id, body, body.time)
+    end
+  end
+  on[message .. ".List"] = function(body)
+    local rows = {}
+    for _, row in ipairs(list(body)) do
+      rows[#rows + 1] = read(row)
+    end
+    state.held[kind] = rows
+    showEffects()
+  end
+  on[message .. ".Add"] = function(body)
+    local entry = read(body)
+    if entry then
+      hold(kind, entry)
+    end
+  end
+  on[message .. ".Remove"] = function(body)
+    drop(kind, text(list(body).id))
+  end
+end
+
+local function resist(body)
+  body = list(body)
+  local name = text(body.name)
+  name = name and name:gsub("^resist_", "")
+  if name and name ~= "" then
+    return { name = name:sub(1, 1):upper() .. name:sub(2), desc = text(body.desc) }
+  end
+end
+
+on["Char.Resistances.List"] = function(body)
+  local resists = {}
+  for _, row in ipairs(list(body)) do
+    resists[#resists + 1] = resist(row)
+  end
+  publish("resists", resists)
+end
+
+local function putResist(body)
+  local added = resist(body)
+  if added then
+    local resists = copy(state.resists)
+    resists[position(resists, "name", added.name) or #resists + 1] = added
+    publish("resists", resists)
+  end
+end
+
+on["Char.Resistances.Add"] = putResist
+on["Char.Resistances.Update"] = putResist
+
+-- One source ended, and the game sends no list when nothing is left: drop it, then ask.
+on["Char.Resistances.Remove"] = function(body)
+  local gone = resist({ name = body })
+  if gone then
+    local resists = copy(state.resists)
+    local at = position(resists, "name", gone.name)
+    if at then
+      table.remove(resists, at)
+      publish("resists", resists)
+    end
+    sendGMCP("Char.Resistances.List")
+  end
+end
+
+local chatLimit = 500
+local fixedTabs = { Tell = "tells", Local = "local", Party = "party", Clan = "clan" }
+
+local function strings(v)
+  local made = {}
+  for _, entry in ipairs(list(v)) do
+    made[#made + 1] = text(entry)
+  end
+  return made
+end
+
+local function capital(name)
+  return name and name:sub(1, 1):upper() .. name:sub(2)
+end
+
+local function tabFor(channel, listed)
+  if fixedTabs[channel] then
+    return fixedTabs[channel]
+  elseif channel:sub(1, 1) == "&" then
+    return "clan"
+  end
+  local guild = state.status.guild
+  local word = guild == "necromancer" and "necro" or guild
+  if listed and word and channel:sub(1, #word) == word then
+    return "guild"
+  end
+end
+
+-- Lines are added in place, as copying 500 of them for each new one would be too slow.
+local function addLine(tab, line)
+  local lines = state.chat[tab]
+  lines[#lines + 1] = line
+  if #lines > chatLimit then
+    table.remove(lines, 1)
+  end
+  bus.emit("chat", tab, line)
+end
+
+on["Comm.Channel.List"] = function(body)
+  local channels = {}
+  for _, row in ipairs(list(body)) do
+    row = list(row)
+    local name = text(row.name)
+    if name then
+      channels[#channels + 1] = { name = name, caption = text(row.caption) or name, command = text(row.command) }
+    end
+  end
+  publish("channels", channels)
+end
+
+on["Comm.Channel.Players"] = function(body)
+  local members = {}
+  for _, row in ipairs(list(body)) do
+    row = list(row)
+    local name = text(row.name)
+    if name then
+      for _, channel in ipairs(strings(row.channels)) do
+        members[channel] = members[channel] or {}
+        table.insert(members[channel], name)
+      end
+    end
+  end
+  for _, names in pairs(members) do
+    table.sort(names)
+  end
+  publish("members", members, "channels")
+end
+
+on["Comm.Channel.Text"] = function(body)
+  body = list(body)
+  local channel, words = text(body.channel), text(body.text)
+  if not (channel and words) then
+    return
+  end
+  local at = position(state.channels, "name", channel)
+  local line = {
+    time = StickMUD.timers.now(),
+    channel = channel,
+    who = capital(text(body.talker)),
+    text = words,
+    command = at and state.channels[at].command,
+  }
+  addLine("all", line)
+  local tab = tabFor(channel, at)
+  if tab then
+    addLine(tab, line)
+  end
+end
+
+on["Game.Info"] = function(body)
+  local event = text(list(body).event)
+  if event then
+    bus.emit("moment", event)
+  end
+end
+
+local askAgainAfter = 10
+
+local function flag(v)
+  return (number(v) or 0) > 0
+end
+
+local function player(body)
+  body = list(body)
+  local name = text(body.name)
+  if name then
+    return {
+      name = name,
+      race = text(body.race),
+      guild = body.guild ~= "none" and text(body.guild) or nil,
+      level = number(body.level),
+      gender = text(body.gender),
+      staff = flag(body.coder),
+      away = flag(body.afk),
+      pk = flag(body.opt_in_pk),
+    }
+  end
+end
+
+local function byStanding(a, b)
+  if a.staff ~= b.staff then
+    return a.staff
+  end
+  if a.level ~= b.level then
+    return (a.level or 0) > (b.level or 0)
+  end
+  return a.name < b.name
+end
+
+on["Game.Players.List"] = function(body)
+  local players = {}
+  for _, row in ipairs(list(body)) do
+    players[#players + 1] = player(row)
+  end
+  table.sort(players, byStanding)
+  publish("players", players)
+end
+
+local function details(body)
+  local made = player(body)
+  made.alignment = text(body.alignment)
+  made.age = text(body.age)
+  made.clan = text(body.clan)
+  made.clanName = text(body.clan_name)
+  made.clanLeader = flag(body.clan_leader)
+  made.deity = text(body.deity)
+  made.nobleTitle = text(body.noble_title)
+  -- A noble has one kingdom, as text; a ruler a list of them.
+  made.kingdoms = text(body.kingdom) and { body.kingdom } or strings(body.kingdom)
+  made.rankings, made.sailing = {}, {}
+  for skill, rank in pairs(list(body.top_rankings)) do
+    if type(skill) == "string" and number(rank) then
+      made.rankings[#made.rankings + 1] = { skill = skill, rank = number(rank) }
+    end
+  end
+  table.sort(made.rankings, function(a, b)
+    if a.rank ~= b.rank then
+      return a.rank < b.rank
+    end
+    return a.skill < b.skill
+  end)
+  for _, row in ipairs(list(body.top_sailing)) do
+    row = list(row)
+    if text(row.route) then
+      made.sailing[#made.sailing + 1] = { route = row.route, rank = number(row.rank), num = number(row.num) }
+    end
+  end
+  return made
+end
+
+-- "{}" names nobody, so it answers the oldest request still open: the game replies in order.
+on["Game.Players.Info"] = function(body)
+  if type(body) ~= "table" then
+    return
+  end
+  local name, found = text(body.name), nil
+  if name then
+    found = details(body)
+    name = name:lower()
+    for i, asked in ipairs(state.pending) do
+      if asked == name then
+        table.remove(state.pending, i)
+        break
+      end
+    end
+  elseif next(body) == nil then
+    name = table.remove(state.pending, 1)
+    found = name and { name = name, missing = true }
+  end
+  if found and not same(state.details[name], found) then
+    state.details[name] = found
+    bus.emit("player", name)
+  end
+end
+
+-- Limited, because a panel asks again each time it redraws.
+function state.player(name)
+  if not text(name) then
+    return nil
+  end
+  name = name:lower()
+  local now = StickMUD.timers.now()
+  if state.connected and now - (state.asked[name] or 0) >= askAgainAfter then
+    state.asked[name] = now
+    state.pending[#state.pending + 1] = name
+    sendGMCP("Game.Players.Info " .. yajl.to_string(name))
+  end
+  return state.details[name]
+end
+
+on["Group"] = function(body)
+  body = list(body)
+  local members = {}
+  for _, row in ipairs(list(body.members)) do
+    row = list(row)
+    local info, name = list(row.info), text(row.name)
+    if name then
+      members[#members + 1] = {
+        name = name,
+        level = number(info.lvl),
+        here = yes(info.here),
+        hp = number(info.hp),
+        maxhp = number(info.maxhp),
+        sp = number(info.sp),
+        maxsp = number(info.maxsp),
+        fp = number(info.fp),
+        maxfp = number(info.maxfp),
+      }
+    end
+  end
+  local party = members[1] and { name = text(body.groupname), leader = text(body.leader), members = members }
+  publish("party", party or nil)
+end
+
+local incentiveEvent, sailingEvent = "PLRINCENTIVE", "SAILTHEWORLD"
+
+-- Each event sends fields of its own, so they are passed on as they come, less anything that is not data.
+local function plain(v)
+  local kind = type(v)
+  if kind == "table" then
+    local made = {}
+    for key, value in pairs(v) do
+      made[key] = plain(value)
+    end
+    return made
+  elseif kind == "string" or kind == "number" or kind == "boolean" then
+    return v
+  end
+end
+
+local function leaders(v)
+  if type(v) ~= "table" then
+    return nil
+  end
+  local made = plain(v)
+  for _, key in ipairs({ "leaderboard", "entries" }) do
+    if made[key] ~= nil then
+      local rows = {}
+      for _, row in ipairs(list(made[key])) do
+        if type(row) == "table" then
+          rows[#rows + 1] = row
+        end
+      end
+      made[key] = rows
+    end
+  end
+  return made
+end
+
+local function stamp(v)
+  v = number(v)
+  return v and v > 0 and v or nil
+end
+
+local function gameEvent(body)
+  body = list(body)
+  local id = text(body.id) or text(body.event_id)
+  if id and id ~= incentiveEvent then
+    return {
+      id = id,
+      name = text(body.name) or text(body.event_name) or id,
+      type = number(body.type) or number(body.event_type),
+      starts = stamp(body.start_time),
+      ends = stamp(body.end_time),
+      top = leaders(body.top),
+    }
+  end
+end
+
+local function gameEvents(body)
+  local rows = {}
+  for _, row in ipairs(list(body)) do
+    rows[#rows + 1] = gameEvent(row)
+  end
+  return rows
+end
+
+local function publishEvents(changes)
+  local events = copy(state.events)
+  for key, value in pairs(changes) do
+    events[key] = value
+  end
+  publish("events", events)
+end
+
+on["Game.Events.Active"] = function(body)
+  publishEvents({ active = gameEvents(body) })
+end
+
+on["Game.Events.Upcoming"] = function(body)
+  publishEvents({ upcoming = gameEvents(body) })
+end
+
+-- A passive event is started twice, the second time after the Active list, and its end may be the last run's.
+on["Game.Events.Start"] = function(body)
+  local started = gameEvent(body)
+  if started and not position(state.events.active, "id", started.id) then
+    if started.ends and started.ends <= StickMUD.timers.now() then
+      started.ends = nil
+    end
+    local active = copy(state.events.active)
+    active[#active + 1] = started
+    publishEvents({ active = active })
+  end
+end
+
+on["Game.Events.End"] = function(body)
+  local id = text(list(body).id)
+  if not id then
+    return
+  end
+  local active, targets, session = copy(state.events.active), copy(state.events.targets), copy(state.events.session)
+  local at = position(active, "id", id)
+  if at then
+    table.remove(active, at)
+  end
+  targets[id], session[id] = nil, nil
+  publishEvents({ active = active, targets = targets, session = session })
+end
+
+on["Game.Events.Target"] = function(body)
+  body = list(body)
+  local id, target = text(body.event_id), list(body.target)
+  if id and text(target.name) then
+    local targets = copy(state.events.targets)
+    targets[id] = {
+      name = target.name,
+      area = text(target.area),
+      areaId = number(target.area_id),
+      teaser = text(target.teaser_next),
+      ends = endsIn(target.time_remaining),
+    }
+    publishEvents({ targets = targets })
+  end
+end
+
+on["Char.Events.Session"] = function(body)
+  local session = {}
+  for _, row in ipairs(list(body)) do
+    row = list(row)
+    -- Sail the World's entry carries no id.
+    local id = text(row.event_id) or (text(row.best_ship) or text(row.current_ship)) and sailingEvent
+    if id then
+      session[id] = plain(row)
+      session[id].top = leaders(row.top)
+    end
+  end
+  publishEvents({ session = session })
+end
+
+local function percent(v)
+  return number(v) or tonumber((text(v) or ""):match("^%s*(%-?[%d%.]+)%s*%%")) or 0
+end
+
+-- The game's order is a mapping's, so it is sorted here to keep an unchanged list unchanged.
+on["Char.Training.List"] = function(body)
+  local training = {}
+  for _, row in ipairs(list(body)) do
+    row = list(row)
+    local path = {}
+    for part in (text(row.skill) or ""):gmatch("[^%.]+") do
+      path[#path + 1] = part
+    end
+    if path[1] then
+      training[#training + 1] = {
+        path = path,
+        name = text(row.name) or path[#path],
+        rank = text(row.rank),
+        percent = percent(row.percent),
+        active = yes(row.active),
+      }
+    end
+  end
+  table.sort(training, function(a, b)
+    return table.concat(a.path, ".") < table.concat(b.path, ".")
+  end)
+  publish("training", training)
+end
+
+on["Char.Session.Training"] = function(body)
+  local gains = {}
+  for _, row in ipairs(list(body)) do
+    row = list(row)
+    if text(row.name) then
+      gains[#gains + 1] = { name = row.name, percent = percent(row.percent) }
+    end
+  end
+  table.sort(gains, function(a, b)
+    if a.name ~= b.name then
+      return a.name < b.name
+    end
+    return a.percent < b.percent
+  end)
+  publish("gains", gains)
+end
+
+local function categories(body)
+  local made = {}
+  for category, pages in pairs(list(body)) do
+    if type(category) == "string" and type(pages) == "table" then
+      made[#made + 1] = { category = category, pages = strings(pages) }
+    end
+  end
+  table.sort(made, function(a, b)
+    return a.category < b.category
+  end)
+  return made
+end
+
+on["Char.Help.List"] = function(body)
+  publish("help", categories(body))
+end
+
+on["Char.Guild.Help.List"] = function(body)
+  publish("guildHelp", categories(body), "help")
+end
+
+on["Char.Guild.Help.Info"] = function(body)
+  body = list(body)
+  local topic, info = text(body.topic), text(body.info)
+  if topic and info then
+    bus.emit("guildPage", { topic = topic, text = info })
+  end
+end
+
+function state.guildPage(topic)
+  if text(topic) then
+    sendGMCP("Char.Guild.Help.Info " .. yajl.to_string(topic))
+  end
+end
+
 -- ---- The connection -------------------------------------------------------------------------------------------
 
 local function lost()
@@ -434,6 +1109,7 @@ function state.stop()
     killAnonymousEventHandler(id)
   end
   state.handlers = {}
+  StickMUD.timers.stop("state")
 end
 
 function state.start()
@@ -453,6 +1129,7 @@ function state.start()
   -- the current data again.
   local _, _, connected = getConnectionInfo()
   if connected then
+    countDown()
     publish("connected", true)
     declare()
   else

@@ -1,0 +1,524 @@
+local t = require("harness")
+local fixtures = require("fixtures")
+
+local function begin(options)
+  local m = t.mudlet(options)
+  StickMUD.state.start()
+  return m, StickMUD.state
+end
+
+-- The arguments of every emit of a topic from here on.
+local function heard(topic)
+  local calls = {}
+  StickMUD.bus.on(topic, "test", function(...) calls[#calls + 1] = { ... } end)
+  return calls
+end
+
+local function column(rows, key)
+  local made = {}
+  for i, row in ipairs(rows) do
+    made[i] = row[key]
+  end
+  return made
+end
+
+local function ability(id, expires, name)
+  return { name = name or ("ability " .. id), monitor = { id = id, expires = expires or 30, warn = 0 } }
+end
+
+local function harm(id, time, name)
+  return { id = id, name = name or ("harm " .. id), desc = "It hurts.", cure = "Rest.", time = time, type = "effect" }
+end
+
+local function defense(id, name)
+  return { id = id, name = name or ("defense " .. id), desc = "You are warded." }
+end
+
+local function ids(state)
+  return column(state.effects, "id")
+end
+
+t.test("one id from several sources is one entry: an affliction, then an ability, then a defense", function()
+  local m, state = begin()
+  m.receive("Char.Defenses.List", { defense("a"), defense("b"), defense("c") })
+  m.receive("Char.Abilities.Add", ability("a", 30, "monitored"))
+  m.receive("Char.Abilities.Add", ability("b", 30, "monitored"))
+  m.receive("Char.Afflictions.Add", harm("a", 40, "bleeding"))
+  t.eq(#state.effects, 3)
+  local by = {}
+  for _, entry in ipairs(state.effects) do
+    by[entry.id] = entry
+  end
+  t.eq(by.a, { id = "a", name = "bleeding", kind = "affliction", desc = "It hurts.", cure = "Rest.",
+    ends = 1700000040, warn = false })
+  t.eq(by.b, { id = "b", name = "monitored", kind = "ability", ends = 1700000030, warn = false })
+  t.eq(by.c, { id = "c", name = "defense c", kind = "defense", desc = "You are warded.", warn = false })
+  m.receive("Char.Afflictions.Remove", { id = "a", name = "bleeding" })
+  t.eq(state.effects[#state.effects].kind, "ability")
+end)
+
+t.test("effects are ordered by kind, and by arrival within one", function()
+  local m, state = begin()
+  m.receive("Char.Cooldowns.Add", { name = "c", cooldown = { id = "c1", duration = 9, remaining = 9 } })
+  m.receive("Char.Abilities.Add", ability("a1"))
+  m.receive("Char.Defenses.Add", defense("d1"))
+  m.receive("Char.Buffs.List", { harm("b1", 20), harm("b2") })
+  m.receive("Char.Afflictions.List", { harm("f1"), harm("f2", 5) })
+  t.eq(ids(state), { "f1", "f2", "b1", "b2", "d1", "a1", "c1" })
+  t.eq(column(state.effects, "kind"),
+    { "affliction", "affliction", "buff", "buff", "defense", "ability", "cooldown" })
+  t.eq(state.effects[3].cure, "Rest.")
+  t.eq(state.effects[4].ends, nil)
+  m.receive("Char.Buffs.Remove", { id = "b1", name = "x" })
+  m.receive("Char.Defenses.Remove", { id = "d1", name = "x" })
+  t.eq(ids(state), { "f1", "f2", "b2", "a1", "c1" })
+end)
+
+t.test("an empty Abilities.Add clears the abilities only, and a negative expiry has no end", function()
+  local m, state = begin()
+  m.receive("Char.Buffs.Add", harm("b1", 20))
+  m.receive("Char.Abilities.Add", ability("a1", -1))
+  m.receive("Char.Abilities.Add", ability("a2", 8))
+  t.eq(state.effects[2].ends, nil)
+  local calls = heard("effects")
+  m.receive("Char.Abilities.Add", {})
+  m.receive("Char.Abilities.Remove", {})
+  m.receive("Char.Abilities.Update", {})
+  t.eq(ids(state), { "b1" })
+  t.eq(#calls, 1)
+  m.receive("Char.Abilities.Add", ability("a2", 8))
+  m.receive("Char.Abilities.Remove", { name = "x", monitor = { id = "a2" } })
+  t.eq(ids(state), { "b1" })
+end)
+
+t.test("a cooldown runs out on its own, raising effects once, and the timer then stops", function()
+  local m, state = begin()
+  m.receive("Char.Cooldowns.Add", { name = "shape", cooldown = { id = "c1", duration = 9, remaining = 5 } })
+  t.eq(state.effects, { { id = "c1", name = "shape", kind = "cooldown", ends = 1700000005, warn = false } })
+  local calls = heard("effects")
+  m.advance(4)
+  t.eq(#calls, 0)
+  m.advance(2)
+  t.eq(state.effects, {})
+  t.eq(#calls, 1)
+  t.eq(m.timerCount(), 0)
+  m.receive("Char.Cooldowns.Add", { name = "shape", cooldown = { id = "c1", duration = 9, remaining = 9 } })
+  t.eq(m.timerCount(), 1)
+  m.receive("Char.Cooldowns.Add", {})
+  t.eq(state.effects, {})
+  t.eq(m.timerCount(), 0)
+end)
+
+t.test("the countdown goes on after a second start, and stops with the state", function()
+  local m, state = begin()
+  m.receive("Char.Abilities.Add", ability("a1", 5))
+  state.start()
+  t.eq(m.timerCount(), 1)
+  m.advance(6)
+  t.eq(state.effects, {})
+  m.receive("Char.Abilities.Add", ability("a1", 5))
+  state.stop()
+  t.eq(m.timerCount(), 0)
+  state.start()
+  m.disconnect()
+  t.eq(state.effects, {})
+  t.eq(m.timerCount(), 0)
+end)
+
+t.test("Abilities.Update warns, and a known affliction is replaced in its place", function()
+  local m, state = begin()
+  m.receive("Char.Abilities.Add", ability("a1"))
+  local before = state.effects
+  m.receive("Char.Abilities.Update", { name = "x", monitor = { id = "a1", warn = 1 } })
+  t.eq(state.effects[1].warn, true)
+  t.eq(state.effects[1].ends, 1700000030)
+  t.eq(before[1].warn, false)
+  m.receive("Char.Abilities.Update", { name = "x", monitor = { id = "nobody", warn = 1 } })
+  t.eq(#state.effects, 1)
+  m.receive("Char.Afflictions.List", { harm("f1"), harm("f2") })
+  m.receive("Char.Afflictions.Add", harm("f1", 9, "worse"))
+  t.eq(ids(state), { "f1", "f2", "a1" })
+  t.eq(state.effects[1].name, "worse")
+end)
+
+t.test("Resistances.Remove drops the resistance and asks what is left", function()
+  local m, state = begin()
+  m.receive("Char.Resistances.List", fixtures["Char.Resistances.List"])
+  t.eq(state.resists, { { name = "Fire", desc = "very competent" }, { name = "Physical", desc = "above average" } })
+  m.receive("Char.Resistances.Add", fixtures["Char.Resistances.Add"])
+  m.receive("Char.Resistances.Update", fixtures["Char.Resistances.Update"])
+  t.eq(state.resists[3], { name = "Cold", desc = "quite competent" })
+  m.receive("Char.Resistances.Remove", fixtures["Char.Resistances.Remove"])
+  t.eq(column(state.resists, "name"), { "Physical", "Cold" })
+  t.eq(m.gmcpSent[#m.gmcpSent], "Char.Resistances.List")
+end)
+
+local function channels(...)
+  local made = {}
+  for _, name in ipairs({ ... }) do
+    made[#made + 1] = { name = name, caption = name .. " channel", command = name }
+  end
+  return made
+end
+
+local function say(m, channel, talker, words)
+  m.receive("Comm.Channel.Text", { channel = channel, talker = talker or "mortalone", text = words or "hello" })
+end
+
+local function guilded(m, guild)
+  m.receive("Char.Status", t.copy(fixtures["Char.Status"], { class = guild }))
+end
+
+-- The tabs a line on this channel is added to.
+local function tabs(m, channel)
+  local calls = heard("chat")
+  say(m, channel)
+  return column(calls, 1)
+end
+
+t.test("a line goes to all and to the tab of its channel", function()
+  local m = begin()
+  t.eq(tabs(m, "Tell"), { "all", "tells" })
+  t.eq(tabs(m, "Local"), { "all", "local" })
+  t.eq(tabs(m, "Party"), { "all", "party" })
+  t.eq(tabs(m, "&anything"), { "all", "clan" })
+  t.eq(tabs(m, "Clan"), { "all", "clan" })
+  t.eq(tabs(m, "Shout"), { "all" })
+end)
+
+t.test("the guild's own channel goes to the guild tab", function()
+  local m, state = begin()
+  m.receive("Comm.Channel.List", channels("chat", "druid", "kingdom"))
+  guilded(m, "druid")
+  t.eq(tabs(m, "druid"), { "all", "guild" })
+  t.eq(state.chat.guild[1].command, "druid")
+  t.eq(tabs(m, "kingdom"), { "all" })
+  t.eq(tabs(m, "chat"), { "all" })
+end)
+
+t.test("each guild's channels are those that begin with its word", function()
+  local m = begin()
+  m.receive("Comm.Channel.List",
+    channels("psionicist", "fighter", "fighterofc", "thiefgec", "necrocouncil", "mage"))
+  for _, pair in ipairs({ { "psionicist", "psionicist" }, { "fighterofc", "fighter" }, { "thiefgec", "thief" },
+    { "necrocouncil", "necromancer" } }) do
+    guilded(m, pair[2])
+    t.eq(tabs(m, pair[1]), { "all", "guild" }, pair[1])
+  end
+  guilded(m, "mage")
+  t.eq(tabs(m, "fighter"), { "all" })
+  guilded(m, "Adventurer")
+  t.eq(tabs(m, "mage"), { "all" })
+end)
+
+t.test("a line holds its time, channel, talker, text and command", function()
+  local m, state = begin()
+  m.receive("Comm.Channel.List", fixtures["Comm.Channel.List"])
+  t.eq(state.channels[1], fixtures["Comm.Channel.List"][1])
+  local calls = heard("chat")
+  say(m, "auction", "mortalone", "a sword")
+  t.eq(calls[1][2],
+    { time = 1700000000, channel = "auction", who = "Mortalone", text = "a sword", command = "auction" })
+  say(m, "Tell", 0)
+  say(m, "Party", "")
+  t.eq(state.chat.tells[1].who, nil)
+  t.eq(state.chat.tells[1].command, nil)
+  t.eq(state.chat.party[1].who, nil)
+  m.receive("Comm.Channel.Text", { channel = "chat", talker = "x" })
+  t.eq(#state.chat.all, 3)
+end)
+
+t.test("a tab keeps the newest 500 lines, and a lost connection clears them", function()
+  local m, state = begin()
+  for i = 1, 501 do
+    say(m, "Tell", "bob", "line " .. i)
+  end
+  t.eq(#state.chat.all, 500)
+  t.eq(#state.chat.tells, 500)
+  t.eq(state.chat.all[1].text, "line 2")
+  t.eq(state.chat.all[500].text, "line 501")
+  m.disconnect()
+  t.eq(state.chat, { all = {}, guild = {}, clan = {}, tells = {}, ["local"] = {}, party = {} })
+end)
+
+t.test("members lists who is on each channel", function()
+  local m, state = begin()
+  local calls = heard("channels")
+  m.receive("Comm.Channel.Players", { { name = "zed", channels = { "chat" } },
+    { name = "amy", channels = { "chat", "mort" } } })
+  t.eq(state.members, { chat = { "amy", "zed" }, mort = { "amy" } })
+  t.eq(#calls, 1)
+end)
+
+t.test("Game.Info is a moment each time it comes, and is not replayed by a clear", function()
+  local m = begin()
+  local calls = heard("moment")
+  m.receive("Game.Info", { event = "level" })
+  m.receive("Game.Info", { event = "level" })
+  m.receive("Game.Info", { event = "" })
+  m.disconnect()
+  t.eq(calls, { { "level" }, { "level" } })
+end)
+
+local function player(name, level, changes)
+  return t.copy({ name = name, level = level, race = "elf", guild = "mage", gender = "female", coder = 0, afk = 0,
+    opt_in_pk = 0, exprate_hour = 5 }, changes or {})
+end
+
+t.test("players are sorted by staff, level and name, and guild none is no guild", function()
+  local m, state = begin()
+  m.receive("Game.Players.List", {
+    player("zed", 40), player("amy", 40, { guild = "none", afk = 1, opt_in_pk = 1 }), player("bo", 90),
+    player("cody", 1, { coder = 100 }),
+  })
+  t.eq(column(state.players, "name"), { "cody", "bo", "amy", "zed" })
+  t.eq(state.players[3],
+    { name = "amy", race = "elf", level = 40, gender = "female", staff = false, away = true, pk = true })
+  t.eq(state.players[1].staff, true)
+  local calls = heard("players")
+  local same = {}
+  for _, entry in ipairs({ player("cody", 1, { coder = 100 }), player("bo", 90), player("zed", 40),
+    player("amy", 40, { guild = "none", afk = 1, opt_in_pk = 1, exprate_hour = 9 }) }) do
+    same[#same + 1] = entry
+  end
+  m.receive("Game.Players.List", same)
+  t.eq(#calls, 0)
+end)
+
+t.test("player() asks once in ten seconds", function()
+  local m, state = begin()
+  m.gmcpSent[1] = nil
+  t.eq(state.player("Bob"), nil)
+  state.player("bob")
+  m.advance(9)
+  state.player("bob")
+  t.eq(m.gmcpSent, { 'Game.Players.Info "bob"' })
+  m.advance(1)
+  state.player("bob")
+  t.eq(#m.gmcpSent, 2)
+  state.player("amy")
+  t.eq(#m.gmcpSent, 3)
+  state.player(nil)
+  state.player("")
+  t.eq(#m.gmcpSent, 3)
+end)
+
+t.test("player details are kept and announced when they arrive", function()
+  local m, state = begin()
+  local calls = heard("player")
+  state.player("mortaltwo")
+  local reply = t.copy(fixtures["Game.Players.Info"], { guild = "bard", clan = "c1", clan_name = "Wolves",
+    clan_leader = 1, deity = "Ra", top_rankings = { sword = 2, axe = 1 },
+    top_sailing = { { route = "North", rank = 1, num = 3 } }, kingdom = "Chios", noble_title = "Baroness" })
+  m.receive("Game.Players.Info", reply)
+  t.eq(calls, { { "mortaltwo" } })
+  t.eq(state.player("Mortaltwo"), {
+    name = "mortaltwo", race = "human", guild = "bard", level = 1, gender = "female", staff = false, away = false,
+    pk = false, alignment = "Neutral", age = "58s", clan = "c1", clanName = "Wolves", clanLeader = true,
+    deity = "Ra", rankings = { { skill = "axe", rank = 1 }, { skill = "sword", rank = 2 } },
+    sailing = { { route = "North", rank = 1, num = 3 } }, kingdoms = { "Chios" }, nobleTitle = "Baroness",
+  })
+  m.receive("Game.Players.Info", reply)
+  t.eq(#calls, 1)
+end)
+
+t.test("an empty reply marks the player that was asked for as missing", function()
+  local m, state = begin()
+  state.player("bob")
+  state.player("amy")
+  local calls = heard("player")
+  m.receive("Game.Players.Info", {})
+  m.receive("Game.Players.Info", {})
+  m.receive("Game.Players.Info", {})
+  t.eq(calls, { { "bob" }, { "amy" } })
+  t.eq(state.player("bob"), { name = "bob", missing = true })
+  t.eq(state.player("amy").missing, true)
+end)
+
+t.test("a group is a party, and an empty text is none", function()
+  local m, state = begin()
+  t.eq(state.party, nil)
+  local calls = heard("party")
+  m.receive("Group", fixtures["Group"])
+  t.eq(state.party.leader, "mortalone")
+  t.eq(state.party.name, nil)
+  t.eq(state.party.members[2],
+    { name = "mortaltwo", level = 1, here = true, hp = 60, maxhp = 60, sp = 0, maxsp = 60, fp = 0, maxfp = 60 })
+  m.receive("Group", fixtures["Group"])
+  t.eq(#calls, 1)
+  m.receive("Group", "")
+  t.eq(state.party, nil)
+  t.eq(#calls, 2)
+  m.receive("Group", fixtures["Group"])
+  m.disconnect()
+  t.eq(state.party, nil)
+end)
+
+local function active(id, changes)
+  return t.copy({ id = id, name = id .. " name", type = 2, start_time = 1700000000, end_time = 1700003600 },
+    changes or {})
+end
+
+t.test("an end time of 0 is no end, and the incentive is not a running event", function()
+  local m, state = begin()
+  m.receive("Game.Events.Active", { active("A", { end_time = 0 }), active("PLRINCENTIVE"), active("B") })
+  t.eq(column(state.events.active, "id"), { "A", "B" })
+  t.eq(state.events.active[1], { id = "A", name = "A name", type = 2, starts = 1700000000 })
+  t.eq(state.events.active[2].ends, 1700003600)
+  m.receive("Game.Events.Start", active("PLRINCENTIVE"))
+  t.eq(#state.events.active, 2)
+end)
+
+t.test("Start adds an event once, and End takes it and its progress away", function()
+  local m, state = begin()
+  local calls = heard("events")
+  m.receive("Game.Events.Start", fixtures["Game.Events.Start"])
+  local sent = state.events
+  m.receive("Game.Events.Start", t.copy(fixtures["Game.Events.Start"], { end_time = 0 }))
+  t.eq(#state.events.active, 1)
+  t.eq(state.events.active[1].ends, 1797833827)
+  t.eq(#calls, 1)
+  m.receive("Game.Events.Target", { event_id = "ENHANCEDEXP", target = { name = "x", area = "y" } })
+  m.receive("Char.Events.Session", { { event_id = "ENHANCEDEXP", kills = 2 } })
+  m.receive("Game.Events.End", { id = "ENHANCEDEXP", name = "n", type = 1 })
+  t.eq(state.events, { active = {}, upcoming = {}, targets = {}, session = {} })
+  t.eq(#sent.active, 1)
+end)
+
+t.test("an upcoming event's event_id and event_name are its id and name", function()
+  local m, state = begin()
+  m.receive("Game.Events.Upcoming", fixtures["Game.Events.Upcoming"])
+  t.eq(state.events.upcoming, { { id = "SOLOHUNT", name = "Solo Hunt", type = 4, starts = 1798160400 } })
+end)
+
+t.test("a target is kept under its event, with the time left as an end", function()
+  local m, state = begin()
+  m.receive("Game.Events.Target", fixtures["Game.Events.Target"])
+  t.eq(state.events.targets.SOLOHUNT, { name = "Black leather belt", area = "Forest South of Tristeza",
+    areaId = 29, teaser = "The mystical device hums... another target will be revealed soon.",
+    ends = 1700000900 })
+end)
+
+t.test("Sail the World keeps top.entries, and every other event top.leaderboard", function()
+  local m, state = begin()
+  local entries = { { rank = 1, name = "Amy", ship = "Gull", course = "a,b", duration = 90 } }
+  m.receive("Game.Events.Active", {
+    active("SAILTHEWORLD", { top = { entries = entries } }), fixtures["Game.Events.Active"][1],
+    active("EMPTY", { top = { leaderboard = "" } }),
+  })
+  t.eq(state.events.active[1].top, { entries = entries })
+  t.eq(state.events.active[2].top, fixtures["Game.Events.Active"][1].top)
+  t.eq(state.events.active[3].top, { leaderboard = {} })
+end)
+
+t.test("the session is the whole list by event, and Sail the World's entry has no id of its own", function()
+  local m, state = begin()
+  m.receive("Char.Events.Session", fixtures["Char.Events.Session"])
+  t.eq(state.events.session.ZOMBIEAPOC, fixtures["Char.Events.Session"][1])
+  t.eq(state.events.session.PLRINCENTIVE.next_milestone, 1)
+  m.receive("Char.Events.Session", { { best_ship = "Gull", best_duration = 90, best_course = "a,b" } })
+  t.eq(state.events.session, { SAILTHEWORLD = { best_ship = "Gull", best_duration = 90, best_course = "a,b" } })
+end)
+
+t.test("a skill's dotted name is its path, and its percent a number", function()
+  local m, state = begin()
+  m.receive("Char.Training.List", {
+    { skill = "combat.melee.sword", name = "Sword", rank = "Good (+2)", percent = "47.73%", active = "Yes" },
+    { skill = "combat", name = "Combat", rank = "Fair", percent = "0.00%", active = "No" },
+  })
+  t.eq(state.training, {
+    { path = { "combat" }, name = "Combat", rank = "Fair", percent = 0, active = false },
+    { path = { "combat", "melee", "sword" }, name = "Sword", rank = "Good (+2)", percent = 47.73, active = true },
+  })
+  m.receive("Char.Session.Training", fixtures["Char.Session.Training"])
+  t.eq(state.gains, { { name = "Ironmind", percent = 0.37 }, { name = "Psionic", percent = 0.33 } })
+end)
+
+t.test("help is by category, and a guild page is asked for and announced", function()
+  local m, state = begin()
+  local help, pages = heard("help"), heard("guildPage")
+  m.receive("Char.Help.List", fixtures["Char.Help.List"])
+  m.receive("Char.Guild.Help.List", fixtures["Char.Guild.Help.List"])
+  t.eq(state.help, {
+    { category = "communication", pages = { "allow", "ask" } },
+    { category = "guilds", pages = { "bards", "demote" } },
+  })
+  t.eq(column(state.guildHelp, "category"), { "commands", "general" })
+  t.eq(#help, 2)
+  state.guildPage("piano")
+  t.eq(m.gmcpSent[#m.gmcpSent], 'Char.Guild.Help.Info "piano"')
+  m.receive("Char.Guild.Help.Info", fixtures["Char.Guild.Help.Info"])
+  t.eq(pages, { { { topic = "piano", text = fixtures["Char.Guild.Help.Info"].info } } })
+  local sent = #m.gmcpSent
+  state.guildPage(nil)
+  t.eq(#m.gmcpSent, sent)
+end)
+
+local function emptied(value)
+  if type(value) ~= "table" then
+    return value
+  end
+  if value[1] ~= nil or next(value) == nil then
+    return ""
+  end
+  local made = {}
+  for key, inner in pairs(value) do
+    made[key] = emptied(inner)
+  end
+  return made
+end
+
+t.test("every fixture is received without error, then again with every list empty", function()
+  local m, state = begin()
+  local messages = {}
+  for name in pairs(fixtures) do
+    if name:find(".", 1, true) or name == "Group" then
+      messages[#messages + 1] = name
+    end
+  end
+  table.sort(messages)
+  for _, name in ipairs(messages) do
+    m.receive(name, fixtures[name])
+  end
+  m.receive("Game.Players.List", fixtures.players60)
+  for _, effect in ipairs(fixtures.effects20) do
+    m.receive("Char.Abilities.Add", effect)
+  end
+  t.eq(#state.players, 60)
+  t.ok(#state.effects >= 20)
+  for _, name in ipairs(messages) do
+    m.receive(name, emptied(fixtures[name]))
+  end
+  m.advance(400)
+  t.eq(m.debug, {})
+end)
+
+t.test("a body of a wrong type gives the empty result", function()
+  local m, state = begin()
+  local names = {
+    "Char.Abilities.Add", "Char.Abilities.Remove", "Char.Abilities.Update", "Char.Cooldowns.Add",
+    "Char.Resistances.List", "Char.Resistances.Add", "Char.Resistances.Update", "Char.Resistances.Remove",
+    "Char.Defenses.List", "Char.Defenses.Add", "Char.Defenses.Remove", "Char.Afflictions.List",
+    "Char.Afflictions.Add", "Char.Afflictions.Remove", "Char.Buffs.List", "Char.Buffs.Add", "Char.Buffs.Remove",
+    "Comm.Channel.List", "Comm.Channel.Players", "Comm.Channel.Text", "Game.Info", "Game.Players.List",
+    "Game.Players.Info", "Group", "Game.Events.Active", "Game.Events.Upcoming", "Game.Events.Start",
+    "Game.Events.End", "Game.Events.Target", "Char.Events.Session", "Char.Training.List", "Char.Session.Training",
+    "Char.Help.List", "Char.Guild.Help.List", "Char.Guild.Help.Info",
+  }
+  local odd = { 7, "text", { 1, true, "x" }, { id = {}, name = 5, monitor = "x", members = "x", target = 3 } }
+  for _, body in ipairs(odd) do
+    for _, name in ipairs(names) do
+      if name ~= "Char.Resistances.Remove" or type(body) ~= "string" then
+        m.receive(name, body)
+      end
+    end
+  end
+  t.eq(state.effects, {})
+  t.eq(state.resists, {})
+  t.eq(state.players, {})
+  t.eq(state.party, nil)
+  t.eq(state.events, { active = {}, upcoming = {}, targets = {}, session = {} })
+  t.eq(state.training, {})
+  t.eq(state.gains, {})
+  t.eq(state.chat.all, {})
+end)
