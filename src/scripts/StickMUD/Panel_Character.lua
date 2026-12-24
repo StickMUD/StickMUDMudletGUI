@@ -100,7 +100,7 @@ local function heading(self, id, text, y, words, tip)
 end
 
 -- A row with a word at its left and a value, which may need several lines. A timed one leaves the value out of its
--- name.
+-- name. The word of a row that has a value must be in rowWords too, or it is not counted for the width.
 local function row(self, id, word, value, y, tip, onClick, timed)
   local size, wide = self.textSize, self.wordWidth
   local html, lines = parts.wrap(value, self.inner - wide, size)
