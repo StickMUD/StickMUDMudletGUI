@@ -1162,3 +1162,16 @@ t.test("members never lie over each other, in small windows and with large text"
     end
   end
 end)
+
+t.test("a leader who is far away has room for all of the second line, also with large text", function()
+  local m = partyWindow({ width = 1000, height = 700 }, party{ members = {
+    member("memberc", 300, { 20, 300, 250, 250, 0, 180 }, { here = "No" }),
+    member("mira", 47, { 20, 300, 250, 250, 0, 180 }),
+  }, leader = "memberc" })
+  StickMUD.settings.set("textSize", { party = 20 })
+  m.advance(0)
+  local what, away = m.widget(page .. "m1_what"), m.widget(page .. "m1_away")
+  t.eq(words(m, page .. "m1_what"), "Leader, level 300")
+  t.ok(StickMUD.parts.width("Leader, level 300", 20) <= what.w, "cut")
+  t.ok(away.y + away.h <= what.y, "Not here lies over it")
+end)

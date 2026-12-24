@@ -84,7 +84,9 @@ local function drawMember(self, i, member, y)
   if not member.here then
     local wide, tall = parts.width("Not here", size - 1) + 16, math.floor((size - 1) * 1.75)
     right = right - wide
-    sheet.label(id .. "_away", "chip", right, top, wide, tall, "Not here", size - 1, "center"):enableClickthrough()
+    -- It ends with the name's line, so the whole width is free for the line below.
+    sheet.label(id .. "_away", "chip", right, top + line - tall, wide, tall, "Not here", size - 1, "center")
+      :enableClickthrough()
     right = right - 8
   end
   local name = state.capital(member.name)
@@ -92,7 +94,7 @@ local function drawMember(self, i, member, y)
     "text", true)) .. "</b>", size):enableClickthrough()
   local what = member.level and "level " .. member.level or ""
   what = leads and (what ~= "" and "Leader, " .. what or "Leader") or what:gsub("^l", "L")
-  sheet.label(id .. "_what", "dim", x, top + line, right - x, line, what, size):enableClickthrough()
+  sheet.label(id .. "_what", "dim", x, top + line, inset + inner - x, line, what, size):enableClickthrough()
 
   for at, kind in ipairs(kinds) do
     drawGauge(self, id, member, kind, inset, top + headHigh + 8 + (at - 1) * (gaugeHigh + gap), inner, gaugeHigh)
