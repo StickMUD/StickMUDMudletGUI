@@ -14,7 +14,7 @@ local modules = {
 -- "moment", "player" and "guildPage" report that something happened, so clear() leaves them out.
 local topics = {
   "connected", "vitals", "enemy", "status", "stats", "room", "people", "items", "effects", "resists", "channels",
-  "chat", "players", "party", "events", "training", "gains", "help",
+  "players", "party", "events", "training", "gains", "help",
 }
 
 local vitalNumbers = { "hp", "maxhp", "sp", "maxsp", "fp", "maxfp", "nl" }
@@ -117,11 +117,11 @@ local function empty()
     resists = {},
     channels = {},
     members = {},
-    chat = { all = {}, guild = {}, clan = {}, tells = {}, ["local"] = {}, party = {} },
     players = {},
     details = {},
     asked = {},
     pending = {},
+    statusSeen = false,
     events = { active = {}, upcoming = {}, targets = {}, session = {} },
     training = {},
     gains = {},
@@ -130,12 +130,22 @@ local function empty()
   }
 end
 
+local function noChat()
+  return { all = {}, guild = {}, clan = {}, tells = {}, ["local"] = {}, party = {} }
+end
+
+local function forgetResistRequest()
+  StickMUD.timers.stop("resists")
+  state.resistsClose, state.resistsAgain = nil, nil
+end
+
 function state.clear()
   for key, value in pairs(empty()) do
     state[key] = value
   end
   state.party = nil
   StickMUD.timers.stop("state")
+  forgetResistRequest()
   for _, topic in ipairs(topics) do
     bus.emit(topic)
   end
@@ -145,6 +155,20 @@ end
 state.connected = state.connected or false
 for key, value in pairs(empty()) do
   state[key] = state[key] or value
+end
+-- Chat outlasts clear(): it is its owner's until the game names another character.
+state.chat = state.chat or noChat()
+
+local function ownChat(name)
+  if not name then
+    return
+  end
+  name = name:lower()
+  if state.chatOwner and state.chatOwner ~= name then
+    state.chat = noChat()
+    bus.emit("chat")
+  end
+  state.chatOwner = name
 end
 
 -- ---- The character --------------------------------------------------------------------------------------------
@@ -156,6 +180,7 @@ on["Char.Name"] = function(body)
   local status = copy(state.status)
   status.name = text(body.name)
   status.fullname = text(body.fullname)
+  ownChat(status.name)
   publish("status", status)
 end
 
@@ -237,7 +262,16 @@ on["Char.Status"] = function(body)
       status.equipment[slot] = body[slot]
     end
   end
+  ownChat(text(body.name))
+  local newGuild = state.statusSeen and status.guild ~= state.status.guild
+  state.statusSeen = true
   publish("status", status)
+  -- The game sends these two only at login, on declaration or on request.
+  if newGuild then
+    publish("guildHelp", {}, "help")
+    sendGMCP("Comm.Channel.List")
+    sendGMCP("Char.Guild.Help.List")
+  end
 end
 
 local function stats(body, side, prefix)
@@ -446,14 +480,13 @@ local function showEffects()
   publish("effects", effects)
 end
 
+-- Only cooldowns end here. The game removes the rest itself, and may move an end without saying so.
 local function expire()
-  local now, gone = StickMUD.timers.now(), false
-  for _, rows in pairs(state.held) do
-    for i = #rows, 1, -1 do
-      if rows[i].ends and rows[i].ends <= now then
-        table.remove(rows, i)
-        gone = true
-      end
+  local now, rows, gone = StickMUD.timers.now(), state.held.cooldown, false
+  for i = #rows, 1, -1 do
+    if rows[i].ends <= now then
+      table.remove(rows, i)
+      gone = true
     end
   end
   if gone then
@@ -462,15 +495,11 @@ local function expire()
 end
 
 function countDown()
-  for _, rows in pairs(state.held) do
-    for _, entry in ipairs(rows) do
-      if entry.ends then
-        StickMUD.timers.every("state", expire)
-        return
-      end
-    end
+  if state.held.cooldown[1] then
+    StickMUD.timers.every("state", expire)
+  else
+    StickMUD.timers.stop("state")
   end
-  StickMUD.timers.stop("state")
 end
 
 local function endsIn(seconds)
@@ -610,6 +639,29 @@ end
 on["Char.Resistances.Add"] = putResist
 on["Char.Resistances.Update"] = putResist
 
+local resistWindow = 2
+
+local function closeResistWindow()
+  if StickMUD.timers.now() >= state.resistsClose then
+    local again = state.resistsAgain
+    forgetResistRequest()
+    if again then
+      sendGMCP("Char.Resistances.List")
+    end
+  end
+end
+
+-- Several sources can end at once, so those inside the window share one more request.
+local function askResists()
+  if state.resistsClose then
+    state.resistsAgain = true
+  else
+    sendGMCP("Char.Resistances.List")
+    state.resistsClose = StickMUD.timers.now() + resistWindow
+    StickMUD.timers.every("resists", closeResistWindow)
+  end
+end
+
 -- One source ended, and the game sends no list when nothing is left: drop it, then ask.
 on["Char.Resistances.Remove"] = function(body)
   local gone = resist({ name = body })
@@ -620,7 +672,7 @@ on["Char.Resistances.Remove"] = function(body)
       table.remove(resists, at)
       publish("resists", resists)
     end
-    sendGMCP("Char.Resistances.List")
+    askResists()
   end
 end
 
@@ -794,23 +846,33 @@ local function details(body)
   return made
 end
 
+-- Some requests are never answered, and would take a later "{}" meant for another.
+local function forgetUnanswered()
+  local now = StickMUD.timers.now()
+  for i = #state.pending, 1, -1 do
+    if now - state.pending[i].at > askAgainAfter then
+      table.remove(state.pending, i)
+    end
+  end
+end
+
 -- "{}" names nobody, so it answers the oldest request still open: the game replies in order.
 on["Game.Players.Info"] = function(body)
   if type(body) ~= "table" then
     return
   end
+  forgetUnanswered()
   local name, found = text(body.name), nil
   if name then
     found = details(body)
     name = name:lower()
-    for i, asked in ipairs(state.pending) do
-      if asked == name then
-        table.remove(state.pending, i)
-        break
-      end
+    local at = position(state.pending, "name", name)
+    if at then
+      table.remove(state.pending, at)
     end
   elseif next(body) == nil then
-    name = table.remove(state.pending, 1)
+    local oldest = table.remove(state.pending, 1)
+    name = oldest and oldest.name
     found = name and { name = name, missing = true }
   end
   if found and not same(state.details[name], found) then
@@ -828,7 +890,7 @@ function state.player(name)
   local now = StickMUD.timers.now()
   if state.connected and now - (state.asked[name] or 0) >= askAgainAfter then
     state.asked[name] = now
-    state.pending[#state.pending + 1] = name
+    state.pending[#state.pending + 1] = { name = name, at = now }
     sendGMCP("Game.Players.Info " .. yajl.to_string(name))
   end
   return state.details[name]
@@ -1110,6 +1172,7 @@ function state.stop()
   end
   state.handlers = {}
   StickMUD.timers.stop("state")
+  forgetResistRequest()
 end
 
 function state.start()
