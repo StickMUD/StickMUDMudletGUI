@@ -698,7 +698,7 @@ function t.mudlet(options)
   function m.enter(name, text)
     if name == "main" then
       world.widgets.main.commandLine = text
-      for piece in (text .. ";;"):gmatch("(.-);;") do
+      for piece in (text:gsub("\n", ";;") .. ";;"):gmatch("(.-);;") do
         world.typed(piece)
       end
       return

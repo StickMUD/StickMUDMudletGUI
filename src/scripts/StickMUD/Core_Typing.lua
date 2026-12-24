@@ -1,54 +1,47 @@
 StickMUD.typing = StickMUD.typing or {}
 
-local typing = StickMUD.typing
+local timers, typing = StickMUD.timers, StickMUD.typing
 
 -- Mudlet leaves a command on the command line after it was sent, selected, and tells no script so. The line is watched
 -- until it changes, or the same words typed once more would pass for the ones that were sent.
-local watchTime = 0.1
-
 local function watch()
-  typing.timer = nil
-  if getCmdLine() == typing.sent then
-    typing.timer = tempTimer(watchTime, watch)
-  else
+  if getCmdLine() ~= typing.sent then
     typing.sent = nil
+    timers.stop("typing")
   end
 end
 
+-- Mudlet sends a line's pieces one by one: it splits at line feeds, then at the player's separator.
 local function piecesOf(line)
-  local separator, pieces, from = getCommandSeparator(), {}, 1
-  while separator ~= "" do
-    local first, last = line:find(separator, from, true)
-    if not first then
-      break
-    elseif first > from then
-      pieces[#pieces + 1] = line:sub(from, first - 1)
-    end
-    from = last + 1
+  local separator, pieces = getCommandSeparator(), {}
+  if separator ~= "" then
+    line = line:gsub(separator:gsub("%p", "%%%0"), "\n")
   end
-  if from <= #line then
-    pieces[#pieces + 1] = line:sub(from)
+  for piece in line:gmatch("[^\n]+") do
+    pieces[#pieces + 1] = piece
   end
   return pieces
 end
 
 -- A script's commands come here too. Only a line whose pieces were all entered, one after the other, was sent. Mudlet
--- puts each piece in the global "command", which an alias may then turn into something else.
+-- puts each piece in the global "command", which an alias may then turn into something else. An alias entered once more
+-- is known by the first command it made.
 local function sending(_, data)
   local line, entered = getCmdLine(), _G.command
-  local fromPlayer = data == entered or entered ~= typing.entered
-  typing.entered = entered
+  if entered ~= typing.entered then
+    typing.entered, typing.made = entered, data
+  end
   if line ~= typing.line then
     typing.line, typing.count = line, 0
   end
   local pieces = piecesOf(line)
-  if not fromPlayer or pieces[typing.count + 1] ~= entered then
+  if data ~= entered and data ~= typing.made or pieces[typing.count + 1] ~= entered then
     return
   end
   typing.count, typing.put = typing.count + 1, nil
   if typing.count == #pieces then
     typing.count, typing.sent = 0, line
-    typing.timer = typing.timer or tempTimer(watchTime, watch)
+    timers.every("typing", watch)
   end
 end
 
@@ -83,8 +76,6 @@ function typing.stop()
   if typing.handler then
     killAnonymousEventHandler(typing.handler)
   end
-  if typing.timer then
-    killTimer(typing.timer)
-  end
-  typing.handler, typing.timer, typing.sent, typing.line, typing.put = nil, nil, nil, nil, nil
+  timers.stop("typing")
+  typing.handler, typing.sent, typing.line, typing.put = nil, nil, nil, nil
 end

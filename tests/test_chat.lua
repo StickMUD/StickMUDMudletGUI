@@ -631,9 +631,9 @@ t.test("words that were not sent stay, also when they end with or are the last c
   t.eq(reply(), "chat say wait for me;;east")
 
   m.enter("main", "hello")
-  m.advance(0.3)
+  m.advance(1)
   printCmdLine("hel")
-  m.advance(0.3)
+  m.advance(1)
   printCmdLine("hello")
   t.eq(reply(), "chat hello", "it was typed again")
 
@@ -656,14 +656,85 @@ t.test("a line that an alias took is sent too, a script's command is not the pla
   m.link("sm_chat_all", "reply")
   t.eq(getCmdLine(), "chat score")
   m.enter("main", "kk")
-  m.advance(0.3)
+  m.advance(1)
   printCmdLine("k")
-  m.advance(0.3)
+  m.advance(1)
   printCmdLine("kk")
   send("score")
   m.link("sm_chat_all", "reply")
   t.eq(getCmdLine(), "chat kk", "typed again, and only a script sent something")
 end)
+
+t.test("a sent command makes no timer of its own, also when it stays on the line", function()
+  local m = window()
+  m.advance(1)
+  local running, made = m.timerCount(), m.calls.tempTimer
+  m.enter("main", "north")
+  t.eq(m.timerCount(), running)
+  m.advance(60)
+  t.eq({ m.timerCount(), m.calls.tempTimer }, { running, made })
+end)
+
+t.test("the shared timer watches a sent line until it changes or the GUI stops", function()
+  local m = window()
+  local function watched()
+    return StickMUD.timers.listeners.typing ~= nil
+  end
+  m.enter("main", "north")
+  m.advance(60)
+  t.ok(watched(), "it is still on the line")
+  printCmdLine("nor")
+  m.advance(1)
+  t.ok(not watched())
+  m.enter("main", "north")
+  t.ok(watched())
+  StickMUD.typing.stop()
+  t.ok(not watched())
+end)
+
+local function reply(m)
+  m.link("sm_chat_all", "reply")
+  return getCmdLine()
+end
+
+local function withAlias()
+  local m = window()
+  hear(m, "chat", "jord", "{CHAT} Jord: hello")
+  tempAlias("^kk$", function() send("kill orc") send("wield axe") end)
+  return m
+end
+
+t.test("an alias that is typed and sent twice is sent both times", function()
+  local m = withAlias()
+  m.enter("main", "kk")
+  m.advance(1)
+  printCmdLine("k")
+  m.advance(1)
+  m.enter("main", "kk")
+  t.eq(reply(m), "chat ")
+end)
+
+t.test("several lines sent at once are sent", function()
+  local m = withAlias()
+  m.enter("main", "north\nsay hello;;east\nkk")
+  t.eq(reply(m), "chat ")
+  m.enter("main", "east")
+  printCmdLine("east\nsay wait for me")
+  send("east")
+  t.eq(reply(m), "chat east\nsay wait for me", "only the first line was")
+end)
+
+-- The next line begins by chance with the word that a reply had put on the one before.
+for name, line in pairs({ ["an alias sent twice"] = "kk", ["several lines"] = "north\nsay hello;;east" }) do
+  t.test("what reply put there is forgotten after " .. name, function()
+    local m = withAlias()
+    m.enter("main", "kk")
+    StickMUD.typing.lead("newbie")
+    m.enter("main", line)
+    printCmdLine("newbie channel, anyone?")
+    t.eq(reply(m), "chat newbie channel, anyone?")
+  end)
+end
 
 t.test("what reply put there is forgotten once the line was sent", function()
   local m = window()
