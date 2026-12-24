@@ -1,6 +1,7 @@
 local panels, parts, state, timers = StickMUD.panels, StickMUD.parts, StickMUD.state, StickMUD.timers
 
-local panel = { id = "effects", title = "Effects", icon = "effects", topics = { "effects", "resists", "status" } }
+local panel = { id = "effects", title = "Effects", icon = "effects",
+  topics = { "effects", "resists", "status", "training" } }
 
 -- ---- Using an ability again -------------------------------------------------------------------------------------
 
@@ -48,8 +49,12 @@ local function commandFor(name)
   end
 end
 
--- The game lists all skills of the guild. One that was never used says so, and then the effect was somebody else's.
+-- The game lists all skills of the guild, and calls one without any training points yet non-existent. Such an effect
+-- was likely somebody else's, unless a cooldown came with it: the game tells of those only to who used the ability.
 local function unused(name)
+  if state.abilitiesUsed[name] then
+    return false
+  end
   for _, skill in ipairs(state.training) do
     if skill.active and skill.path[#skill.path] == name and (skill.rank or ""):find("^Non%-existent") then
       return true

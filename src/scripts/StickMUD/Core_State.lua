@@ -146,6 +146,8 @@ local function empty()
     effects = {},
     -- The names of the abilities whose effect or cooldown the game told of since the sign-in, in their order.
     abilitiesSeen = {},
+    -- Those among them that the player used, by name: only the user of an ability is told of its cooldown.
+    abilitiesUsed = {},
     held = { affliction = {}, ability = {}, defense = {}, buff = {}, cooldown = {} },
     resists = {},
     channels = {},
@@ -619,7 +621,7 @@ local function hold(kind, entry)
   showEffects()
 end
 
-local function used(name)
+local function seen(name)
   if text(name) and not table.contains(state.abilitiesSeen, name) then
     local names = copy(state.abilitiesSeen)
     names[#names + 1] = name
@@ -649,7 +651,7 @@ on["Char.Abilities.Add"] = function(body)
   local monitor = list(body.monitor)
   local id = text(monitor.id)
   if id then
-    used(body.name)
+    seen(body.name)
     hold("ability", effect("ability", id, body, monitor.expires))
   end
 end
@@ -679,7 +681,10 @@ on["Char.Cooldowns.Add"] = function(body)
   local cooldown = list(body.cooldown)
   local id, remaining = text(cooldown.id), number(cooldown.remaining)
   if id and remaining and remaining > 0 then
-    used(body.name)
+    seen(body.name)
+    if text(body.name) then
+      state.abilitiesUsed[body.name] = true
+    end
     hold("cooldown", effect("cooldown", id, body, remaining))
   end
 end

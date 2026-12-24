@@ -635,7 +635,7 @@ t.test("no click attacks a room, uses up a corpse, or plays for everybody who is
       { "Relaxation", "", "relaxation " }, { "Darkness", "darkness", "" } })
 end)
 
-t.test("an ability that the player never used came from somebody else, and is not offered", function()
+t.test("an ability without any training yet that ran without a cooldown is taken for somebody else's", function()
   local m = window("effects", { class = "psionicist" })
   for i, name in ipairs({ "ironmind", "mindsight", "precognition", "biofeedback" }) do
     ability(m, name, i, 60)
@@ -644,6 +644,8 @@ t.test("an ability that the player never used came from somebody else, and is no
   local function trained(path, rank, active)
     return { skill = path, name = "Any", rank = rank, percent = "0.00%", active = active or "Yes" }
   end
+  m.advance(0)
+  t.eq(#rows(m, "effects"), 5)
   m.receive("Char.Training.List", {
     trained("psionic.psychometabolism.ironmind", "Nearly non-existent"),
     trained("psionic.clairsentience.mindsight", "Non-existent"),
@@ -651,9 +653,25 @@ t.test("an ability that the player never used came from somebody else, and is no
     -- What another guild taught says nothing of this one's.
     trained("arcane.divination.biofeedback", "Non-existent", "No"),
   })
-  m.receive("Char.Buffs.Add", fixtures["Char.Buffs.Add"])
   m.advance(0)
-  t.eq(shown(m, "effects"), { "Abilities", "Ironmind | ready", "Biofeedback | ready", "Buffs", "Hasted | 20s" })
+  t.eq(shown(m, "effects"), { "Abilities", "Ironmind | ready", "Biofeedback | ready" })
+end)
+
+t.test("a cooldown shows that the player used the ability, also before the first training point", function()
+  local m = window("effects", { class = "psionicist" })
+  for i, name in ipairs({ "mindsight", "precognition" }) do
+    ability(m, name, i, 60)
+    gone(m, name, i)
+  end
+  cooldown(m, "mindsight", 9, 4)
+  local list = {}
+  for i, name in ipairs({ "mindsight", "precognition" }) do
+    list[i] = { skill = "psionic.clairsentience." .. name, name = "Any", rank = "Non-existent", percent = "0.00%",
+      active = "Yes" }
+  end
+  m.receive("Char.Training.List", list)
+  m.advance(4)
+  t.eq(shown(m, "effects"), { "Abilities", "Mindsight | ready" })
 end)
 
 t.test("without a guild no ability is offered", function()
