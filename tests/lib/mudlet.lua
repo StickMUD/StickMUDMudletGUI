@@ -1,0 +1,1200 @@
+-- Stand-ins for the Mudlet functions the GUI uses, with the behavior of Mudlet 5.1.2.
+--
+-- To add one: write `function api.name(...)` below. Give it the arguments, results and quirks of the real
+-- function (src/TLuaInterpreter*.cpp and src/mudlet-lua/lua at tag Mudlet-5.1.2). It becomes a global, and
+-- calls to it are counted in m.calls.name. List it in `changesWidget` if it changes something on screen.
+-- A function that is missing here is nil, so calling it raises Lua's own error, which names it.
+local json = require("json")
+
+local stdTime, stdDate, stdOpen, stdRename, stdRemove = os.time, os.date, io.open, os.rename, os.remove
+
+local colorTable = {
+  black = { 0, 0, 0 }, white = { 255, 255, 255 }, red = { 255, 0, 0 }, green = { 0, 255, 0 },
+  blue = { 0, 0, 255 }, yellow = { 255, 255, 0 }, cyan = { 0, 255, 255 }, magenta = { 255, 0, 255 },
+  gray = { 190, 190, 190 }, grey = { 190, 190, 190 }, orange = { 255, 165, 0 },
+}
+
+local cursors = {
+  Reset = -1, Arrow = 0, UpArrow = 1, Cross = 2, Wait = 3, IBeam = 4, ResizeVertical = 5, ResizeHorizontal = 6,
+  ResizeTopRight = 7, ResizeTopLeft = 8, ResizeAll = 9, Blank = 10, VerticalSplit = 11, HorizontalSplit = 12,
+  PointingHand = 13, Forbidden = 14, WhatsThis = 15, Busy = 16, OpenHand = 17, ClosedHand = 18, DragCopy = 19,
+  DragMove = 20, DragLink = 21,
+}
+
+local changesWidget = {
+  "clearCmdLine", "clearWindow", "cecho", "cechoLink", "createCommandLine", "createLabel", "createMapper",
+  "createMiniConsole", "createScrollBox", "decho", "dechoLink", "deleteCommandLine", "deleteLabel",
+  "deleteMiniConsole", "deleteScrollBox", "echo", "echoLink", "hideWindow", "lowerWindow", "moveWindow",
+  "printCmdLine", "appendCmdLine", "raiseWindow", "resetBackgroundImage", "resetSvgTint", "resizeWindow",
+  "setBackgroundColor", "setBackgroundImage", "setBgColor", "setCmdLineStyleSheet", "setFgColor", "setFont",
+  "setFontSize", "setLabelAccessibleName", "setLabelStyleSheet", "setLabelToolTip", "setMiniConsoleFontSize",
+  "setSvgTint", "setWindow", "setWindowWrap", "showWindow",
+}
+
+-- `world` holds everything the pretend Mudlet knows; harness.lua makes it and reads it.
+return function(world)
+  local api = {}
+
+  -- ---- Errors -----------------------------------------------------------------------------------------------
+
+  -- Raises an error that names the line of the script or test at fault, not a line in here.
+  local function complain(message)
+    local level = 2
+    while true do
+      local info = debug.getinfo(level, "Sl")
+      if not info then
+        break
+      end
+      if info.what ~= "C" and info.currentline > 0 and not info.source:find("tests/lib/", 1, true) then
+        message = info.source:gsub("^@", "") .. ":" .. info.currentline .. ": " .. message
+        break
+      end
+      level = level + 1
+    end
+    world.complaints[#world.complaints + 1] = message
+    error(message, 0)
+  end
+  world.complain = complain
+
+  local function needString(caller, position, value)
+    if type(value) ~= "string" and type(value) ~= "number" then
+      complain(string.format("%s: bad argument #%d type (string expected, got %s)", caller, position, type(value)))
+    end
+    return tostring(value)
+  end
+
+  local function needNumber(caller, position, value)
+    if not tonumber(value) then
+      complain(string.format("%s: bad argument #%d type (number expected, got %s)", caller, position, type(value)))
+    end
+    return tonumber(value)
+  end
+
+  local function whole(number)
+    return number >= 0 and math.floor(number) or math.ceil(number)
+  end
+
+  -- Mudlet answers nil or false for a widget that is not there, and scripts seldom look. Here it is an error.
+  local function need(caller, name, ...)
+    local widget = world.widgets[needString(caller, 1, name)]
+    if not widget then
+      complain(string.format("%s: there is no widget '%s'", caller, name))
+    end
+    local kinds = { ... }
+    for _, kind in ipairs(kinds) do
+      if widget.kind == kind then
+        return widget
+      end
+    end
+    if #kinds > 0 then
+      complain(string.format("%s: '%s' is a %s", caller, name, widget.kind))
+    end
+    return widget
+  end
+
+  -- ---- Widgets ----------------------------------------------------------------------------------------------
+
+  local function onTop()
+    world.top = world.top + 1
+    return world.top
+  end
+
+  local function create(caller, kind, args, count)
+    local at = type(args[2]) == "number" and 1 or 2
+    local parent = at == 2 and needString(caller, 1, args[1]) or "main"
+    local name = needString(caller, at, args[at])
+    local x, y = needNumber(caller, at + 1, args[at + 1]), needNumber(caller, at + 2, args[at + 2])
+    local w, h = needNumber(caller, at + 3, args[at + 3]), needNumber(caller, at + 4, args[at + 4])
+    if parent ~= "main" and not (world.widgets[parent] and world.widgets[parent].kind == "scrollbox") then
+      complain(string.format("%s: window '%s' not found", caller, parent))
+    end
+    if world.widgets[name] then
+      if world.widgets[name].kind ~= kind then
+        complain(string.format("%s: a %s with the name '%s' already exists", caller, world.widgets[name].kind, name))
+      end
+      return false, string.format("%s '%s' already exists", kind, name)
+    end
+    world.widgets[name] = {
+      name = name, kind = kind, window = parent, x = whole(x), y = whole(y), w = whole(w), h = whole(h),
+      shown = true, z = onTop(), text = "", echoes = {}, background = { 32, 32, 32, 255 },
+      callbacks = {}, clickthrough = count > at + 5 and args[at + 6] or false,
+    }
+    return true
+  end
+
+  function api.createLabel(...)
+    local fill = select(type((select(2, ...))) == "number" and 6 or 7, ...)
+    if type(fill) ~= "number" and type(fill) ~= "boolean" then
+      complain("createLabel: bad fillBackground (boolean or number expected, got " .. type(fill) .. ")")
+    end
+    return create("createLabel", "label", { ... }, select("#", ...))
+  end
+
+  function api.createMiniConsole(...)
+    local made, problem = create("createMiniConsole", "miniconsole", { ... }, 0)
+    if made then
+      local widget = world.widgets[type((select(2, ...))) == "number" and (...) or (select(2, ...))]
+      widget.fontSize, widget.font, widget.wrap = 14, "Bitstream Vera Sans Mono", 100
+      widget.background = { 0, 0, 0, 255 }
+    end
+    return made, problem
+  end
+
+  function api.createScrollBox(...)
+    return create("createScrollBox", "scrollbox", { ... }, 0)
+  end
+
+  function api.createCommandLine(...)
+    return create("createCommandLine", "commandline", { ... }, 0)
+  end
+
+  -- One map to a profile. It is hidden by making it 0 by 0, and nothing can delete it.
+  function api.createMapper(...)
+    local args = { ... }
+    local parent = "main"
+    if #args > 4 then
+      parent = needString("createMapper", 1, table.remove(args, 1))
+    end
+    for i = 1, 4 do
+      args[i] = whole(needNumber("createMapper", i, args[i]))
+    end
+    if parent ~= "main" then
+      return false, string.format("window '%s' not found", parent)
+    end
+    if world.mapWindow then
+      return false, "cannot create mapper. Do you already use a map window?"
+    end
+    local map = world.widgets.mapper
+    if not map then
+      map = { name = "mapper", kind = "mapper", window = "main", z = onTop(), text = "", echoes = {}, callbacks = {} }
+      world.widgets.mapper = map
+    end
+    map.x, map.y, map.w, map.h = args[1], args[2], args[3], args[4]
+    map.shown = map.w > 0 or map.h > 0
+    return true
+  end
+
+  function api.openMapWidget()
+    world.mapWindow = true
+    return true
+  end
+
+  function api.closeMapWidget()
+    if not world.mapWindow then
+      return nil, "no map widget found to close"
+    end
+    world.mapWindow = false
+    return true
+  end
+
+  local function remover(caller, kind)
+    api[caller] = function(name)
+      local widget = world.widgets[needString(caller, 1, name)]
+      if not widget or widget.kind ~= kind then
+        return false, string.format("%s '%s' does not exist", kind, name)
+      end
+      world.widgets[name] = nil
+      for child, other in pairs(world.widgets) do
+        if other.window == name then
+          world.widgets[child] = nil
+        end
+      end
+      return true
+    end
+  end
+  remover("deleteLabel", "label")
+  remover("deleteMiniConsole", "miniconsole")
+  remover("deleteScrollBox", "scrollbox")
+  remover("deleteCommandLine", "commandline")
+
+  function api.moveWindow(name, x, y)
+    x, y = needNumber("moveWindow", 2, x), needNumber("moveWindow", 3, y)
+    local widget = world.widgets[needString("moveWindow", 1, name)]
+    if not widget then
+      return nil, string.format("window '%s' not found", name)
+    end
+    widget.x, widget.y = whole(x), whole(y)
+    return true
+  end
+
+  function api.resizeWindow(name, w, h)
+    w, h = needNumber("resizeWindow", 2, w), needNumber("resizeWindow", 3, h)
+    local widget = world.widgets[needString("resizeWindow", 1, name)]
+    if not widget then
+      return nil, string.format("window '%s' not found", name)
+    end
+    widget.w, widget.h = whole(w), whole(h)
+    return true
+  end
+
+  local function setShown(caller, shown)
+    api[caller] = function(name)
+      local widget = world.widgets[needString(caller, 1, name)]
+      if not widget then
+        return nil, string.format("window '%s' not found", name)
+      end
+      widget.shown = shown
+      return true
+    end
+  end
+  setShown("showWindow", true)
+  setShown("hideWindow", false)
+
+  function api.raiseWindow(name)
+    local widget = world.widgets[needString("raiseWindow", 1, name)]
+    if not widget or not widget.z then
+      return false
+    end
+    widget.z = onTop()
+    return true
+  end
+
+  function api.lowerWindow(name)
+    local widget = world.widgets[needString("lowerWindow", 1, name)]
+    if not widget or not widget.z then
+      return false
+    end
+    world.bottom = world.bottom - 1
+    widget.z = world.bottom
+    return true
+  end
+
+  function api.setWindow(window, name, x, y, show)
+    if window ~= "main" and not (world.widgets[window] and world.widgets[window].kind == "scrollbox") then
+      return nil, string.format("window '%s' not found", tostring(window))
+    end
+    local widget = world.widgets[needString("setWindow", 2, name)]
+    if not widget or widget.kind == "container" then
+      return nil, string.format("element '%s' not found", name)
+    end
+    widget.window, widget.x, widget.y, widget.z = window, x or 0, y or 0, onTop()
+    if show ~= false then
+      widget.shown = true
+    end
+    return true
+  end
+
+  function api.windowType(name)
+    local widget = world.widgets[needString("windowType", 1, name)]
+    if not widget or widget.kind == "container" or widget.kind == "mapper" then
+      return nil, string.format("'%s' is not a known label, any type of console, command line, text edit, nor scroll box", name)
+    end
+    return widget.kind
+  end
+
+  -- ---- Labels -----------------------------------------------------------------------------------------------
+
+  function api.setLabelStyleSheet(name, css)
+    need("setLabelStyleSheet", name, "label").style = needString("setLabelStyleSheet", 2, css)
+    return true
+  end
+
+  function api.setLabelToolTip(name, text, duration)
+    if duration ~= nil then
+      needNumber("setLabelToolTip", 3, duration)
+    end
+    need("setLabelToolTip", name, "label").tooltip = needString("setLabelToolTip", 2, text)
+    return true
+  end
+
+  function api.resetLabelToolTip(name)
+    need("resetLabelToolTip", name, "label").tooltip = nil
+    return true
+  end
+
+  function api.setLabelAccessibleName(name, text)
+    need("setLabelAccessibleName", name, "label").accessibleName = needString("setLabelAccessibleName", 2, text)
+    return true
+  end
+
+  local function setWord(caller, field, words)
+    api[caller] = function(name, word)
+      local widget = need(caller, name, "label")
+      if not words[needString(caller, 2, word)] then
+        complain(string.format("%s: '%s' is not a valid value", caller, word))
+      end
+      widget[field] = word
+      return true
+    end
+  end
+  setWord("setLabelAccessibleRole", "accessibleRole", { button = true, text = true, [""] = true })
+  setWord("setLabelLiveRegion", "liveRegion", { polite = true, assertive = true, off = true })
+
+  function api.setLabelCursor(name, shape)
+    local widget = need("setLabelCursor", name, "label")
+    if type(shape) == "string" and not cursors[shape] then
+      complain(string.format("setLabelCursor: cursor shape '%s' not found", shape))
+    end
+    widget.cursor = cursors[shape] or needNumber("setLabelCursor", 2, shape)
+    return true
+  end
+
+  function api.resetLabelCursor(name)
+    need("resetLabelCursor", name, "label").cursor = nil
+    return true
+  end
+
+  -- Turns a callback's name or function and its arguments into one function that takes the event last.
+  local function callback(caller, func, ...)
+    if type(func) == "string" then
+      local source = func
+      func = loadstring("return " .. source .. "(...)", source)
+        or complain(string.format("%s: '%s' is not a function name", caller, source))
+    elseif type(func) ~= "function" then
+      complain(string.format("%s: bad argument #2 type (function expected, got %s)", caller, type(func)))
+    end
+    local args, count = { ... }, select("#", ...)
+    return function(event)
+      local last = count
+      if event ~= nil then
+        last = count + 1
+        args[last] = event
+      end
+      return func(unpack(args, 1, last))
+    end
+  end
+
+  for caller, event in pairs({
+    setLabelClickCallback = "click", setLabelDoubleClickCallback = "doubleClick", setLabelReleaseCallback = "release",
+    setLabelMoveCallback = "move", setLabelWheelCallback = "wheel", setLabelOnEnter = "enter", setLabelOnLeave = "leave",
+  }) do
+    api[caller] = function(name, func, ...)
+      need(caller, name, "label").callbacks[event] = func ~= nil and callback(caller, func, ...) or nil
+      return true
+    end
+  end
+
+  function api.setBackgroundImage(name, path)
+    local widget = need("setBackgroundImage", name, "label", "miniconsole")
+    if not world.exists(needString("setBackgroundImage", 2, path)) then
+      return nil, string.format("console or label '%s' not found, or '%s' could not be loaded as an image", name, path)
+    end
+    widget.image = path
+    return true
+  end
+
+  function api.resetBackgroundImage(name)
+    need("resetBackgroundImage", name, "label", "miniconsole").image = nil
+    return true
+  end
+
+  function api.setSvgTint(name, r, g, b)
+    local widget = need("setSvgTint", name, "label")
+    if type(r) == "string" then
+      widget.tint = r
+    else
+      widget.tint = string.format("#%02x%02x%02x", needNumber("setSvgTint", 2, r), needNumber("setSvgTint", 3, g),
+        needNumber("setSvgTint", 4, b))
+    end
+    return true
+  end
+
+  function api.resetSvgTint(name)
+    need("resetSvgTint", name, "label").tint = nil
+    return true
+  end
+
+  function api.enableClickthrough(name)
+    need("enableClickthrough", name, "label").clickthrough = true
+  end
+
+  function api.disableClickthrough(name)
+    need("disableClickthrough", name, "label").clickthrough = false
+  end
+
+  -- ---- Consoles and text ------------------------------------------------------------------------------------
+
+  local formats = { b = true, i = true, u = true, s = true, o = true, r = true }
+
+  local function decimalColor(part, withAlpha)
+    return part == "" or part:match("^%d%d?%d?,%d%d?%d?,%d%d?%d?$") ~= nil
+      or withAlpha and part:match("^%d%d?%d?,%d%d?%d?,%d%d?%d?,%d%d?%d?$") ~= nil
+  end
+
+  -- What is left on screen of text written by decho. A tag it cannot read stays as it was typed.
+  local function plainDecho(text)
+    return (text:gsub("<([%w,:/]+)>", function(tag)
+      if formats[tag:match("^/?(%a)$")] then
+        return ""
+      end
+      local fore, back = tag:match("^([%d,]*):?([%d,]*)$")
+      if fore and fore .. back ~= "" and decimalColor(fore) and decimalColor(back, true) then
+        return ""
+      end
+    end))
+  end
+
+  local function plainCecho(text)
+    return (text:gsub("<(/?[%w_,:]+)>", function(tag)
+      if tag == "reset" or formats[tag:gsub("^/", "")] and tag ~= "/r" then
+        return ""
+      end
+      for color in tag:gmatch("[%w_]+") do
+        if not colorTable[color] then
+          complain(string.format("cecho: '<%s>' holds a color the stand-in's color_table does not know", tag))
+        end
+      end
+      return ""
+    end))
+  end
+
+  local plain = {
+    echo = function(text) return text end, echoLink = function(text) return text end,
+    decho = plainDecho, dechoLink = plainDecho, cecho = plainCecho, cechoLink = plainCecho,
+  }
+
+  local function write(caller, name, text, command, hint)
+    local widget = need(caller, name or "main")
+    text = needString(caller, 2, text)
+    if widget.kind == "label" and caller == "echo" then
+      widget.text = text
+    elseif widget.kind == "miniconsole" or widget.kind == "main" then
+      widget.text = widget.text .. plain[caller](text)
+    else
+      complain(string.format("%s: '%s' is a %s", caller, widget.name, widget.kind))
+    end
+    widget.echoes[#widget.echoes + 1] =
+      { how = caller, text = text, plain = plain[caller](text), command = command, hint = hint }
+    return true
+  end
+
+  for _, caller in ipairs({ "echo", "cecho", "decho" }) do
+    api[caller] = function(name, text)
+      if text == nil then
+        name, text = "main", name
+      end
+      return write(caller, name, text)
+    end
+  end
+
+  for _, caller in ipairs({ "echoLink", "cechoLink", "dechoLink" }) do
+    api[caller] = function(...)
+      local args, count = { ... }, select("#", ...)
+      if count < 4 or count == 4 and type(args[4]) == "boolean" then
+        table.insert(args, 1, "main")
+      end
+      local name, text, command, hint = unpack(args, 1, 4)
+      if type(command) ~= "function" and type(command) ~= "string" then
+        complain(string.format("%s: bad command type (function or string expected, got %s)", caller, type(command)))
+      end
+      return write(caller, name, text, command, needString(caller, 4, hint))
+    end
+  end
+
+  function api.clearWindow(name)
+    local widget = need("clearWindow", name or "main", "miniconsole", "main")
+    widget.text, widget.echoes = "", {}
+    return true
+  end
+
+  local function rgb(caller, first, r, g, b, a)
+    local color = { needNumber(caller, first, r), needNumber(caller, first + 1, g), needNumber(caller, first + 2, b), a or 255 }
+    for _, part in ipairs(color) do
+      if part < 0 or part > 255 then
+        complain(string.format("%s: %s is not a value from 0 to 255", caller, tostring(part)))
+      end
+    end
+    return color
+  end
+
+  function api.setBackgroundColor(name, r, g, b, a)
+    if type(name) ~= "string" then
+      name, r, g, b, a = "main", name, r, g, b
+    end
+    need("setBackgroundColor", name, "label", "miniconsole", "main").background = rgb("setBackgroundColor", 2, r, g, b, a)
+    return true
+  end
+
+  function api.getBackgroundColor(name)
+    return unpack(need("getBackgroundColor", name or "main", "label", "miniconsole", "main").background)
+  end
+
+  -- A label has neither of these colors, and Mudlet only answers that it found no such window.
+  for caller, field in pairs({ setFgColor = "fgColor", setBgColor = "bgColor" }) do
+    api[caller] = function(name, r, g, b)
+      if b == nil then
+        name, r, g, b = "main", name, r, g
+      end
+      local widget = need(caller, name)
+      if widget.kind ~= "miniconsole" and widget.kind ~= "main" then
+        return nil, string.format("window '%s' not found", name)
+      end
+      widget[field] = rgb(caller, 2, r, g, b)
+      return true
+    end
+  end
+
+  for _, caller in ipairs({ "setFontSize", "setMiniConsoleFontSize" }) do
+    api[caller] = function(name, size)
+      if size == nil then
+        name, size = "main", name
+      end
+      need(caller, name, "miniconsole", "main").fontSize = whole(needNumber(caller, 2, size))
+      return true
+    end
+  end
+
+  function api.getFontSize(name)
+    return need("getFontSize", name or "main", "miniconsole", "main").fontSize
+  end
+
+  function api.setFont(name, font)
+    if font == nil then
+      name, font = "main", name
+    end
+    local widget = need("setFont", name, "label", "miniconsole", "main")
+    if not world.fonts[needString("setFont", 2, font)] then
+      return nil, string.format("font '%s' is not available", font)
+    end
+    widget.font = font
+    return true
+  end
+
+  function api.getFont(name)
+    return need("getFont", name or "main", "label", "miniconsole", "main").font
+  end
+
+  function api.getAvailableFonts()
+    local copy = {}
+    for name in pairs(world.fonts) do
+      copy[name] = true
+    end
+    return copy
+  end
+
+  -- The main window's characters have the width the test asked for; elsewhere they are 0.6 of the size.
+  function api.calcFontSize(what)
+    if type(what) == "string" and not tonumber(what) then
+      local widget = need("calcFontSize", what, "miniconsole", "main")
+      if widget.kind == "main" then
+        return world.charWidth, world.charWidth * 2
+      end
+      what = widget.fontSize
+    elseif what == nil or type(what) == "boolean" then
+      return world.charWidth, world.charWidth * 2
+    end
+    return math.floor(what * 0.6 + 0.5), math.floor(what * 1.2 + 0.5)
+  end
+
+  function api.getColumnCount(name)
+    local widget = need("getColumnCount", name or "main", "miniconsole", "main")
+    if widget.kind == "main" then
+      return math.floor((world.width - world.borders.left - world.borders.right) / world.charWidth)
+    end
+    return math.floor(widget.w / (api.calcFontSize(widget.name)))
+  end
+
+  function api.setWindowWrap(name, columns)
+    if columns == nil then
+      name, columns = "main", name
+    end
+    local widget = need("setWindowWrap", name, "miniconsole", "main")
+    if needNumber("setWindowWrap", 2, columns) < 1 then
+      return nil, "wrapAt must be greater than zero, got " .. columns
+    end
+    widget.wrap = whole(columns)
+    return true
+  end
+
+  function api.getWindowWrap(name)
+    return need("getWindowWrap", name or "main", "miniconsole", "main").wrap
+  end
+
+  for caller, change in pairs({
+    enableScrollBar = { "scrollBar", true }, disableScrollBar = { "scrollBar", false },
+    enableHorizontalScrollBar = { "horizontalScrollBar", true }, disableHorizontalScrollBar = { "horizontalScrollBar", false },
+    enableScrolling = { "scrolling", true }, disableScrolling = { "scrolling", false },
+    enableCommandLine = { "hasCommandLine", true }, disableCommandLine = { "hasCommandLine", false },
+  }) do
+    api[caller] = function(name)
+      need(caller, name or "main", "miniconsole", "main")[change[1]] = change[2]
+    end
+  end
+
+  function api.setConsoleBufferSize(name, lines, batch)
+    if batch == nil then
+      name, lines, batch = "main", name, lines
+    end
+    needNumber("setConsoleBufferSize", 3, batch)
+    need("setConsoleBufferSize", name, "miniconsole", "main").bufferSize = needNumber("setConsoleBufferSize", 2, lines)
+    return true
+  end
+
+  -- ---- Command lines ----------------------------------------------------------------------------------------
+
+  -- "main" is the game's own command line; its text is kept beside the main window's.
+  local function commandLine(caller, name, change)
+    local widget = need(caller, name or "main", "commandline", "main")
+    local field = widget.kind == "main" and "commandLine" or "text"
+    if change then
+      widget[field] = change(widget[field] or "")
+    end
+    return widget[field] or ""
+  end
+
+  function api.getCmdLine(name)
+    return commandLine("getCmdLine", name)
+  end
+
+  function api.clearCmdLine(name)
+    commandLine("clearCmdLine", name, function() return "" end)
+  end
+
+  function api.printCmdLine(name, text)
+    if text == nil then
+      name, text = "main", name
+    end
+    text = needString("printCmdLine", 2, text)
+    commandLine("printCmdLine", name, function() return text end)
+  end
+
+  function api.appendCmdLine(name, text)
+    if text == nil then
+      name, text = "main", name
+    end
+    text = needString("appendCmdLine", 2, text)
+    commandLine("appendCmdLine", name, function(old) return old .. text end)
+  end
+
+  function api.setCmdLineStyleSheet(name, css)
+    need("setCmdLineStyleSheet", name, "commandline").style = needString("setCmdLineStyleSheet", 2, css)
+    return true
+  end
+
+  function api.setCmdLineAction(name, func, ...)
+    need("setCmdLineAction", name, "commandline").callbacks.enter = callback("setCmdLineAction", func, ...)
+    return true
+  end
+
+  function api.resetCmdLineAction(name)
+    need("resetCmdLineAction", name, "commandline").callbacks.enter = nil
+    return true
+  end
+
+  -- ---- The main window --------------------------------------------------------------------------------------
+
+  function api.getMainWindowSize()
+    return world.width, world.height
+  end
+
+  local function setBorders(top, right, bottom, left)
+    local old = world.borders
+    world.borders = { top = whole(top), right = whole(right), bottom = whole(bottom), left = whole(left) }
+    local new = world.borders
+    if old.top ~= new.top or old.right ~= new.right or old.bottom ~= new.bottom or old.left ~= new.left then
+      world.raiseResize()
+    end
+    return true
+  end
+
+  function api.setBorderSizes(...)
+    local a, b, c, d = ...
+    for i = 1, select("#", ...) do
+      needNumber("setBorderSizes", i, (select(i, ...)))
+    end
+    if a == nil then
+      return true
+    elseif b == nil then
+      return setBorders(a, a, a, a)
+    elseif c == nil then
+      return setBorders(a, b, a, b)
+    elseif d == nil then
+      return setBorders(a, b, c, b)
+    end
+    return setBorders(a, b, c, d)
+  end
+
+  function api.getBorderSizes()
+    local now = world.borders
+    return { top = now.top, right = now.right, bottom = now.bottom, left = now.left }
+  end
+
+  for _, side in ipairs({ "Top", "Right", "Bottom", "Left" }) do
+    api["setBorder" .. side] = function(size)
+      local new = api.getBorderSizes()
+      new[side:lower()] = needNumber("setBorder" .. side, 1, size)
+      return setBorders(new.top, new.right, new.bottom, new.left)
+    end
+    api["getBorder" .. side] = function()
+      return world.borders[side:lower()]
+    end
+  end
+
+  function api.setBorderColor(r, g, b)
+    world.borderColor = rgb("setBorderColor", 1, r, g, b)
+    return true
+  end
+
+  function api.setProfileStyleSheet(css)
+    world.profileStyle = needString("setProfileStyleSheet", 1, css)
+    return true
+  end
+
+  function api.addCommand(command)
+    if type(command) ~= "table" or type(command.name) ~= "string" or command.name == "" then
+      complain("addCommand: needs a table with a name")
+    end
+    world.lastId = world.lastId + 1
+    world.commands[world.lastId] = command
+    return world.lastId
+  end
+
+  function api.removeCommand(id)
+    local there = world.commands[needNumber("removeCommand", 1, id)] ~= nil
+    world.commands[id] = nil
+    return there
+  end
+
+  -- ---- Events and timers ------------------------------------------------------------------------------------
+
+  function api.registerAnonymousEventHandler(event, func, oneShot)
+    needString("registerAnonymousEventHandler", 1, event)
+    local source
+    if type(func) == "string" then
+      source = func
+      for _, handler in ipairs(world.handlers) do
+        if handler.event == event and handler.source == source then
+          return handler.id
+        end
+      end
+    end
+    world.lastId = world.lastId + 1
+    world.handlers[#world.handlers + 1] = {
+      id = world.lastId, event = event, source = source, oneShot = oneShot,
+      fn = source and loadstring("return " .. source .. "(...)", source) or type(func) == "function" and func
+        or complain("registerAnonymousEventHandler: bad argument #2 type (function or its name expected, got " .. type(func) .. ")"),
+    }
+    return world.lastId
+  end
+
+  function api.killAnonymousEventHandler(id)
+    if type(id) ~= "number" then
+      complain("killAnonymousEventHandler: bad argument #1 type (handler ID as number expected, got " .. type(id) .. ")")
+    end
+    for i, handler in ipairs(world.handlers) do
+      if handler.id == id then
+        handler.killed = true
+        table.remove(world.handlers, i)
+        return true
+      end
+    end
+    return nil, string.format("Handler with ID '%s' not found.", id)
+  end
+
+  function api.raiseEvent(event, ...)
+    world.raise(needString("raiseEvent", 1, event), ...)
+    return true
+  end
+
+  function api.tempTimer(delay, code, repeating)
+    needNumber("tempTimer", 1, delay)
+    if delay < 0 or delay >= 86400 then
+      complain("tempTimer: time in seconds must be at least 0 and less than 86400, got " .. delay)
+    end
+    if type(code) == "string" then
+      code = loadstring(code) or complain("tempTimer: this code does not compile: " .. code)
+    elseif type(code) ~= "function" then
+      complain("tempTimer: bad argument #2 type (function or code expected, got " .. type(code) .. ")")
+    end
+    world.lastId = world.lastId + 1
+    world.timers[world.lastId] = { id = world.lastId, due = world.now + delay, fn = code, every = repeating and delay }
+    return world.lastId
+  end
+
+  function api.killTimer(id)
+    needString("killTimer", 1, id)
+    local there = world.timers[tonumber(id)] ~= nil
+    world.timers[tonumber(id) or 0] = nil
+    return there
+  end
+
+  function api.remainingTime(id)
+    local timer = world.timers[tonumber(id)]
+    if not timer then
+      return nil, "timer not found"
+    end
+    return timer.due - world.now
+  end
+
+  function api.getEpoch()
+    return world.now
+  end
+
+  -- ---- The game and the outside world -----------------------------------------------------------------------
+
+  function api.send(command)
+    command = needString("send", 1, command)
+    local outer = world.denied
+    world.denied = false
+    world.raise("sysDataSendRequest", command)
+    if not world.denied then
+      world.sent[#world.sent + 1] = command
+    end
+    world.denied = outer
+    return true
+  end
+
+  function api.denyCurrentSend()
+    world.denied = true
+  end
+
+  function api.sendGMCP(message, body)
+    message = needString("sendGMCP", 1, message)
+    if body ~= nil then
+      message = message .. " " .. needString("sendGMCP", 2, body)
+    end
+    if not world.connected then
+      return nil, "not connected to game server - connect first before sending GMCP"
+    end
+    world.gmcpSent[#world.gmcpSent + 1] = message
+    return true
+  end
+
+  function api.getConnectionInfo()
+    return "www.stickmud.com", 7680, world.connected
+  end
+
+  function api.openUrl(url)
+    world.opened[#world.opened + 1] = needString("openUrl", 1, url)
+  end
+
+  function api.openWebPage(url)
+    world.opened[#world.opened + 1] = needString("openWebPage", 1, url)
+    return true
+  end
+
+  function api.debugc(...)
+    local parts = {}
+    for i = 1, select("#", ...) do
+      parts[i] = tostring((select(i, ...)))
+    end
+    world.debug[#world.debug + 1] = table.concat(parts, " ")
+  end
+
+  function api.getOS()
+    return world.os, "1.0"
+  end
+
+  function api.getMudletVersion(style)
+    if style == nil then
+      return { major = 5, minor = 1, revision = 2, build = "" }
+    elseif style == "string" then
+      return "5.1.2"
+    elseif style == "table" then
+      return 5, 1, 2, nil
+    end
+    return ({ major = 5, minor = 1, revision = 2 })[style] or complain("getMudletVersion: '" .. tostring(style) .. "' is not a style")
+  end
+
+  function api.getMudletHomeDir()
+    return world.home
+  end
+
+  function api.getProfileName()
+    return "Test"
+  end
+
+  -- ---- Put it all in place ----------------------------------------------------------------------------------
+
+  for name, fn in pairs(api) do
+    world.calls[name] = 0
+    _G[name] = function(...)
+      world.calls[name] = world.calls[name] + 1
+      return fn(...)
+    end
+  end
+
+  function world.changes()
+    local total = 0
+    for _, name in ipairs(changesWidget) do
+      total = total + world.calls[name]
+    end
+    return total
+  end
+
+  color_table = colorTable
+  gmcp = {}
+  mudlet = { cursor = cursors }
+  yajl = { to_string = json.encode, to_value = json.decode }
+
+  os.time = function(when)
+    return when and stdTime(when) or math.floor(world.now)
+  end
+  os.date = function(format, when)
+    return stdDate(format, when or math.floor(world.now))
+  end
+
+  -- ---- Files: the profile folder is a table, and nothing else can be written --------------------------------
+
+  -- The package's own files are read from src/resources, where the packer takes them from.
+  local function onDisk(path)
+    local inPackage = path:match("^" .. world.home:gsub("%p", "%%%0") .. "/StickMUD/(.+)$")
+    return inPackage and world.root .. "/src/resources/" .. inPackage or path
+  end
+
+  local function inProfile(path)
+    return path:sub(1, #world.home + 1) == world.home .. "/"
+  end
+
+  function world.exists(path)
+    if world.files[path] then
+      return true
+    end
+    local file = stdOpen(onDisk(path), "rb")
+    if file then
+      file:close()
+    end
+    return file ~= nil
+  end
+
+  local function openText(path, text, saves)
+    local at = 1
+    local file = {}
+    function file:read(what)
+      what = tostring(what or "*l"):gsub("^%*", ""):sub(1, 1)
+      if what == "a" then
+        local rest = text:sub(at)
+        at = #text + 1
+        return rest
+      elseif what ~= "l" then
+        complain("io: this stand-in reads only '*a' and '*l'")
+      elseif at > #text then
+        return nil
+      end
+      local stop = text:find("\n", at, true) or #text + 1
+      local line = text:sub(at, stop - 1)
+      at = stop + 1
+      return line
+    end
+    function file:lines()
+      return function() return self:read("*l") end
+    end
+    function file:write(...)
+      if not saves then
+        complain("io: '" .. path .. "' is open for reading")
+      end
+      text = text .. table.concat({ ... })
+      world.files[path] = text
+      return true
+    end
+    function file:close()
+      return true
+    end
+    return file
+  end
+
+  io.open = function(path, mode)
+    mode = (mode or "r"):sub(1, 1)
+    if mode == "r" then
+      if world.files[path] then
+        return openText(path, world.files[path], false)
+      end
+      return stdOpen(onDisk(path), "rb")
+    elseif not inProfile(path) then
+      complain("io.open: a test may not write '" .. path .. "'")
+    end
+    if mode == "w" or not world.files[path] then
+      world.files[path] = ""
+    end
+    return openText(path, world.files[path], true)
+  end
+
+  io.exists = function(path)
+    return world.exists(path)
+  end
+
+  os.rename = function(from, to)
+    if not inProfile(from) then
+      complain("os.rename: a test may not move '" .. from .. "'")
+    elseif not world.files[from] then
+      return nil, from .. ": No such file or directory"
+    end
+    world.files[to], world.files[from] = world.files[from], nil
+    return true
+  end
+
+  os.remove = function(path)
+    if not inProfile(path) then
+      complain("os.remove: a test may not remove '" .. path .. "'")
+    elseif not world.files[path] then
+      return nil, path .. ": No such file or directory"
+    end
+    world.files[path] = nil
+    return true
+  end
+
+  -- ---- What Mudlet adds to Lua's own libraries --------------------------------------------------------------
+
+  -- The same file format as Mudlet's: a list of tables, in which {n} stands for the nth.
+  function table.save(path, data)
+    assert(type(path) == "string", "table.save requires a file path to save to")
+    assert(type(data) == "table", "table.save requires a table to save")
+    local list, number, chunks = { data }, { [data] = 1 }, {}
+    local function write(value, asKey)
+      local kind = type(value)
+      if kind == "table" then
+        if not number[value] then
+          list[#list + 1] = value
+          number[value] = #list
+        end
+        return "{" .. number[value] .. "}"
+      elseif kind == "string" then
+        return string.format("%q", value)
+      elseif kind == "number" then
+        return string.format("%.17g", value)
+      elseif kind == "boolean" then
+        return tostring(value)
+      end
+    end
+    local at = 1
+    while list[at] do
+      local parts = {}
+      for key, value in pairs(list[at]) do
+        local left, right = write(key), write(value)
+        if left and right then
+          parts[#parts + 1] = "[" .. left .. "] = " .. right .. ","
+        end
+      end
+      table.sort(parts)
+      chunks[at] = "{" .. table.concat(parts) .. "},\n"
+      at = at + 1
+    end
+    local file, problem = io.open(path, "w")
+    if not file then
+      return nil, problem
+    end
+    file:write("return {" .. table.concat(chunks) .. "}")
+    file:close()
+    return true
+  end
+
+  -- Raises an error if the file is missing or is not Lua. With no table to load into, it fills in globals.
+  function table.load(path, into)
+    assert(type(path) == "string", "table.load requires a file path to load")
+    local file = io.open(path, "r")
+    if not file then
+      error("cannot open " .. path, 0)
+    end
+    local list = assert(loadstring(file:read("*a"), "@" .. path))()
+    file:close()
+    if not list then
+      return
+    end
+    local made = { [list[1]] = into or _G }
+    local function read(value)
+      if type(value) ~= "table" then
+        return value
+      end
+      local from = list[value[1]]
+      if not made[from] then
+        made[from] = {}
+        for key, item in pairs(from) do
+          made[from][read(key)] = read(item)
+        end
+      end
+      return made[from]
+    end
+    for key, item in pairs(list[1]) do
+      made[list[1]][read(key)] = read(item)
+    end
+  end
+
+  -- Looks through keys, values and the tables inside.
+  function table.contains(where, ...)
+    local seen = {}
+    local function holds(inside, what)
+      if seen[inside] then
+        return false
+      end
+      seen[inside] = true
+      for key, value in pairs(inside) do
+        if key == what or value == what or type(value) == "table" and holds(value, what) then
+          return true
+        end
+      end
+      return false
+    end
+    for _, what in ipairs({ ... }) do
+      seen = {}
+      if holds(where, what) then
+        return true
+      end
+    end
+    return false
+  end
+
+  function table.index_of(list, what)
+    for i, value in ipairs(list) do
+      if value == what then
+        return i
+      end
+    end
+    return nil
+  end
+
+  function table.size(what)
+    local count = 0
+    for _ in pairs(what or {}) do
+      count = count + 1
+    end
+    return count
+  end
+
+  function table.is_empty(what)
+    return next(what) == nil
+  end
+
+  function table.keys(what)
+    local keys = {}
+    for key in pairs(what) do
+      keys[#keys + 1] = key
+    end
+    return keys
+  end
+
+  function table.deepcopy(what)
+    local copies = {}
+    local function copy(value)
+      if type(value) ~= "table" then
+        return value
+      elseif not copies[value] then
+        copies[value] = {}
+        for key, item in pairs(value) do
+          copies[value][copy(key)] = copy(item)
+        end
+        setmetatable(copies[value], getmetatable(value))
+      end
+      return copies[value]
+    end
+    return copy(what)
+  end
+
+  function string.trim(text)
+    return (text:gsub("^%s+", ""):gsub("%s+$", ""))
+  end
+
+  function string.starts(text, prefix)
+    return text:sub(1, #prefix) == prefix
+  end
+
+  function string.ends(text, suffix)
+    return suffix == "" or text:sub(-#suffix) == suffix
+  end
+
+  function string.split(text, delimiter)
+    delimiter = delimiter or " "
+    local parts, from = {}, 1
+    local first, last = text:find(delimiter, from)
+    while first do
+      parts[#parts + 1] = text:sub(from, first - 1)
+      from = last + 1
+      first, last = text:find(delimiter, from)
+    end
+    parts[#parts + 1] = text:sub(from)
+    return parts
+  end
+
+  function string.title(text)
+    return (text:gsub("^%l", string.upper))
+  end
+end

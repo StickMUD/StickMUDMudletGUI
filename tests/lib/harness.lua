@@ -1,0 +1,581 @@
+-- The logic tests' tools, and a pretend Mudlet to run the package in. Nothing here needs Mudlet.
+-- mudlet.lua holds the Mudlet functions, geyser.lua the widgets, json.lua what yajl does.
+local json = require("json")
+local installMudlet = require("mudlet")
+local installGeyser = require("geyser")
+
+local t = { passed = 0, failed = 0, home = "/mudlet/profiles/Test" }
+
+local root = arg[0]:match("^(.*)[/\\]tests[/\\][^/\\]*$") or "."
+local scripts = "src/scripts/StickMUD/"
+local xpcall, io_open, print = xpcall, io.open, print
+
+-- ---- One clean set of globals to a test ---------------------------------------------------------------------
+
+local clean = {}
+for name, value in pairs(_G) do
+  clean[name] = value
+end
+local cleanInside = {}
+for _, library in ipairs({ "string", "table", "math", "io", "os", "coroutine", "debug" }) do
+  cleanInside[library] = {}
+  for name, value in pairs(_G[library]) do
+    cleanInside[library][name] = value
+  end
+end
+
+local function restore(where, what)
+  for name in pairs(where) do
+    if what[name] == nil then
+      where[name] = nil
+    end
+  end
+  for name, value in pairs(what) do
+    where[name] = value
+  end
+end
+
+local function resetGlobals()
+  restore(_G, clean)
+  for library, inside in pairs(cleanInside) do
+    restore(clean[library], inside)
+  end
+end
+
+-- The pretend Mudlet of the running test.
+local current
+-- Names the stand-ins add, so that newGlobals reports only what the scripts added.
+local standIns = {}
+
+function t.globals()
+  local names = {}
+  for name in pairs(_G) do
+    names[name] = true
+  end
+  return names
+end
+
+function t.newGlobals(before)
+  local names = {}
+  for name in pairs(_G) do
+    if not before[name] and not standIns[name] then
+      names[#names + 1] = tostring(name)
+    end
+  end
+  table.sort(names)
+  return names
+end
+
+-- ---- Checks -------------------------------------------------------------------------------------------------
+
+local function show(value)
+  if type(value) == "string" then
+    return string.format("%q", value)
+  elseif type(value) ~= "table" then
+    return tostring(value)
+  end
+  local parts, seen = {}, {}
+  for i, item in ipairs(value) do
+    parts[i], seen[i] = show(item), true
+  end
+  local named = {}
+  for key, item in pairs(value) do
+    if not seen[key] then
+      named[#named + 1] = (type(key) == "string" and key or "[" .. show(key) .. "]") .. " = " .. show(item)
+    end
+  end
+  table.sort(named)
+  for _, part in ipairs(named) do
+    parts[#parts + 1] = part
+  end
+  return "{" .. table.concat(parts, ", ") .. "}"
+end
+
+local function same(a, b)
+  if type(a) ~= "table" or type(b) ~= "table" then
+    return a == b
+  end
+  for key, value in pairs(a) do
+    if not same(value, b[key]) then
+      return false
+    end
+  end
+  for key in pairs(b) do
+    if a[key] == nil then
+      return false
+    end
+  end
+  return true
+end
+
+local function fail(message, note)
+  error((note and note .. ": " or "") .. message, 3)
+end
+
+-- Tables are equal when all they hold is.
+function t.eq(got, want, note)
+  if not same(got, want) then
+    fail("got " .. show(got) .. ", want " .. show(want), note)
+  end
+end
+
+function t.ok(value, note)
+  if not value then
+    fail("got " .. show(value) .. ", want something true", note)
+  end
+end
+
+-- Plain text, not a pattern.
+function t.has(text, part)
+  if type(text) ~= "string" or not text:find(part, 1, true) then
+    fail(show(text) .. " does not hold " .. show(part))
+  end
+end
+
+-- A copy of a table, with some fields changed: t.copy(fixtures["Char.Vitals"], { hp = 10 }).
+function t.copy(what, changes)
+  local made = {}
+  for key, value in pairs(what) do
+    made[key] = type(value) == "table" and t.copy(value) or value
+  end
+  for key, value in pairs(changes or {}) do
+    made[key] = value
+  end
+  return made
+end
+
+-- ---- Running tests ------------------------------------------------------------------------------------------
+
+local function report(name, problems)
+  t.failed = t.failed + 1
+  print("FAIL: " .. name)
+  for _, problem in ipairs(problems) do
+    print("  " .. problem:gsub("\n", "\n  "))
+  end
+end
+
+local function trace(problem)
+  problem = tostring(problem)
+  local lines = {}
+  for line in debug.traceback("", 2):gmatch("[^\n]+") do
+    if line:find("src/scripts/", 1, true) or line:find("tests/test_", 1, true) then
+      lines[#lines + 1] = "  from " .. line:match("^%s*(.*)$")
+    end
+  end
+  return table.concat({ problem, unpack(lines) }, "\n")
+end
+
+-- Runs a function as a test and lists what is wrong. An error in an event handler, a timer or a callback does
+-- not reach the test in Mudlet either. It counts all the same, unless the test took it with m.takeErrors().
+function t.problems(fn)
+  resetGlobals()
+  current = nil
+  local done, problem = xpcall(fn, trace)
+  local problems = { not done and problem or nil }
+  for _, hidden in ipairs(current and current.takeErrors() or {}) do
+    if done or not problem:find(hidden, 1, true) then
+      problems[#problems + 1] = hidden
+    end
+  end
+  resetGlobals()
+  current = nil
+  return problems
+end
+
+function t.test(name, fn)
+  local problems = t.problems(fn)
+  if #problems > 0 then
+    report(name, problems)
+  else
+    t.passed = t.passed + 1
+  end
+end
+
+function t.runFile(path)
+  local before = t.passed + t.failed
+  local chunk, problem = loadfile(root .. "/" .. path)
+  if chunk then
+    setfenv(chunk, _G)
+    local done
+    done, problem = xpcall(chunk, trace)
+    problem = not done and problem or t.passed + t.failed == before and "it holds no tests" or nil
+  end
+  if problem then
+    report(path, { problem })
+  end
+end
+
+-- ---- The scripts --------------------------------------------------------------------------------------------
+
+local function readFile(path)
+  local file = io_open(root .. "/" .. path, "rb")
+  if not file then
+    return nil
+  end
+  local text = file:read("*a")
+  file:close()
+  return text
+end
+
+-- Loads the scripts the way the package does: each a chunk of its own, in the order of scripts.json.
+local function loadScripts()
+  local about = json.decode(readFile("mfile"))
+  local list = json.decode(readFile(scripts .. "scripts.json") or error(scripts .. "scripts.json missing", 0))
+  for _, script in ipairs(list) do
+    for key in pairs(script) do
+      if key ~= "name" and key ~= "isActive" and key ~= "isFolder" then
+        error(scripts .. "scripts.json: the harness does not know '" .. key .. "' of " .. script.name, 0)
+      end
+    end
+    if script.isFolder == "yes" then
+      error(scripts .. "scripts.json: the list must be flat, but " .. script.name .. " is a folder", 0)
+    end
+    if script.isActive ~= "no" then
+      local path = scripts .. script.name:gsub(" ", "_") .. ".lua"
+      local text = readFile(path) or error(path .. " missing", 0)
+      -- muddler fills these two in.
+      text = text:gsub("__PKGNAME__", about.package):gsub("__VERSION__", about.version)
+      assert(loadstring(text, "@" .. path))()
+    end
+  end
+end
+
+-- ---- The pretend Mudlet -------------------------------------------------------------------------------------
+
+local function newWorld(options)
+  local world = {
+    width = options.width or 1440, height = options.height or 900, charWidth = options.charWidth or 8,
+    os = options.os or "mac", connected = options.connected ~= false, home = t.home, root = root,
+    now = 1700000000, borders = { top = 0, right = 0, bottom = 0, left = 0 }, fonts = {}, files = {},
+    widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
+    debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, mapWindow = false, denied = false,
+  }
+  for _, font in ipairs(options.fonts or { "Bitstream Vera Sans Mono" }) do
+    world.fonts[font] = true
+  end
+  local background = options.bg or { 0, 0, 0 }
+  world.widgets.main = {
+    name = "main", kind = "main", text = "", echoes = {}, callbacks = {}, shown = true, fontSize = 14, wrap = 100,
+    font = "Bitstream Vera Sans Mono", background = { background[1], background[2], background[3], 255 },
+  }
+  return world
+end
+
+function t.mudlet(options)
+  options = options or {}
+  for name in pairs(options) do
+    if not ({ width = 1, height = 1, bg = 1, charWidth = 1, files = 1, os = 1, fonts = 1, connected = 1 })[name] then
+      error("t.mudlet: there is no option '" .. tostring(name) .. "'", 2)
+    end
+  end
+  resetGlobals()
+  local before = t.globals()
+  local world = newWorld(options)
+  local m = {
+    sent = world.sent, gmcpSent = world.gmcpSent, opened = world.opened, files = world.files, debug = world.debug,
+    calls = world.calls, commands = world.commands, home = world.home,
+  }
+  current = m
+
+  -- Runs a handler, a timer or a callback. As in Mudlet, an error in one stops only that one.
+  local function guarded(fn, ...)
+    local args, count = { ... }, select("#", ...)
+    local done, problem = xpcall(function() return fn(unpack(args, 1, count)) end, trace)
+    if not done then
+      world.errors[#world.errors + 1] = problem
+    end
+  end
+
+  -- Handlers added by a handler wait for the next event.
+  function world.raise(event, ...)
+    if event == "sysConnectionEvent" or event == "sysDisconnectionEvent" then
+      world.connected = event == "sysConnectionEvent"
+    elseif event == "sysWindowResizeEvent" then
+      world.repositionAll()
+    end
+    local due = {}
+    for _, handler in ipairs(world.handlers) do
+      if handler.event == event or handler.event == "*" then
+        due[#due + 1] = handler
+      end
+    end
+    for _, handler in ipairs(due) do
+      if not handler.killed then
+        if handler.oneShot then
+          killAnonymousEventHandler(handler.id)
+        end
+        guarded(handler.fn, event, ...)
+      end
+    end
+  end
+
+  function world.raiseResize()
+    local borders = world.borders
+    world.raise("sysWindowResizeEvent", world.width - borders.left - borders.right,
+      world.height - borders.top - borders.bottom, "main")
+  end
+
+  installMudlet(world)
+  installGeyser(world)
+  for name in pairs(t.globals()) do
+    if not before[name] then
+      standIns[name] = true
+    end
+  end
+  for path, content in pairs(options.files or {}) do
+    if type(content) == "table" then
+      table.save(path, content)
+    else
+      world.files[path] = content
+    end
+  end
+
+  -- ---- What a test does with it ---------------------------------------------------------------------------
+
+  m.loadScripts = loadScripts
+  m.raise = world.raise
+  m.changes = world.changes
+
+  function m.start()
+    StickMUD.app.start()
+  end
+
+  -- As Mudlet does: the message lands in the gmcp table, then an event is raised for each part of its name.
+  -- Only Char.Status is merged with what was there; every other message replaces it.
+  function m.receive(message, payload)
+    local parts = {}
+    for part in message:gmatch("[^%.]+") do
+      parts[#parts + 1] = part
+    end
+    local at = gmcp
+    for i = 1, #parts - 1 do
+      at[parts[i]] = type(at[parts[i]]) == "table" and at[parts[i]] or {}
+      at = at[parts[i]]
+    end
+    local last = parts[#parts]
+    local value = type(payload) == "table" and t.copy(payload) or payload
+    if message == "Char.Status" and type(at[last]) == "table" and type(value) == "table" then
+      for key, item in pairs(value) do
+        at[last][key] = item
+      end
+    else
+      at[last] = value
+    end
+    local event = "gmcp"
+    for _, part in ipairs(parts) do
+      event = event .. "." .. part
+      world.raise(event, "gmcp." .. message)
+    end
+  end
+
+  -- Moves the clock, and fires what falls due on the way, in order, with timers made meanwhile.
+  function m.advance(seconds)
+    local stop, fired = world.now + seconds, 0
+    while true do
+      local next
+      for _, timer in pairs(world.timers) do
+        if timer.due <= stop and (not next or timer.due < next.due or timer.due == next.due and timer.id < next.id) then
+          next = timer
+        end
+      end
+      if not next then
+        break
+      end
+      fired = fired + 1
+      if fired > 100000 then
+        error("m.advance: a timer keeps starting itself again without a delay", 2)
+      end
+      world.now = math.max(world.now, next.due)
+      if next.every then
+        next.due = next.due + math.max(next.every, 0.001)
+      else
+        world.timers[next.id] = nil
+      end
+      guarded(next.fn)
+    end
+    world.now = stop
+  end
+
+  function m.resize(width, height)
+    world.width, world.height = width, height
+    world.raiseResize()
+  end
+
+  function m.connect()
+    world.raise("sysConnectionEvent")
+  end
+
+  function m.disconnect()
+    world.raise("sysDisconnectionEvent")
+  end
+
+  -- Opens the map in a window of its own, which keeps createMapper, and so Geyser.Mapper, from working.
+  function m.useMapWindow(open)
+    world.mapWindow = open ~= false
+  end
+
+  -- ---- What a test looks at -------------------------------------------------------------------------------
+
+  local function find(name)
+    if name == world.mapOwner then
+      return world.widgets.mapper
+    end
+    return world.widgets[name]
+  end
+
+  -- What is in a scroll box counts from the box, so its place in the window takes the box's as well.
+  local function look(widget)
+    local x, y, visible = widget.x or 0, widget.y or 0, widget.shown
+    local box = world.widgets[widget.window]
+    if box and box.kind == "scrollbox" then
+      local outside = look(box)
+      x, y, visible = x + outside.x, y + outside.y, visible and outside.visible
+    end
+    local isMap = widget.kind == "mapper"
+    return {
+      name = isMap and world.mapOwner or widget.name, kind = (widget.type or widget.kind):lower(),
+      x = x, y = y, w = widget.w or 0, h = widget.h or 0, z = widget.z, visible = visible, window = widget.window,
+      text = widget.message or widget.text, html = widget.kind == "label" and widget.text or nil,
+      echoes = widget.echoes, style = widget.style, tooltip = widget.tooltip, accessibleName = widget.accessibleName,
+      accessibleRole = widget.accessibleRole, liveRegion = widget.liveRegion, background = widget.background,
+      image = widget.image, tint = widget.tint, cursor = widget.cursor, font = widget.font, fontSize = widget.fontSize,
+      wrap = widget.wrap, scrollBar = widget.scrollBar, clickthrough = widget.clickthrough,
+    }
+  end
+
+  function m.widget(name)
+    local widget = find(name)
+    return widget and look(widget)
+  end
+
+  -- Everything but the main window, by name. A map that was deleted while hidden is as good as gone.
+  function m.widgets()
+    local list = {}
+    for _, widget in pairs(world.widgets) do
+      if widget.kind ~= "main" and (widget.kind ~= "mapper" or world.mapOwner or widget.shown) then
+        list[#list + 1] = look(widget)
+      end
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
+    return list
+  end
+
+  -- What is on the game's own window: colors, font, wrap and text.
+  function m.main()
+    return look(world.widgets.main)
+  end
+
+  function m.borders()
+    return getBorderSizes()
+  end
+
+  function m.handlerCount()
+    return #world.handlers
+  end
+
+  function m.timerCount()
+    return table.size(world.timers)
+  end
+
+  -- The errors since the last call, and none of them fail the test any more. Beside those of handlers, timers
+  -- and callbacks these are the ones a script caught itself but that come from its own code or from a call
+  -- the stand-ins refused, because such a mistake must not hide in a pcall.
+  function m.takeErrors()
+    local taken = {}
+    local function take(problem)
+      for _, had in ipairs(taken) do
+        if had:find(problem, 1, true) or problem:find(had, 1, true) then
+          return
+        end
+      end
+      taken[#taken + 1] = problem
+    end
+    for _, problem in ipairs(world.errors) do
+      take(problem)
+    end
+    for _, problem in ipairs(world.complaints) do
+      take(problem)
+    end
+    for i = (world.debugSeen or 0) + 1, #world.debug do
+      if world.debug[i]:find("src/scripts/.-:%d+:") or world.debug[i]:find("tests/lib/.-:%d+:") then
+        take(world.debug[i])
+      end
+    end
+    world.debugSeen = #world.debug
+    for _, list in ipairs({ world.errors, world.complaints }) do
+      for i = #list, 1, -1 do
+        list[i] = nil
+      end
+    end
+    return taken
+  end
+
+  -- ---- The mouse and the keyboard -------------------------------------------------------------------------
+
+  local function target(caller, name)
+    local widget = find(name) or error("m." .. caller .. ": there is no widget '" .. tostring(name) .. "'", 3)
+    if widget.kind ~= "label" and widget.kind ~= "commandline" then
+      error("m." .. caller .. ": '" .. name .. "' is a " .. look(widget).kind .. ", which takes no clicks", 3)
+    elseif not look(widget).visible then
+      error("m." .. caller .. ": '" .. name .. "' is hidden", 3)
+    elseif widget.clickthrough then
+      error("m." .. caller .. ": the mouse goes through '" .. name .. "'", 3)
+    end
+    return widget
+  end
+
+  local function mouse(widget, button)
+    local at = look(widget)
+    local x, y = math.floor(at.w / 2), math.floor(at.h / 2)
+    return { x = x, y = y, globalX = at.x + x, globalY = at.y + y, button = button, buttons = button and { button } }
+  end
+
+  -- Presses and lets go, in the middle. The button is "LeftButton" unless another is named.
+  function m.click(name, button)
+    local widget = target("click", name)
+    local press, release = widget.callbacks.click, widget.callbacks.release
+    if not press and not release then
+      error("m.click: a click on '" .. name .. "' does nothing", 2)
+    end
+    if press then
+      guarded(press, mouse(widget, button or "LeftButton"))
+    end
+    if release and find(name) == widget then
+      guarded(release, mouse(widget, button or "LeftButton"))
+    end
+  end
+
+  -- Moves the mouse onto a label, off the one it was on. With no name it leaves the widgets.
+  function m.hover(name)
+    local widget = name and target("hover", name)
+    local old = world.hovered
+    if old == widget then
+      return
+    end
+    world.hovered = widget
+    if old and world.widgets[old.name] == old and old.callbacks.leave then
+      guarded(old.callbacks.leave)
+    end
+    if widget and widget.callbacks.enter and find(name) == widget then
+      guarded(widget.callbacks.enter, mouse(widget))
+    end
+  end
+
+  -- Types a text into a command line and presses Enter. "main" is the game's.
+  function m.enter(name, text)
+    if name == "main" then
+      return send(text)
+    end
+    local widget = target("enter", name)
+    if widget.kind ~= "commandline" or not widget.callbacks.enter then
+      error("m.enter: '" .. name .. "' is not a command line with an action", 2)
+    end
+    widget.text = ""
+    guarded(widget.callbacks.enter, text)
+  end
+
+  loadScripts()
+  return m
+end
+
+return t
