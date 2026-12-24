@@ -832,6 +832,29 @@ t.test("the wrap follows the width and the text size, and leaves room for the sc
   end
 end)
 
+t.test("the scroll bar shows once there is something to scroll, and the wrap stays the same", function()
+  local m = window()
+  chatted(m, 1)
+  local wrap, high = m.widget("sm_chat_all").wrap, select(2, calcFontSize("sm_chat_all"))
+  local rows = math.floor(m.widget("sm_chat_all").h / high)
+  t.eq(m.widget("sm_chat_all").scrollBar, false)
+  -- Mudlet counts the empty row after the last line.
+  for i = 2, rows + 1 do
+    chatted(m, 1)
+    t.eq(m.widget("sm_chat_all").scrollBar, getLineCount("sm_chat_all") + 1 > rows, "line " .. i)
+  end
+  t.eq({ m.widget("sm_chat_all").scrollBar, m.widget("sm_chat_all").wrap }, { true, wrap })
+  local enabled = m.calls.enableScrollBar
+  chatted(m, 1)
+  t.eq(m.calls.enableScrollBar, enabled)
+  m.resize(1440, 1800)
+  m.advance(1)
+  t.eq(m.widget("sm_chat_all").scrollBar, false, "a higher window shows them all")
+  m.resize(1440, 700)
+  m.advance(1)
+  t.eq(m.widget("sm_chat_all").scrollBar, true)
+end)
+
 t.test("the front tab is written again once a drag has ended, not at every step", function()
   local m = window()
   chatted(m, 3)

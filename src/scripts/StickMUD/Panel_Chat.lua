@@ -311,6 +311,20 @@ local function settle(self, shape)
   end)
 end
 
+-- Mudlet shows a bar as high as the console while all rows fit. The wrap always leaves room for it.
+local function showBar(console)
+  local high = select(2, calcFontSize(console.name))
+  -- It counts the empty row after the last line too.
+  local needed = getLineCount(console.name) + 1 > math.floor(console:get_height() / high)
+  if needed ~= console.scrollBar then
+    if needed then
+      console:enableScrollBar()
+    else
+      console:disableScrollBar()
+    end
+  end
+end
+
 -- Brings a tab's console up to date with its lines.
 local function update(self, tab, lines)
   local console = self.consoles[tab] or make(self, tab)
@@ -343,6 +357,7 @@ local function update(self, tab, lines)
     end
   end
   console.last = lines[#lines]
+  showBar(console)
 end
 
 -- What is in front now has been seen.
