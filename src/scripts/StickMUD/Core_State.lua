@@ -162,7 +162,7 @@ local function empty()
     pending = {},
     statusSeen = false,
     events = { active = {}, upcoming = {}, targets = {}, session = {} },
-    -- By how many seconds the game's clock is ahead of this computer's: exact, or at the least and at the most.
+    -- By how many seconds the game's clock is ahead of this computer's: at the least, at the most, and exact if known.
     clock = {},
     training = {},
     gains = {},
@@ -1140,18 +1140,33 @@ function state.gameTime()
 end
 
 local function clockIs(gameTime)
-  state.clock = { exact = gameTime - StickMUD.timers.now() }
+  local ahead = gameTime - StickMUD.timers.now()
+  state.clock = { least = ahead, most = ahead, exact = ahead }
 end
 
-local function clockIsBetween(from, to)
-  local clock, now = copy(state.clock), StickMUD.timers.now()
-  if from then
-    clock.least = math.max(from - now, clock.least or from - now)
+-- What is begun by now, and what is still to come, are the limits. When they contradict what was known, the computer's
+-- clock was changed since, and only they count.
+local function limitClock(begun, toCome)
+  local now, clock, least, most = StickMUD.timers.now(), state.clock, -math.huge, math.huge
+  for _, when in ipairs(begun) do
+    least = math.max(least, when - now)
   end
-  if to then
-    clock.most = math.min(to - now, clock.most or to - now)
+  for _, when in ipairs(toCome) do
+    most = math.min(most, when - now)
   end
-  state.clock = clock
+  if least > (clock.most or most) + clockSlack or most < (clock.least or least) - clockSlack then
+    state.clock = { least = least, most = most }
+  elseif not clock.exact then
+    state.clock = { least = math.max(least, clock.least or least), most = math.min(most, clock.most or most) }
+  end
+end
+
+local function times(events, key)
+  local made = {}
+  for _, event in ipairs(events) do
+    made[#made + 1] = event[key]
+  end
+  return made
 end
 
 local function publishEvents(changes, how)
@@ -1166,17 +1181,13 @@ end
 
 on["Game.Events.Active"] = function(body)
   local active = gameEvents(body)
-  for _, event in ipairs(active) do
-    clockIsBetween(event.starts, event.ends)
-  end
+  limitClock(times(active, "starts"), times(active, "ends"))
   publishEvents({ active = active }, tell)
 end
 
 on["Game.Events.Upcoming"] = function(body)
   local upcoming = gameEvents(body)
-  for _, event in ipairs(upcoming) do
-    clockIsBetween(nil, event.starts)
-  end
+  limitClock({}, times(upcoming, "starts"))
   publishEvents({ upcoming = upcoming })
 end
 
@@ -1220,7 +1231,7 @@ on["Game.Events.Target"] = function(body)
   if id and text(target.name) then
     local targets = copy(state.events.targets)
     targets[id] = {
-      name = target.name,
+      name = capital(target.name),
       area = text(target.area),
       areaId = number(target.area_id),
       teaser = text(target.teaser_next),
@@ -1230,14 +1241,14 @@ on["Game.Events.Target"] = function(body)
   end
 end
 
--- Three events send their progress without an id.
+-- Three events have no id in their progress.
 local function sessionOf(row)
   return text(row.event_id) or row.boss_defeated ~= nil and bossEvent or row.spawn_kills ~= nil and "EBONFLOWRAID"
     or (text(row.best_ship) or text(row.current_ship)) and "SAILTHEWORLD" or nil
 end
 
--- The game sends a target once, when it comes up. After a sign-in only the progress names it, and a boss there in
--- small letters.
+-- The game sends a target once, when it comes up. After a sign-in only the progress could name it, but today the game
+-- sends none for these two events, as it takes nobody for a participant.
 local function targetIn(id, row)
   local hunt = list(row.current_treasure)
   if id == huntEvent and text(hunt.name) then

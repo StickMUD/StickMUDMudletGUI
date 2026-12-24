@@ -1,6 +1,6 @@
 local panels, parts, state, timers = StickMUD.panels, StickMUD.parts, StickMUD.state, StickMUD.timers
 
-local panel = { id = "events", title = "Events", icon = "events", topics = { "events" }, seen = {} }
+local panel = { id = "events", title = "Events", icon = "events", topics = { "events" } }
 
 -- How long something that is due may take before the panel stops saying that it is about to happen, in seconds.
 local patience = 300
@@ -29,8 +29,9 @@ end
 -- ---- Your progress ----------------------------------------------------------------------------------------------
 
 -- The numbers of an event, in the order they are told: field, one of it, many of it. more(own) gives what is no plain
--- number, and all(own) what everybody together has done. The game tells the progress in an event that is "quiet" at the
--- sign-in and not when it changes.
+-- number, and all(own) what everybody together has done. The game does not tell when the progress in a "quiet" event
+-- changes. Of those only Trim the Tree's comes, at the sign-in: for the others, and for PK Carnage, the game takes
+-- nobody for a participant today, so it sends nothing at all.
 local known = {
   CAPTURETHEFLAG = { { "red_flags", "red flag" }, { "blue_flags", "blue flag" }, { "white_flags", "white flag" } },
   CAPTURETHECLOVER = { { "four_leaf_clovers", "four-leaf clover" }, { "clovers", "clover" } },
@@ -92,16 +93,18 @@ local function progressOf(event)
   end
   words[#words + 1] = what.more and what.more(own) or nil
   words[#words + 1] = part(own.areas_completed, own.areas_total, "areas")
-  -- In some events the game gives a place also to who has done nothing yet.
+  -- In some events the game gives a place also to who has done nothing yet. And it tells the player's progress when the
+  -- player scores, not when others do: what depends on them may be old.
   local rank, among = number(own.rank), number(own.total_participants)
   if words[1] and rank and rank > 0 then
     words[#words + 1] = parts.nth(rank) .. (among and among >= rank and " of " .. among or "")
+      .. (what.quiet and "" or " when last told")
   end
   local line = words[1] and (what.quiet and "You, when last told: " or "You: ") .. table.concat(words, ", ")
     or told and not what.quiet and "You: nothing yet" or nil
   local all = what.all and what.all(own)
   if all then
-    line = (line and line .. ". " or "") .. "All players together: " .. all
+    line = (line and line .. ". " or "") .. "All players together: " .. all .. " when last told"
   end
   return line
 end
@@ -165,7 +168,8 @@ local function endOf(event)
   elseif state.events.unsure then
     return "Ends " .. dayAndTime(event.ends)
   elseif timeOf(event) == "" then
-    return "Was due to end at " .. clockTime(event.ends)
+    local today = dayOf(event.ends) == dayOf(state.gameTime())
+    return "Was due to end " .. (today and "at " .. clockTime(event.ends) or "on " .. dayAndTime(event.ends))
   end
 end
 
@@ -271,32 +275,40 @@ local function byStart(a, b)
   return a.name < b.name
 end
 
-local function sorted(events, order)
-  local made = { unpack(events) }
-  table.sort(made, order)
-  return made
-end
-
 local function comingKey(event)
   return string.format("coming %s %s", event.id, tostring(event.starts))
 end
 
+-- The game does not say so when an event that was to come does not start.
+local function coming()
+  local made = {}
+  for _, event in ipairs(state.events.upcoming) do
+    if not event.starts or state.events.unsure or startOf(event) ~= "" then
+      made[#made + 1] = event
+    end
+  end
+  table.sort(made, byStart)
+  return made
+end
+
 local function rows()
-  local events, all = state.events, {}
+  local events, all, upcoming = state.events, {}, coming()
   local clocked = false
   for _, event in ipairs(events.active) do
     clocked = clocked or event.ends ~= nil
   end
-  if events.unsure and (clocked or events.upcoming[1]) then
+  if events.unsure and (clocked or upcoming[1]) then
     all[1] = { key = "clock", icon = "soon", text = "This computer's clock", wraps = true,
       note = "It does not agree with the game's, so there are no countdowns." }
   end
   if events.active[1] then
     all[#all + 1] = heading("Running now")
-  elseif events.upcoming[1] and state.told.events then
+  elseif upcoming[1] and state.told.events then
     all[#all + 1] = { key = "none", text = "No events right now.", dim = true }
   end
-  for _, event in ipairs(sorted(events.active, byEnd)) do
+  local running = { unpack(events.active) }
+  table.sort(running, byEnd)
+  for _, event in ipairs(running) do
     local notes = { progressOf(event) }
     notes[#notes + 1] = endOf(event)
     all[#all + 1] = { key = event.id, icon = "events", iconToken = "or_tint", text = event.name,
@@ -306,10 +318,10 @@ local function rows()
     end
     addLeaders(all, event)
   end
-  if events.upcoming[1] then
+  if upcoming[1] then
     all[#all + 1] = heading("Coming up")
   end
-  for _, event in ipairs(sorted(events.upcoming, byStart)) do
+  for _, event in ipairs(upcoming) do
     all[#all + 1] = { key = comingKey(event), icon = "soon", text = event.name,
       note = event.starts and dayAndTime(event.starts) or nil, wraps = true, right = startOf(event) }
   end
@@ -318,9 +330,9 @@ end
 
 -- ---- The panel --------------------------------------------------------------------------------------------------
 
--- What the notes say goes by these, and a passing second may change them.
+-- The notes and the rows go by these, and a passing second may change them.
 local function mark()
-  local words = { dayOf(state.gameTime()) }
+  local words = { dayOf(state.gameTime()), tostring(#coming()) }
   for _, event in ipairs(state.events.active) do
     words[#words + 1] = tostring(timeOf(event) == "")
   end
@@ -340,10 +352,22 @@ local function tick(self)
       values[event.id .. " target"] = targetTime(target)
     end
   end
-  for _, event in ipairs(state.events.upcoming) do
+  for _, event in ipairs(coming()) do
     values[comingKey(event)] = startOf(event)
   end
   self.list.values(values)
+end
+
+-- By id, or nil before the game has told what is running.
+local function running()
+  if not state.told.events then
+    return
+  end
+  local ids = {}
+  for _, event in ipairs(state.events.active) do
+    ids[event.id] = true
+  end
+  return ids
 end
 
 function panel:build(box)
@@ -356,12 +380,11 @@ function panel:draw()
   self.list.empty = state.told.events and "No events right now." or "What is going on shows here."
   self.list.set(rows())
   panels.tabs("events")
-  self.seen = {}
+  self.seen = running()
   for _, event in ipairs(events.active) do
-    self.seen[event.id] = true
     counts = counts or event.ends ~= nil or (events.targets[event.id] or {}).ends ~= nil
   end
-  for _, event in ipairs(events.upcoming) do
+  for _, event in ipairs(coming()) do
     counts = counts or event.starts ~= nil
   end
   if counts then
@@ -376,14 +399,13 @@ function panel:note()
   return running > 0 and running .. " now" or nil
 end
 
--- An event that began while the panel was away.
+-- An event that began while the panel was away. What was running at the sign-in is no news.
 function panel:news()
-  local seen, new = {}, false
-  for _, event in ipairs(state.events.active) do
-    seen[event.id] = self.seen[event.id]
-    new = new or not seen[event.id]
+  local now, new = running(), false
+  for id in pairs(self.seen and now or {}) do
+    new = new or not self.seen[id]
   end
-  self.seen = seen
+  self.seen = now
   panels.tabs("events")
   return new
 end

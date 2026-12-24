@@ -427,6 +427,18 @@ t.test("a sent line is printed whole, then split, and each piece may be turned d
   t.eq({ m.printed, getConfig("showSentText") }, { { "a;;b;c", "quiet" }, false })
 end)
 
+t.test("a clock that is put right fires no timer and holds none back", function()
+  for _, by in ipairs({ -3600, 3600 }) do
+    local m, fired = t.mudlet{}, 0
+    tempTimer(2, function() fired = fired + 1 end)
+    m.setClock(by)
+    m.advance(1)
+    t.eq({ fired, getEpoch() }, { 0, 1700000001 + by })
+    m.advance(1)
+    t.eq(fired, 1)
+  end
+end)
+
 t.test("yajl writes an empty table as a list, as Mudlet's does", function()
   t.mudlet{}
   t.eq(yajl.to_string({ a = {}, b = { 1.5, "x\"y", true } }), '{"a":[],"b":[1.5,"x\\"y",true]}')

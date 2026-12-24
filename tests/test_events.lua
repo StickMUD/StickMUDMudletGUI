@@ -150,6 +150,8 @@ t.test("a countdown at zero says Ending until the game ends the event", function
   -- The game is five minutes late by then, so this is no longer true.
   m.advance(100)
   t.eq(shown(m), { "Running now", "Zombie Apocalypse / Was due to end at 12:00" })
+  m.advance(43200)
+  t.eq(shown(m), { "Running now", "Zombie Apocalypse / Was due to end on Wed, Nov 15, 12:00" })
   m.receive("Game.Events.End", { id = "ZOMBIEAPOC", name = "Zombie Apocalypse", type = 2 })
   m.advance(0)
   t.eq(shown(m), {})
@@ -161,45 +163,47 @@ local progress = {
   { "CAPTURETHEFLAG", "Capture the Flag", 3, { red_flags = 1, blue_flags = 0, white_flags = 4, areas_total = 12,
     areas_completed = 3, areas_remaining = 9, rank = 2, total_participants = 9,
     progress = { { area_id = 1, area_name = "Chios", completed = 1 } } },
-    "You: 1 red flag, 4 white flags, 3 of 12 areas, 2nd of 9" },
+    "You: 1 red flag, 4 white flags, 3 of 12 areas, 2nd of 9 when last told" },
   { "CAPTURETHECLOVER", "Capture the Clover", 3, { four_leaf_clovers = 1, clovers = 12, areas_total = 12,
     areas_completed = 5, areas_remaining = 7, rank = 1, total_participants = 1 },
-    "You: 1 four-leaf clover, 12 clovers, 5 of 12 areas, 1st of 1" },
+    "You: 1 four-leaf clover, 12 clovers, 5 of 12 areas, 1st of 1 when last told" },
   { "DELIVERTHEPACKAGE", "Deliver the Package", 3, { gold_packages = 1, silver_packages = 2, white_packages = 3,
     npc_deliveries = 6, areas_total = 12, areas_completed = 5, areas_remaining = 7, rank = 3,
     total_participants = 4 },
-    "You: 1 gold package, 2 silver packages, 3 white packages, 6 deliveries, 5 of 12 areas, 3rd of 4" },
+    "You: 1 gold package, 2 silver packages, 3 white packages, 6 deliveries, 5 of 12 areas, 3rd of 4 when last told" },
   { "EASTEREGGHUNT", "Easter Egg Hunt", 3, { white_eggs = 2, variety_count = 1, areas_total = 12,
     areas_completed = 3, areas_remaining = 9, rank = 4, total_participants = 11 },
-    "You: 2 white eggs, 1 colored egg, 3 of 12 areas, 4th of 11" },
+    "You: 2 white eggs, 1 colored egg, 3 of 12 areas, 4th of 11 when last told" },
   { "BEATTHEBOSS", "Beat the Boss", 2, { areas_total = 2, areas_completed = 1, areas_remaining = 1, progress = {
     { area_id = 1, area_name = "Chios", completed = 1, bosses_killed = 3, bosses_total = 3, by_rank = {} },
     { area_id = 2, area_name = "Tristeza", completed = 0, bosses_killed = 1, bosses_total = 5, by_rank = {} } } },
     "You: 4 of 8 bosses, 1 of 2 areas" },
   { "FISHINGTOURNAMENT", "Fishing Tournament", 3, { catches = 9, points = 120, best_catch = "a silver pike",
     best_points = 40, rank = 11, total_participants = 22 },
-    "You: 9 catches, 120 points, best catch a silver pike, 11th of 22" },
+    "You: 9 catches, 120 points, best catch a silver pike, 11th of 22 when last told" },
   { "ZOMBIEAPOC", "Zombie Apocalypse", 2, { kills = 1, rank = 21, total_participants = 22 },
-    "You: 1 kill, 21st of 22" },
+    "You: 1 kill, 21st of 22 when last told" },
   { "TROOPERAPOC", "Storm Trooper Apocalypse", 2, { kills = 7, rank = 1, total_participants = 3 },
-    "You: 7 kills, 1st of 3" },
+    "You: 7 kills, 1st of 3 when last told" },
   { "TURKEYAPOC", "Turkey Apocalypse", 2, { kills = 7, rank = 0, total_participants = 3 }, "You: 7 kills" },
   { "WEREWOLFAPOC", "Werewolf Apocalypse", 2, { kills = 5, party_kills = 2, rank = 2, total_participants = 6,
     areas_total = 12, areas_with_werewolves = 4, areas_cleared = 3, progress = {} },
-    "You: 5 kills, 2 party kills, 2nd of 6. All players together: 3 of 12 areas cleared" },
+    "You: 5 kills, 2 party kills, 2nd of 6 when last told. "
+    .. "All players together: 3 of 12 areas cleared when last told" },
   { "MURDERTHEMASCOT", "Murder the Mascot", 3, { mascots_killed = 2, areas_total = 12, areas_completed = 2,
-    areas_remaining = 10, rank = 1, total_participants = 2 }, "You: 2 mascots, 2 of 12 areas, 1st of 2" },
+    areas_remaining = 10, rank = 1, total_participants = 2 },
+    "You: 2 mascots, 2 of 12 areas, 1st of 2 when last told" },
   { "PKCARNAGE", "PK Carnage", 2, { kills = 3, unique_kills = 2, deaths = 1, rank = 2, total_participants = 5 },
-    "You: 3 kills, 2 different players, 1 death, 2nd of 5" },
+    "You: 3 kills, 2 different players, 1 death, 2nd of 5 when last told" },
   { "SNOWFLAKECOLLECT", "Snowflake Collection", 3, { common_snowflakes = 20, special_count = 1, areas_total = 12,
     areas_completed = 6, areas_remaining = 6, rank = 13, total_participants = 14 },
-    "You: 20 snowflakes, 1 special snowflake, 6 of 12 areas, 13th of 14" },
-  -- Of these the game tells at the sign-in and not again when something changes.
+    "You: 20 snowflakes, 1 special snowflake, 6 of 12 areas, 13th of 14 when last told" },
+  -- Of these the game tells nothing when something changes, and of all but the tree nothing at all today.
   { "SOLOHUNT", "Solo Hunt", 4, { treasures_found = 2, rank = 1, total_participants = 3 },
     "You, when last told: 2 treasures, 1st of 3" },
   { "TRIMTHETREE", "Trim the Tree", 6, { hung = 3, lit = 1, hooks_left = 2, branches_lit = 41, branches_total = 120,
     stage = 2 }, "You, when last told: 3 baubles hung, 1 branch lit, 2 hooks left. "
-    .. "All players together: 41 of 120 branches lit" },
+    .. "All players together: 41 of 120 branches lit when last told" },
   { "SOLOBOSS", "Solo Boss", 4, { boss_defeated = "Skeletor", points = 40 },
     "You, when last told: 40 points, defeated Skeletor", true },
   { "EBONFLOWRAID", "Ebonflow Town Raid", 2, { damage = 1200, spawn_kills = 1, rank = 2, killed_ebonflow = 1 },
@@ -225,7 +229,7 @@ t.test("a field that is missing leaves its words out, and without any there is n
     tell(m, { event("CAPTURETHEFLAG", "Capture the Flag", 3) }, { t.copy(session, { event_id = "CAPTURETHEFLAG" }) })
     return shown(m)[2]
   end
-  t.eq(line{ white_flags = 4, rank = 2 }, "Capture the Flag / You: 4 white flags, 2nd | 30m 00s")
+  t.eq(line{ white_flags = 4, rank = 2 }, "Capture the Flag / You: 4 white flags, 2nd when last told | 30m 00s")
   t.eq(line{ white_flags = 4, areas_completed = 2, total_participants = 3 },
     "Capture the Flag / You: 4 white flags | 30m 00s")
   t.eq(line{ rank = 2, total_participants = 3 }, "Capture the Flag | 30m 00s")
@@ -402,13 +406,19 @@ t.test("nothing running, and what is to come: its local start and the time until
     "The day after / Tomorrow, 13:00 | in 1d 1h", "Next week / Fri, Nov 24, 12:00 | in 9d 0h", "No time told" })
 end)
 
-t.test("one that is due says Starting, and then only when it was to start", function()
+t.test("one that is due says Starting, and after five minutes it is gone", function()
   local m = window()
   tell(m, {}, nil, { soon("SOLOHUNT", "Solo Hunt", noon + 2) })
   m.advance(2)
   t.eq(find(m, "Solo").right, "Starting")
   m.advance(300)
-  t.eq(shown(m)[3], "Solo Hunt / Today, 12:00")
+  -- It did not start, and the game does not say so.
+  t.eq(shown(m), {})
+  t.eq(words(m, list .. "empty"), "No events right now.")
+  t.eq(StickMUD.timers.listeners["panel.events"], nil)
+  tell(m, {}, nil, { soon("A", "Late", noon + 303), soon("B", "Later", noon + 400) })
+  m.advance(301)
+  t.eq(shown(m), { "No events right now.", "Coming up", "Later / Today, 12:06 | Starting" })
 end)
 
 t.test("Today and Tomorrow stay true past midnight", function()
@@ -440,6 +450,17 @@ t.test("an end already past at the sign-in: some seconds are an event about to e
   t.eq(shown(m)[3], "Zombie Apocalypse / Ends Wed, Nov 15, 11:50")
 end)
 
+t.test("a clock that is put right while an event runs brings the right countdown back", function()
+  local m = window()
+  local running = event("ZOMBIEAPOC", "Zombie Apocalypse", 2, { start_time = noon + 32400, end_time = noon + 34200 })
+  tell(m, {})
+  m.receive("Game.Events.Start", running)
+  m.setClock(32400)
+  tell(m, { running }, nil, { soon("SOLOHUNT", "Solo Hunt", noon + 36000) })
+  t.eq(find(m, "Zombie").right, "30m 00s")
+  t.eq(find(m, "Solo").right, "in 1h 00m")
+end)
+
 -- ---- What can go wrong ----------------------------------------------------------------------------------------
 
 t.test("wrong types in every field break nothing", function()
@@ -469,7 +490,7 @@ t.test("wrong types in every field break nothing", function()
   m.receive("Game.Events.Active", "")
   m.receive("Game.Events.Upcoming", { { event_id = "SOLOHUNT" } })
   m.advance(1)
-  t.eq({ shown(m)[2], shown(m)[3], shown(m)[4] }, { "No events right now.", "Coming up", "SOLOHUNT" })
+  t.eq(shown(m), { "No events right now.", "Coming up", "SOLOHUNT" })
 end)
 
 t.test("names are text, however long and whatever is in them", function()
@@ -492,7 +513,8 @@ t.test("two events at once keep their progress, their leaders and their targets 
   tell(m, { event("SOLOHUNT", "Solo Hunt", 4), zombie },
     { { event_id = "SOLOHUNT", treasures_found = 1, rank = 1, total_participants = 1, current_treasure = belt },
       { event_id = "ZOMBIEAPOC", kills = 3, rank = 1, total_participants = 2 } })
-  t.eq(shown(m), { "Running now", "Zombie Apocalypse / You: 3 kills, 1st of 2 | 1m 00s", "Best of earlier runs",
+  t.eq(shown(m), { "Running now", "Zombie Apocalypse / You: 3 kills, 1st of 2 when last told | 1m 00s",
+    "Best of earlier runs",
     "1. Playera | 1 kill", "Solo Hunt / You, when last told: 1 treasure, 1st of 1 | 30m 00s",
     "Black leather belt / Target in Forest South of Tristeza | 15m 00s" })
 end)
@@ -556,6 +578,34 @@ t.test("the rail marks an event that has begun while the panel was away, once", 
   tell(m, { event("A", "First", 1) })
   tell(m, { event("A", "First", 1), event("B", "Second", 1) })
   t.eq(StickMUD.panels.isNew("events"), true)
+end)
+
+t.test("what runs at the sign-in is no news, but what starts after it is", function()
+  local m = window()
+  StickMUD.panels.open("players")
+  m.advance(0)
+  local function new()
+    m.advance(0)
+    return StickMUD.panels.isNew("events")
+  end
+  for _ = 1, 2 do
+    m.disconnect()
+    m.connect()
+    m.receive("Game.Events.Active", { event("A", "First", 1) })
+    t.eq(new(), false)
+  end
+  m.receive("Game.Events.Start", event("B", "Second", 1, { start_time = noon, end_time = noon + 60 }))
+  t.eq(new(), true)
+  -- Nothing runs, and then something starts.
+  StickMUD.panels.open("events")
+  m.advance(0)
+  StickMUD.panels.open("players")
+  m.disconnect()
+  m.connect()
+  m.receive("Game.Events.Active", {})
+  t.eq(new(), false)
+  m.receive("Game.Events.Start", event("A", "First", 1))
+  t.eq(new(), true)
 end)
 
 t.test("text of 20 pixels and the day's colors keep every row's words", function()

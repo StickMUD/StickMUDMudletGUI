@@ -1,5 +1,6 @@
 # Events: nothing known, none, what is to come, two at once with a target and leaders, one that starts and ends, large text,
-# 50 leaders, long names, a wrong clock. For 1440x900 and 1000x700. LIVE_FILES has to hold mudlet-mapper.xml, for its goto.
+# 50 leaders, long names, a wrong clock and one that is right again. For 1440x900 and 1000x700. LIVE_FILES has to hold mudlet-mapper.xml, for its goto.
+# The progress of Solo Hunt and Sail the World is as the game would write it. Today it sends none.
 text The obvious exits are north, east, south, west.
 do uninstallPackage("generic_mapper")
 do return installPackage("http://127.0.0.1:4178/files/mudlet-mapper.xml")
@@ -42,7 +43,7 @@ wait 1
 shot leader
 do StickMUD.card.close()
 gmcp Game.Events.Start {"id": "SOLOBOSS", "name": "Solo Boss", "type": 4, "start_time": "now+0", "end_time": "now+4"}
-gmcp Game.Events.Target {"event_id": "SOLOBOSS", "target": {"name": "Skeletor", "area": "*Castle of Klamorkan", "area_id": 61, "teaser_next": "Defeat this boss quickly! Another target will be revealed soon."}}
+gmcp Game.Events.Target {"event_id": "SOLOBOSS", "target": {"name": "skeletor", "area": "*Castle of Klamorkan", "area_id": 61, "teaser_next": "Defeat this boss quickly! Another target will be revealed soon."}}
 wait 5
 wait 1
 shot ending
@@ -73,4 +74,9 @@ gmcp Char.Events.Session []
 gmcp Game.Events.Upcoming [{"event_id": "ZOMBIEAPOC", "event_name": "Zombie Apocalypse", "event_type": 2, "start_time": "now+2700", "end_time": 0, "description": ""}, {"event_id": "TROOPERAPOC", "event_name": "Storm Trooper Apocalypse", "event_type": 2, "start_time": "now+100000", "end_time": 0, "description": ""}, {"event_id": "SAILTHEWORLD", "event_name": "Sail the World", "event_type": 5, "start_time": "now+700000", "end_time": 0, "description": ""}]
 wait 1
 shot clock
+lua labels.lua
+gmcp Game.Events.Active [{"id": "ZOMBIEAPOC", "name": "Zombie Apocalypse", "type": 2, "start_time": "now-60", "end_time": "now+3540"}]
+gmcp Game.Events.Upcoming [{"event_id": "ZOMBIEAPOC", "event_name": "Zombie Apocalypse", "event_type": 2, "start_time": "now+2700", "end_time": 0, "description": ""}, {"event_id": "TROOPERAPOC", "event_name": "Storm Trooper Apocalypse", "event_type": 2, "start_time": "now+100000", "end_time": 0, "description": ""}, {"event_id": "SAILTHEWORLD", "event_name": "Sail the World", "event_type": 5, "start_time": "now+700000", "end_time": 0, "description": ""}]
+wait 1
+shot right
 lua labels.lua

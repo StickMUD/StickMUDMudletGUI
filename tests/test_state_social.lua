@@ -652,11 +652,49 @@ t.test("the game sends the start of an event as it happens, so it tells how far 
   m.advance(3)
   m.receive("Game.Events.Start", active("B", { start_time = 1700007200, end_time = 1700009000 }))
   t.eq(state.gameTime(), 1700007203, "the second word of one start is late")
-  -- What is running and what is not yet cannot unsettle what is known.
-  m.receive("Game.Events.Active", { active("A", { start_time = 1699999000, end_time = 1700000500 }) })
-  t.eq(state.events.unsure, nil)
+  -- Lists that agree, or are some seconds off, change nothing.
+  m.receive("Game.Events.Active", { active("B", { start_time = 1700007200, end_time = 1700009000 }),
+    active("C", { start_time = 1700001000, end_time = 1700007150 }) })
+  m.receive("Game.Events.Upcoming", { { event_id = "D", start_time = 1700009000 } })
+  t.eq({ state.gameTime(), state.events.unsure }, { 1700007203 })
   m.disconnect()
   t.eq(state.gameTime(), 1700000003)
+end)
+
+t.test("a computer's clock that is put right is believed again with the next list", function()
+  -- By how much the clock was wrong: the game was that far ahead.
+  for _, by in ipairs({ 32400, -32400 }) do
+    local m, state = begin()
+    m.receive("Game.Events.Start", active("A", { start_time = 1700000000 + by, end_time = 1700001800 + by }))
+    t.eq(state.gameTime(), 1700000000 + by)
+    m.advance(10)
+    m.setClock(by)
+    m.receive("Game.Events.Active", { active("A", { start_time = 1700000000 + by, end_time = 1700001800 + by }) })
+    t.eq({ state.gameTime() - by, state.events.unsure }, { 1700000010 })
+  end
+end)
+
+t.test("a clock that was found wrong is believed again when a list says that it is right", function()
+  for _, by in ipairs({ 32400, -32400 }) do
+    local m, state = begin()
+    local running = { active("A", { start_time = 1699999000 + by, end_time = 1700001800 + by }) }
+    m.receive("Game.Events.Active", running)
+    t.eq(state.events.unsure, true)
+    m.receive("Game.Events.Active", running)
+    t.eq(state.events.unsure, true, "nothing was put right")
+    m.setClock(by)
+    m.receive("Game.Events.Active", running)
+    t.eq(state.events.unsure, nil)
+    -- What is to come tells it as well, where the clock was behind.
+    m.setClock(-by)
+    m.receive("Game.Events.Active", running)
+    t.eq(state.events.unsure, true, "and it can go wrong again")
+  end
+  local m, state = begin()
+  m.receive("Game.Events.Active", { active("A", { start_time = 1700032400, end_time = 0 }) })
+  m.setClock(32500)
+  m.receive("Game.Events.Upcoming", { { event_id = "D", start_time = 1700034000 } })
+  t.eq(state.events.unsure, nil)
 end)
 
 t.test("a hunt's target tells the game's time too", function()
@@ -771,6 +809,9 @@ t.test("a target comes with the progress after a reconnect, when the game does n
   m.receive("Char.Events.Session", {
     { current_boss = "Skeletor", current_area = "Tristeza", boss_defeated = "", points = 0 } })
   t.eq(state.events.targets.SOLOBOSS, { name = "Skeletor", area = "Tristeza", areaId = 4, teaser = "Soon." })
+  m.receive("Game.Events.Target", { event_id = "SOLOBOSS", target = { name = "queen ant", area = "Chios",
+    area_id = 5 } })
+  t.eq(state.events.targets.SOLOBOSS.name, "Queen ant", "the game has bosses in small letters")
   -- No boss is out now. The hunt is not in this list, so nothing is known against its target.
   m.receive("Char.Events.Session", { { boss_defeated = "Skeletor", points = 40 } })
   t.eq(column({ state.events.targets.SOLOHUNT, state.events.targets.SOLOBOSS }, "name"), { "Silver ring" })

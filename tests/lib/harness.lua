@@ -432,6 +432,14 @@ function t.mudlet(options)
     end
   end
 
+  -- Puts the computer's clock right, or wrong. No time passes, and Mudlet's timers do not go by that clock.
+  function m.setClock(by)
+    world.now = world.now + by
+    for _, timer in pairs(world.timers) do
+      timer.due = timer.due + by
+    end
+  end
+
   -- Moves the clock, and fires what falls due on the way, in order, with timers made meanwhile.
   function m.advance(seconds)
     local stop, fired = world.now + seconds, 0
