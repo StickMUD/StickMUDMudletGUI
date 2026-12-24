@@ -4,12 +4,18 @@ local rowHeight, padding, notch, menuWidth = 32, 11, 10, 30
 
 parts.tabHeight = rowHeight
 
--- options: onPick(id), onMenu(anchor, hidden), id, x and y (of the row), closes (a function: adds a button for it).
--- The anchor is where the menu button is in the window. hidden lists the tabs that had no room.
+-- options: onPick(id), onMenu(anchor), id, x and y (of the row), closes (a function: adds a button for it),
+-- second (a row under another one: a line marks its front tab, not a banner).
+-- The anchor is where the menu button is in the window. Tabs without room are behind a "+2" at the end of the row.
 function parts.tabs(parent, options)
   local prefix = options.id and options.id .. "_" or ""
   local startX, y = options.x or 0, options.y or 0
-  local tabs = { labels = {}, hidden = {} }
+  local frontKind, tail = "tab_on", notch
+  if options.second then
+    frontKind, tail = "tab_line", 0
+  end
+  local tabs = { labels = {} }
+  local hidden = {}
 
   local function control(id, icon, tip, fn)
     local spot = parts.label(parent, prefix .. id, { 0, 0, 10, rowHeight }, "spot")
@@ -23,14 +29,34 @@ function parts.tabs(parent, options)
     return spot, parent.windowList[parent.name .. "_" .. prefix .. id .. "_icon"]
   end
 
+  local function anchor(spot)
+    return { x = spot:get_x(), y = spot:get_y(), w = spot:get_width(), h = rowHeight }
+  end
+
   local close, closeIcon, menu, menuIcon
   if options.closes then
     close, closeIcon = control("close", "close", "Close", options.closes)
   end
   if options.onMenu then
     menu, menuIcon = control("menu", "more", "More choices", function(spot)
-      options.onMenu({ x = spot:get_x(), y = spot:get_y(), w = spot:get_width(), h = rowHeight }, tabs.hidden)
+      options.onMenu(anchor(spot))
     end)
+  end
+  local more = parts.label(parent, prefix .. "more", { 0, 0, 10, rowHeight }, "tab")
+  parts.click(more, function(which)
+    if which == "LeftButton" then
+      parts.menu(anchor(more), tabs.hiddenItems())
+    end
+  end)
+
+  -- The tabs that had no room, for a menu.
+  function tabs.hiddenItems()
+    local items = {}
+    for i, tab in ipairs(hidden) do
+      items[i] = { text = tab.title .. (tab.badge and tab.badge > 0 and string.format(" (%d new)", tab.badge) or ""),
+        onClick = function() options.onPick(tab.id) end }
+    end
+    return items
   end
 
   local function make(id)
@@ -59,45 +85,49 @@ function parts.tabs(parent, options)
       room = room - menuWidth
       parts.place(menu, room, y, menuWidth, rowHeight)
       parts.place(menuIcon, room + 7, y + 8, 16, 16)
+      parts.shown(menu, #list > 0)
+      parts.shown(menuIcon, #list > 0)
     end
 
     local function measure(tab, front)
       local title = parts.escape(tab.title)
-      local wide = parts.width(front and "<b>" .. title .. "</b>" or title, 14) + 2 * padding + (front and notch or 0)
+      local wide = parts.width(front and "<b>" .. title .. "</b>" or title, 14) + 2 * padding + (front and tail or 0)
       local badge = tab.badge and tab.badge > 0 and (tab.badge > 99 and "99+" or tostring(tab.badge)) or nil
       return wide, badge, badge and parts.width("<b>" .. badge .. "</b>", 11, "mono") + 8 or 0
     end
 
     -- The front tab always gets its place, so the others are the ones to go.
-    local kept = 0
+    local kept, all = 0, startX
     for _, tab in ipairs(list) do
-      if tab.id == frontId then
-        local wide, _, extra = measure(tab, true)
-        kept = wide + (extra > 0 and extra + 6 or 0)
-      end
+      local wide, _, extra = measure(tab, tab.id == frontId)
+      local whole = wide + (extra > 0 and extra + 6 or 0)
+      all = all + whole
+      kept = tab.id == frontId and whole or kept
     end
+    local moreWide = parts.width("+" .. #list, 14) + 2 * padding
+    local row = all > room and room - moreWide or room
     local x, used, left = startX, {}, kept
-    tabs.hidden = {}
+    hidden = {}
     for _, tab in ipairs(list) do
       local front = tab.id == frontId
       local wide, badge, extra = measure(tab, front)
       local whole = wide + (badge and extra + 6 or 0)
       left = front and 0 or left
-      if x + whole + left > room then
-        tabs.hidden[#tabs.hidden + 1] = tab
+      if x + whole + left > row then
+        hidden[#hidden + 1] = tab
       else
         local label = tabs.labels[tab.id] or make(tab.id)
         tabs.labels[tab.id], used[tab.id] = label, true
         parts.shown(label, true)
         parts.place(label, x, y, whole, rowHeight)
-        parts.style(label, front and "tab_on" or "tab", nil, string.format("0px 0px 0px %dpx", padding))
+        parts.style(label, front and frontKind or "tab", nil, string.format("0px 0px 0px %dpx", padding))
         parts.write(label, parts.escape(tab.title), 14)
         parts.tip(label, nil, tab.title .. (front and ", open" or "") .. (badge and ", " .. badge .. " new" or ""))
-        parts.shown(label.notch, front)
+        parts.shown(label.notch, front and tail > 0)
         parts.place(label.notch, x + whole - notch, y, notch, rowHeight)
         parts.shown(label.badge, badge ~= nil)
         if badge then
-          parts.place(label.badge, x + whole - extra - padding + 2 - (front and notch or 0), y + 8, extra, 16)
+          parts.place(label.badge, x + whole - extra - padding + 2 - (front and tail or 0), y + 8, extra, 16)
           parts.write(label.badge, badge, 11, "center")
         end
         x = x + whole
@@ -109,6 +139,18 @@ function parts.tabs(parent, options)
         parts.shown(label.notch, false)
         parts.shown(label.badge, false)
       end
+    end
+
+    parts.shown(more, #hidden > 0)
+    if #hidden > 0 then
+      local titles = {}
+      for i, tab in ipairs(hidden) do
+        titles[i] = tab.title
+      end
+      parts.place(more, x, y, moreWide, rowHeight)
+      parts.write(more, "+" .. #hidden, 14, "center")
+      parts.tip(more, "More: " .. table.concat(titles, ", "))
+      x = x + moreWide
     end
 
     local wide = note and parts.width(parts.escape(note), 13) + 8 or 0

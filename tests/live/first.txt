@@ -26,4 +26,10 @@ shot quiet
 lua drawer.lua
 wait 1
 shot drawer
+lua chat.lua
+wait 1
+shot chat
+lua chatmenu.lua
+wait 1
+shot chatmenu
 lua check.lua

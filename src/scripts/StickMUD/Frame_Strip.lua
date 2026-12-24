@@ -53,7 +53,7 @@ end
 
 local function makeChip(i)
   local chip = parts.label(strip.box, "effect" .. i, { 0, 0, 10, chipHeight }, "chip")
-  parts.style(chip, "chip", nil, "0px 0px 0px 21px")
+  parts.style(chip, "chip", nil, "3px 0px 0px 21px")
   chip.good = parts.label(strip.box, "effect" .. i .. "_sign", { 0, 0, 8, 8 }, "block", "earth_tint")
   chip.good:enableClickthrough()
   parts.click(chip, open("effects"))
@@ -64,16 +64,19 @@ end
 local function sign(chip, kind)
   if kind == "affliction" then
     parts.style(chip.good, "icon", function() return parts.tinted("bad", "fire_tint") end)
+  elseif kind == "cooldown" then
+    parts.style(chip.good, "icon", function() return parts.tinted("soon", "dim") end)
   else
-    parts.style(chip.good, "block", kind == "cooldown" and "dim" or "earth_tint")
+    parts.style(chip.good, "block", "earth_tint")
   end
 end
 
 -- Once a second, for effects on screen that have an end. The places change only when a time gets shorter to write.
 local function tick()
   for i = 1, strip.shownChips do
-    local effect, chip = state.effects[i], strip.chips[i]
-    local html, digits = chipHtml(effect)
+    -- The chip's own effect: the state may have dropped one in this same second, before the strip draws.
+    local chip = strip.chips[i]
+    local html, digits = chipHtml(chip.effect)
     if digits ~= chip.digits then
       return strip.draw()
     end
@@ -86,6 +89,7 @@ local function drawChips(right, count, y)
   for i = count, 1, -1 do
     local effect = state.effects[i]
     local chip = strip.chips[i] or makeChip(i)
+    chip.effect = effect
     local wide = chipWidth(effect)
     x = x - wide
     parts.shown(chip, true)
@@ -210,13 +214,13 @@ function strip.draw()
   for i, gauge in ipairs(gauges) do
     local now, max = vitals[gauge.now], vitals[gauge.max]
     parts.shown(strip.gauges[gauge.id], true)
-    strip.gauges[gauge.id].put(left + (i - 1) * (wide + gap), y, wide, gaugeHeight)
+    parts.place(strip.gauges[gauge.id], left + (i - 1) * (wide + gap), y, wide, gaugeHeight)
     strip.gauges[gauge.id].set(now, max, short and now and tostring(now) or nil)
   end
   parts.shown(strip.enemy, enemy ~= nil)
   if enemy then
     local x = left + 3 * (wide + gap)
-    strip.enemy.put(x, y, math.max(leastEnemy, math.min(mostEnemy, right - x)), gaugeHeight)
+    parts.place(strip.enemy, x, y, math.max(leastEnemy, math.min(mostEnemy, right - x)), gaugeHeight)
     strip.enemy.set(enemy.percent, 100, enemy.phrase or "", enemy.name)
   end
 end

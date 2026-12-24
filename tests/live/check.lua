@@ -9,6 +9,6 @@ end
 count(Geyser)
 return {
   widgets = widgets, columns = getColumnCount("main"), wrap = getWindowWrap("main"), focus = hasFocus(),
-  fonts = { getAvailableFonts()["Vollkorn"] or false, getAvailableFonts()["Grenze Gotisch"] or false,
+  fonts = { getAvailableFonts()["StickMUD"] or false, getAvailableFonts()["Grenze Gotisch"] or false,
     getAvailableFonts()["CommitMono"] or false },
 }

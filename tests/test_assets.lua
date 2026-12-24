@@ -14,7 +14,7 @@ local icons = [[
   level rank grave boom monster snowflake egg clover flag parcel
   play pause stop volume close menu more left right check search person creature
 ]]
-local shapes = "tab_notch button_notch bad"
+local shapes = "tab_notch button_notch bad soon"
 
 -- As the game's race.h spells them.
 local races = {
@@ -111,7 +111,7 @@ t.test("every icon has a drawing Qt can show, in the one color a tint replaces",
     checkDrawing(name, read(StickMUD.parts.iconPath(name)))
     wanted[#wanted + 1] = name
   end
-  t.eq(#wanted, 101)
+  t.eq(#wanted, 102)
   local there = {}
   for _, path in ipairs(lines('ls "' .. root .. '/src/resources/icons"')) do
     there[#there + 1] = path:match("^(.*)%.svg$") or path
@@ -177,7 +177,7 @@ t.test("the fonts carry the names the theme asks for, and their licenses", funct
   t.mudlet()
   local fonts = root .. "/src/resources/fonts/"
   local files = {
-    text = { "Vollkorn-Regular.ttf", "Vollkorn-Italic.ttf", "Vollkorn-Bold.ttf" },
+    text = { "StickMUD-Regular.ttf", "StickMUD-Italic.ttf", "StickMUD-Bold.ttf" },
     display = { "GrenzeGotisch-SemiBold.ttf" },
     mono = { "CommitMono-400-Regular.otf", "CommitMono-700-Regular.otf" },
   }
@@ -190,6 +190,83 @@ t.test("the fonts carry the names the theme asks for, and their licenses", funct
   end
   for _, name in ipairs({ "Vollkorn", "GrenzeGotisch", "CommitMono" }) do
     t.has(read(fonts .. "OFL-" .. name .. ".txt"), "SIL OPEN FONT LICENSE")
+  end
+  t.has(read(fonts .. "SOURCES.txt"), "StickMUD-Regular.ttf")
+end)
+
+-- Reads a big-endian number.
+local function number(data, at, bytes)
+  local value = 0
+  for i = at + 1, at + bytes do
+    value = value * 256 + data:byte(i)
+  end
+  return value
+end
+
+local function fontTables(font)
+  local tables = {}
+  for i = 0, number(font, 4, 2) - 1 do
+    local at = 12 + 16 * i
+    tables[font:sub(at + 1, at + 4)] = { sum = number(font, at + 4, 4), at = number(font, at + 8, 4),
+      size = number(font, at + 12, 4) }
+  end
+  return tables
+end
+
+local function sumOf(data)
+  local sum = 0
+  data = data .. ("\0"):rep(-#data % 4)
+  for at = 0, #data - 1, 4 do
+    sum = (sum + number(data, at, 4)) % 2 ^ 32
+  end
+  return sum
+end
+
+-- The glyphs of "0" and "9" in each table of characters: { format, zero, nine }.
+local function digits(font)
+  local cmap, found = fontTables(font).cmap.at, {}
+  for i = 0, number(font, cmap + 2, 2) - 1 do
+    local at = cmap + number(font, cmap + 8 + 8 * i, 4)
+    local format, glyphs = number(font, at, 2), {}
+    for _, code in ipairs({ 48, 57 }) do
+      if format == 4 then
+        local count = number(font, at + 6, 2) / 2
+        for k = 0, count - 1 do
+          local start = number(font, at + 16 + 2 * count + 2 * k, 2)
+          if code >= start and code <= number(font, at + 14 + 2 * k, 2) then
+            t.eq(number(font, at + 16 + 6 * count + 2 * k, 2), 0)
+            glyphs[#glyphs + 1] = (code + number(font, at + 16 + 4 * count + 2 * k, 2)) % 65536
+          end
+        end
+      else
+        t.eq(format, 12)
+        for k = 0, number(font, at + 12, 4) - 1 do
+          local start = number(font, at + 16 + 12 * k, 4)
+          if code >= start and code <= number(font, at + 20 + 12 * k, 4) then
+            glyphs[#glyphs + 1] = number(font, at + 24 + 12 * k, 4) + code - start
+          end
+        end
+      end
+    end
+    found[#found + 1] = { format, glyphs[1], glyphs[2] }
+  end
+  return found
+end
+
+t.test("the text font has figures as high as capitals, and is whole after the change", function()
+  local first = { Regular = 1450, Italic = 1068, Bold = 1450 }
+  for style, zero in pairs(first) do
+    local font = read(root .. "/src/resources/fonts/StickMUD-" .. style .. ".ttf")
+    t.eq(digits(font), { { 4, zero, zero + 9 }, { 12, zero, zero + 9 }, { 4, zero, zero + 9 }, { 12, zero, zero + 9 } })
+    t.eq(sumOf(font), 0xb1b0afba, style)
+    for name, one in pairs(fontTables(font)) do
+      if name ~= "head" then
+        t.eq(sumOf(font:sub(one.at + 1, one.at + one.size)), one.sum, style .. " " .. name)
+      end
+    end
+    -- The copyright and the addresses still name the original.
+    local _, kept = font:gsub(("Vollkorn"):gsub(".", "%%z%0"), "")
+    t.eq(kept, 2, style)
   end
 end)
 

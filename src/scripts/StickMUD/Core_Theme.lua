@@ -34,7 +34,7 @@ for _, tokens in pairs(modes) do
   tokens.paper, tokens.paper_ink = "#e6e4dc", "#191a1d"
 end
 
-local fonts = { text = "Vollkorn", display = "Grenze Gotisch", mono = "CommitMono" }
+local fonts = { text = "StickMUD", display = "Grenze Gotisch", mono = "CommitMono" }
 
 local function unknown(what, name)
   error(string.format("StickMUD.theme: there is no %s '%s'", what, tostring(name)), 3)
@@ -116,6 +116,13 @@ local function framed(token, sides)
   return string.format("border: none; border-%s: 1px solid %s;", sides, c(token))
 end
 
+-- A small box with a word in it. The text font has more room below its letters than above, so centered text would
+-- sit too high. A label that sets a padding of its own keeps these 3px at the top.
+local function boxed(background, color, border, weight)
+  return label(background, color, string.format("border: 1px solid %s; padding: 3px 0px 0px 0px;%s", c(border),
+    weight and " font-weight: " .. weight .. ";" or ""))
+end
+
 local function row(background)
   return label(background, c("ink"), framed("line", "bottom"))
 end
@@ -150,26 +157,25 @@ local styles = {
       string.format("color: %s;", c("ink")))
   end,
   tab_on = function() return label(c("fill"), c("on"), "border: none; font-weight: bold;") end,
+  tab_line = function()
+    return label("transparent", c("ink"), string.format("border: none; border-bottom: 2px solid %s; font-weight: bold;",
+      c("tint")))
+  end,
   badge = function() return label(c("fire_fill"), c("fire_on"), "border: none; font-weight: bold;", "mono") end,
   spot = function()
     return hover(label("transparent", c("ink")), string.format("background-color: %s;", c("sunk")))
   end,
-  chip = function() return label("transparent", c("ink"), string.format("border: 1px solid %s;", c("line"))) end,
+  chip = function() return boxed("transparent", c("ink"), "line") end,
   button = function()
-    return hover(label(c("raised"), c("ink"), string.format("border: 1px solid %s;", c("line"))),
-      string.format("border-color: %s;", c("ink")))
+    return hover(boxed(c("raised"), c("ink"), "line"), string.format("border-color: %s;", c("ink")))
   end,
   button_main = function()
-    return hover(label(c("fill"), c("on"), string.format("border: 1px solid %s; font-weight: bold;", c("fill"))),
-      string.format("border-color: %s;", c("on")))
+    return hover(boxed(c("fill"), c("on"), "fill", "bold"), string.format("border-color: %s;", c("on")))
   end,
   choice = function()
-    return hover(label("transparent", c("ink"), string.format("border: 1px solid %s; font-weight: normal;", c("line"))),
-      string.format("border-color: %s;", c("ink")))
+    return hover(boxed("transparent", c("ink"), "line", "normal"), string.format("border-color: %s;", c("ink")))
   end,
-  choice_on = function()
-    return label(c("ink"), c("field"), string.format("border: 1px solid %s; font-weight: bold;", c("ink")))
-  end,
+  choice_on = function() return boxed(c("ink"), c("field"), "ink", "bold") end,
   row = function() return row("transparent") end,
   row_link = function() return hover(row("transparent"), string.format("background-color: %s;", c("sunk"))) end,
   tooltip = tooltip,

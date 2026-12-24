@@ -101,6 +101,28 @@ function parts.width(html, size, kind)
   return widths[key]
 end
 
+local function lettersOf(text)
+  local letters = {}
+  for letter in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+    letters[#letters + 1] = letter
+  end
+  return letters
+end
+
+-- How many of the letters, from the first, fit. All of them together do not.
+local function most(letters, fits)
+  local fit, tooMany = 0, #letters
+  while tooMany - fit > 1 do
+    local middle = math.floor((fit + tooMany) / 2)
+    if fits(table.concat(letters, "", 1, middle)) then
+      fit = middle
+    else
+      tooMany = middle
+    end
+  end
+  return fit
+end
+
 -- Cuts plain text to a width and ends it with an ellipsis. What comes back is still plain.
 function parts.shorten(text, width, size, kind, bold)
   text = tostring(text)
@@ -111,35 +133,43 @@ function parts.shorten(text, width, size, kind, bold)
   if fitting(text) then
     return text
   end
-  local letters = {}
-  for letter in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-    letters[#letters + 1] = letter
+  local function cut(some)
+    return (some:gsub("%s+$", "")) .. "…"
   end
-  local fits, tooLong = 0, #letters
-  while tooLong - fits > 1 do
-    local middle = math.floor((fits + tooLong) / 2)
-    local cut = table.concat(letters, "", 1, middle):gsub("%s+$", "") .. "…"
-    if fitting(cut) then
-      fits = middle
-    else
-      tooLong = middle
-    end
-  end
-  return (table.concat(letters, "", 1, fits):gsub("%s+$", "")) .. "…"
+  local letters = lettersOf(text)
+  return cut(table.concat(letters, "", 1, most(letters, function(some) return fitting(cut(some)) end)))
 end
 
--- Labels do not wrap. This escapes plain text and breaks it into lines of at most a width.
+-- Labels do not wrap. This escapes plain text and breaks it into lines of at most a width. The text's own lines
+-- stay, and a word that is wider than a line is cut.
 function parts.wrap(text, width, size, kind)
-  local space = parts.width("a a", size, kind) - parts.width("aa", size, kind)
-  local lines, used = { "" }, 0
-  for word in tostring(text):gmatch("%S+") do
-    word = parts.escape(word)
-    local wide = parts.width(word, size, kind)
-    if used > 0 and used + space + wide > width then
-      lines[#lines + 1], used = word, wide
-    else
-      lines[#lines], used = lines[#lines] .. (used > 0 and " " or "") .. word, used + (used > 0 and space or 0) + wide
+  local function wide(word)
+    return parts.width(parts.escape(word), size, kind)
+  end
+  local space = wide("a a") - wide("aa")
+  local lines = {}
+  for paragraph in (tostring(text):gsub("%s+$", "") .. "\n"):gmatch("(.-)\n") do
+    local line, used = "", 0
+    for word in paragraph:gmatch("%S+") do
+      local long = wide(word)
+      if used > 0 and used + space + long > width then
+        lines[#lines + 1] = line
+        line, used = "", 0
+      end
+      while used == 0 and long > width do
+        local letters = lettersOf(word)
+        if #letters == 1 then
+          break
+        end
+        local fit = math.max(most(letters, function(some) return wide(some) <= width end), 1)
+        lines[#lines + 1] = parts.escape(table.concat(letters, "", 1, fit))
+        word = table.concat(letters, "", fit + 1)
+        long = wide(word)
+      end
+      line = line .. (used > 0 and " " or "") .. parts.escape(word)
+      used = used + (used > 0 and space or 0) + long
     end
+    lines[#lines + 1] = line
   end
   return table.concat(lines, "<br>"), #lines
 end
@@ -187,6 +217,7 @@ function parts.redress()
 end
 
 function parts.container(name, parent, box)
+  parts.raisePopup()
   return Geyser.Container:new({ name = name, x = box[1], y = box[2], width = box[3], height = box[4] }, parent)
 end
 
@@ -195,9 +226,12 @@ function parts.label(parent, id, box, kind, detail)
   local label = Geyser.Label:new({ name = parent.name .. "_" .. id, x = box[1], y = box[2], width = box[3],
     height = box[4] }, parent)
   parts.style(label, kind, detail)
+  parts.raisePopup()
   return label
 end
 
+-- Moves and sizes any part: a label, an icon, a button, a switch, a gauge or a list. What it holds goes along.
+-- Sizes such as "100%-110" follow the container. A part with a fit() draws again what depends on its size.
 function parts.place(widget, x, y, w, h)
   local at = widget.at
   if at and at[1] == x and at[2] == y and at[3] == w and at[4] == h then
@@ -206,8 +240,12 @@ function parts.place(widget, x, y, w, h)
   widget.at = { x, y, w, h }
   widget.x, widget.y, widget.width, widget.height = x, y, w, h
   widget:set_constraints(widget)
+  if widget.fit then
+    widget.fit()
+  end
 end
 
+-- Shows or hides any part, with all it holds.
 function parts.shown(widget, on)
   if on and widget.hidden then
     widget:show()
@@ -320,6 +358,14 @@ end
 
 -- ---- Controls -------------------------------------------------------------------------------------------------
 
+-- A part of the whole as Geyser writes it. Some languages write 33.3 with a comma, which Geyser does not read.
+local function share(part)
+  return (string.format("%.4f%%", part * 100):gsub(",", "."))
+end
+
+-- What a button, a switch, a gauge or a list consists of is inside it, so that parts.place and parts.shown work on
+-- the whole.
+
 -- options: text, icon, tip, main, onClick(), id, size, and surface: the color behind a main button's notch.
 function parts.button(parent, box, options)
   parent.buttons = (parent.buttons or 0) + 1
@@ -327,30 +373,30 @@ function parts.button(parent, box, options)
   local size = options.size or 14
   local kind = options.main and "button_main" or "button"
   local button = parts.label(parent, id, box, kind)
-  local width, height = button:get_width(), button:get_height()
-  local side, icon = math.min(height - 8, 18), nil
-  if options.icon then
-    icon = parts.icon(options.icon, parent, { box[1], box[2], side, side }, options.main and "on" or "ink",
-      id .. "_icon")
-  end
+  local text, tip = options.text, options.tip
+  local icon = options.icon
+    and parts.icon(options.icon, button, { 0, 0, 10, 10 }, options.main and "on" or "ink", "icon")
   if options.main then
-    parts.notch("button_notch", parent, { box[1] + width - 9, box[2], 9, height }, "fill", options.surface or "raised",
-      id .. "_notch")
+    parts.notch("button_notch", button, { "100%-9", 0, 9, "100%" }, "fill", options.surface or "raised", "notch")
   end
-  function button.setText(text, tip)
+  function button.fit()
     local html = parts.escape(text)
     local left, right = 0, options.main and 9 or 0
     if icon then
-      local gap = text and 6 or 0
-      left = math.floor((width - right - side - gap - (text and parts.width(html, size) or 0)) / 2)
-      parts.place(icon, box[1] + left, box[2] + math.floor((height - side) / 2), side, side)
-      left = left + side + gap
+      local side = math.max(math.min(math.floor(button:get_height()) - 8, 18), 1)
+      left = side + (text and 6 or 0)
+      local half = math.floor((left + right + (text and parts.width(html, size) or 0)) / 2)
+      parts.place(icon, "50%-" .. half, "50%-" .. math.floor(side / 2), side, side)
     end
-    parts.style(button, kind, nil, string.format("0px %dpx 0px %dpx", right, left))
-    parts.write(button, html, size, icon and "left" or "center")
+    parts.style(button, kind, nil, string.format("3px %dpx 0px %dpx", right, left))
+    parts.write(button, html, size, "center")
     parts.tip(button, tip, tip or text)
   end
-  button.setText(options.text, options.tip)
+  function button.setText(newText, newTip)
+    text, tip = newText, newTip
+    button.fit()
+  end
+  button.fit()
   parts.click(button, function(which)
     if which == "LeftButton" and options.onClick then
       options.onClick()
@@ -361,15 +407,14 @@ end
 
 -- One of a few choices, side by side. options: options = { { id =, text = } }, value, onChange(id), name, id, size.
 function parts.switch(parent, box, options)
-  local id = options.id or "switch"
-  local count = #options.options
-  local switch = { value = options.value, choices = {} }
-  local wide = box[3] / count
+  local count, choices = #options.options, {}
+  local switch = parts.container(parent.name .. "_" .. (options.id or "switch"), parent, box)
+  switch.value = options.value
 
   function switch.set(value)
     switch.value = value
     for i, choice in ipairs(options.options) do
-      local label, chosen = switch.choices[i], choice.id == value
+      local label, chosen = choices[i], choice.id == value
       parts.style(label, chosen and "choice_on" or "choice")
       parts.tip(label, nil, string.format("%s%s%s", options.name and options.name .. ": " or "", choice.text,
         chosen and ", chosen" or ""))
@@ -377,10 +422,9 @@ function parts.switch(parent, box, options)
   end
 
   for i, choice in ipairs(options.options) do
-    local from, to = math.floor(wide * (i - 1)), math.floor(wide * i)
     -- One pixel shared with the next, so that two borders never stand side by side.
-    local width = to - from + (i < count and 1 or 0)
-    local label = parts.label(parent, id .. "_" .. choice.id, { box[1] + from, box[2], width, box[4] }, "choice")
+    local label = parts.label(switch, choice.id, { share((i - 1) / count), 0,
+      share(1 / count) .. (i < count and "+1" or ""), "100%" }, "choice")
     parts.write(label, parts.escape(choice.text), options.size or 14, "center")
     parts.click(label, function(which)
       if which == "LeftButton" and switch.value ~= choice.id then
@@ -390,7 +434,7 @@ function parts.switch(parent, box, options)
         end
       end
     end)
-    switch.choices[i] = label
+    choices[i] = label
   end
   switch.set(options.value)
   return switch
@@ -403,27 +447,22 @@ function parts.gauge(parent, box, options)
   local size = options.size or 13
   local gauge = parts.container(parent.name .. "_" .. id, parent, box)
   local text = math.floor(size * 1.5)
-  local label = parts.label(gauge, "label", { 0, 0, 10, text }, "dim")
-  local value = parts.label(gauge, "value", { 0, 0, 10, text }, options.wordy and "text" or "mono")
-  local track = parts.label(gauge, "track", { 0, text + 2, 10, 9 }, "sunk")
+  local label = parts.label(gauge, "label", { 0, 0, "100%", text }, "dim")
+  local value = parts.label(gauge, "value", { 0, 0, "100%", text }, options.wordy and "text" or "mono")
+  local track = parts.label(gauge, "track", { 0, text + 2, "100%", 9 }, "sunk")
   local fill = parts.label(gauge, "fill", { 0, text + 2, 10, 9 }, "block", options.token)
   local kind = options.wordy and "text" or "mono"
   local words, part, shown = options.label or "", nil, ""
 
-  local function draw()
+  function gauge.fit()
     local w = gauge:get_width()
     local number = "<b>" .. parts.escape(shown) .. "</b>"
     parts.write(value, number, size, "right")
-    parts.place(value, 0, 0, w, text)
     parts.write(label, parts.escape(parts.shorten(words, w - parts.width(number, size, kind) - 6, size)), size)
-    parts.place(label, 0, 0, w, text)
     parts.shown(track, part ~= nil)
-    parts.place(track, 0, text + 2, w, 9)
-    local full = part and math.floor(w * math.max(math.min(part, 1), 0) + 0.5) or 0
-    parts.shown(fill, full > 0)
-    if full > 0 then
-      parts.place(fill, 0, text + 2, full, 9)
-    end
+    local full = part and math.max(math.min(part, 1), 0) or 0
+    parts.shown(fill, full * w >= 0.5)
+    parts.place(fill, 0, text + 2, share(full), 9)
   end
 
   -- With no greatest value there is no bar, only the text.
@@ -431,12 +470,7 @@ function parts.gauge(parent, box, options)
     words = name or words
     part = now and max and max > 0 and now / max or nil
     shown = says or now and max and string.format("%d / %d", now, max) or now and tostring(now) or ""
-    draw()
-  end
-
-  function gauge.put(x, y, w, h)
-    parts.place(gauge, x, y, w, h)
-    draw()
+    gauge.fit()
   end
   return gauge
 end

@@ -10,14 +10,22 @@ function parts.closePopup()
       removeCommand(popup.command)
       killAnonymousEventHandler(popup.handler)
     end
+    if popup.raising then
+      killTimer(popup.raising)
+    end
     popup.whole:delete()
   end
 end
 
--- A widget that a panel made meanwhile lies over an open popup.
+-- Mudlet puts a new widget over all others, so everything here that makes or raises one asks for this. It is done
+-- once, after what is being drawn.
 function parts.raisePopup()
-  if open then
-    open.whole:raiseAll()
+  local popup = open
+  if popup and not popup.raising then
+    popup.raising = tempTimer(0, function()
+      popup.raising = nil
+      popup.whole:raiseAll()
+    end)
   end
 end
 

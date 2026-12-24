@@ -25,9 +25,53 @@ local function kept(id)
   return panels.kept[id]
 end
 
+-- What the frame can use of what a panel answers.
+local usable = {
+  tabs = function(list)
+    for _, tab in ipairs(list) do
+      assert(tab.id ~= nil and type(tab.title) == "string", "a tab needs an id and a title")
+      assert(type(tab.badge or 0) == "number", "a tab's badge is a number")
+    end
+  end,
+  options = function(list)
+    for _, item in ipairs(list) do
+      assert(type(item.text) == "string" and type(item.onClick) == "function", "an option needs a text and an onClick")
+    end
+  end,
+  note = function(note)
+    assert(type(note) == "string", "a note is a text")
+  end,
+}
+
+-- Runs one of a panel's own functions. An error in it, or an answer that cannot be used, costs that panel only: it
+-- is reported once, and the first result is false.
+local function call(self, name, ...)
+  local own = kept(self.id)
+  local done, first, second = pcall(function(...)
+    local answer, more = self[name](self, ...)
+    if usable[name] and answer then
+      usable[name](answer)
+    end
+    return answer, more
+  end, ...)
+  if done then
+    return true, first, second
+  end
+  own.reported = own.reported or {}
+  if own.reported[name] ~= first then
+    own.reported[name] = first
+    debugc(string.format("StickMUD: %s of the panel %s failed: %s", name, tostring(self.id), tostring(first)))
+  end
+  return false
+end
+
 local function there(id)
   local def = panels.defs[id]
-  return def ~= nil and (not def.available or def.available() == true)
+  if not (def and def.available) then
+    return def ~= nil
+  end
+  local done, available = call(def, "available")
+  return done and available == true
 end
 panels.there = there
 
@@ -38,25 +82,17 @@ end
 
 -- ---- Drawing --------------------------------------------------------------------------------------------------
 
-local function run(self, fn, ...)
-  if not fn then
-    return true
-  end
-  local done, problem = pcall(fn, self, ...)
-  if not done and kept(self.id).reported ~= problem then
-    kept(self.id).reported = problem
-    debugc(string.format("StickMUD: the panel %s failed: %s", self.id, tostring(problem)))
-  end
-  return done
-end
-
+-- A build that failed is not tried again before the panel is put away and shown again.
 local function draw(self, ...)
-  local own, done = kept(self.id), true
-  if not own.built then
-    done = run(self, self.build, self.box)
-    own.built = done
+  local own = kept(self.id)
+  if own.failed then
+    return
   end
-  done = done and run(self, self.draw, ...)
+  if not own.built then
+    own.built = call(self, "build", self.box)
+    own.failed = not own.built
+  end
+  local done = own.built and call(self, "draw", ...)
   if not done and not own.problem then
     own.problem = parts.label(self.box, "problem", { 0, 0, "100%", "100%" }, "page")
     parts.write(own.problem, "This panel hit a problem.", 14, "center")
@@ -65,6 +101,7 @@ local function draw(self, ...)
     parts.shown(own.problem, not done)
     if not done then
       own.problem:raise()
+      parts.raisePopup()
     end
   end
 end
@@ -78,7 +115,6 @@ local function drawDue()
       draw(panels.defs[id], unpack(what, 1, what.count))
     end
   end
-  parts.raisePopup()
 end
 
 -- However much happens at once, a panel draws once: with the topic and what came with it for one event, with the
@@ -160,6 +196,11 @@ end
 local function put(self, x, y, w, h)
   local own = kept(self.id)
   self.textSize = settings.get("textSize")[self.id] or 14
+  if own.failed and not own.shown then
+    self.box:delete()
+    self.box = nil
+    own.failed, own.problem, own.level = nil, nil, nil
+  end
   if not self.box then
     self.box = parts.container("sm_panel_" .. self.id, Geyser, { x, y, w, h })
   end
@@ -173,6 +214,7 @@ local function put(self, x, y, w, h)
   -- A frame that was made after the panel lies over it.
   if (own.level or 0) < panels.level then
     self.box:raiseAll()
+    parts.raisePopup()
     own.level = panels.level
   end
   if again then
@@ -180,13 +222,14 @@ local function put(self, x, y, w, h)
   end
 end
 
-local function menuOf(id, anchor, hiddenTabs, pick)
-  local self, items = panels.defs[id], {}
-  for _, tab in ipairs(hiddenTabs or {}) do
-    items[#items + 1] = { text = tab.title, onClick = function() pick(tab.id) end }
-  end
-  for _, item in ipairs(self and self.options and self:options() or {}) do
-    items[#items + 1] = item
+-- The items are those of the tabs that had no room. The panel's own come after them.
+local function menuOf(id, anchor, items)
+  local self = panels.defs[id]
+  if self and self.options then
+    local done, own = call(self, "options")
+    for _, item in ipairs(done and own or {}) do
+      items[#items + 1] = item
+    end
   end
   if self then
     local own, hidden = slotOf(id), settings.get("hidden")[id]
@@ -218,9 +261,20 @@ local function menuOf(id, anchor, hiddenTabs, pick)
   end
 end
 
+-- A panel's own tabs, and which of them is open.
+local function tabsOf(self)
+  if self and self.tabs then
+    local done, list, front = call(self, "tabs")
+    if done and list then
+      return list, front
+    end
+  end
+  return {}
+end
+
 -- A frame with a row of tabs over one panel: a slot, or the drawer. pick(id) chooses among its panels.
 function panels.host(name, pick, closes)
-  local host = { box = parts.container("sm_" .. name, Geyser, { 0, 0, 10, 10 }) }
+  local host = { ids = {}, box = parts.container("sm_" .. name, Geyser, { 0, 0, 10, 10 }) }
   panels.level = panels.level + 1
   parts.label(host.box, "back", { 0, 0, "100%", "100%" }, "slot")
   local empty = parts.label(host.box, "empty", { 14, 0, "100%-28", "100%" }, "dim")
@@ -228,38 +282,46 @@ function panels.host(name, pick, closes)
   local function pickOwn(tab)
     local self = panels.defs[host.id]
     if self and self.pickTab then
-      self:pickTab(tab)
+      call(self, "pickTab", tab)
       host.tabs()
       ask(host.id)
     end
   end
 
-  local alone = false
-  local top = parts.tabs(host.box, { x = 1, closes = closes, onPick = function(id)
-    (alone and pickOwn or pick)(id)
-  end, onMenu = function(anchor, hiddenTabs)
-    menuOf(host.id, anchor, hiddenTabs, alone and pickOwn or pick)
+  -- Whether the panel has the frame to itself, and whether its own tabs are in the first row then.
+  local alone, ownFirst = false, false
+  local own = parts.tabs(host.box, { id = "own", second = true, x = 1, y = parts.tabHeight, onPick = pickOwn })
+  local top
+  top = parts.tabs(host.box, { x = 1, closes = closes, onPick = function(id)
+    (ownFirst and pickOwn or pick)(id)
+  end, onMenu = function(anchor)
+    local items = top.hiddenItems()
+    for _, item in ipairs(own.hiddenItems()) do
+      items[#items + 1] = item
+    end
+    menuOf(host.id, anchor, items)
   end })
-  local own = parts.tabs(host.box, { id = "own", x = 1, y = parts.tabHeight, onPick = pickOwn })
 
   -- Writes the tabs again, for a new count or a new front tab.
   function host.tabs()
     local self = panels.defs[host.id]
-    local note = self and self.note and self:note() or nil
-    local ownTabs, ownFront
-    if self and self.tabs then
-      ownTabs, ownFront = self:tabs()
+    local done, note = false, nil
+    if self and self.note then
+      done, note = call(self, "note")
     end
-    if alone then
+    note = done and note or nil
+    local ownTabs, ownFront = tabsOf(self)
+    ownFirst = alone and #ownTabs > 0
+    if ownFirst then
       top.set(ownTabs, ownFront, note)
     else
       local list = {}
       for _, id in ipairs(host.ids) do
-        list[#list + 1] = { id = id, title = panels.defs[id].title, badge = panels.defs[id].badge }
+        list[#list + 1] = { id = id, title = panels.defs[id].title, badge = tonumber(panels.defs[id].badge) }
       end
       top.set(list, host.id, note)
     end
-    own.set(not alone and ownTabs or {}, ownFront)
+    own.set(alone and {} or ownTabs, ownFront)
   end
 
   -- ids are the panels to choose from, and id the one to show, or nil for an empty frame.
@@ -283,7 +345,7 @@ function panels.host(name, pick, closes)
   end
 
   function host.hide()
-    host.id = nil
+    host.ids, host.id = {}, nil
     parts.shown(host.box, false)
   end
 
@@ -341,8 +403,9 @@ function panels.arrange()
 end
 
 -- id, title, icon, topics (a list); build(self, box) once; draw(self, topic, ...) with no topic for everything.
--- Optional: options(self) -> menu items; available() -> boolean; tabs(self) -> list, front, with pickTab(self, id);
--- note(self) -> a word for the tab row; news(self, topic, ...) -> true when a hidden panel has something new.
+-- Optional: options(self) -> menu items; available(self) -> boolean; tabs(self) -> list, front, with pickTab(self, id);
+-- note(self) -> a word for the tab row; badge, a number on its tab; news(self, topic, ...), for every event while the
+-- panel is hidden -> true when it has something new.
 function panels.register(def)
   local old = panels.defs[def.id]
   if old and old.box then
@@ -362,18 +425,21 @@ function panels.listen(def)
     bus.on(topic, "panel." .. def.id, function(...)
       if panels.isVisible(def.id) then
         ask(def.id, topic, ...)
-      elseif def.news and not kept(def.id).fresh and def:news(topic, ...) then
-        kept(def.id).fresh = true
-        announce()
+      elseif def.news then
+        local done, new = call(def, "news", topic, ...)
+        if done and new and not kept(def.id).fresh then
+          kept(def.id).fresh = true
+          announce()
+        end
       end
     end)
   end
 end
 
--- The tab row of the frame a panel is in, after a count or a note of it changed.
+-- Writes the tab row that has a panel in it, also behind another tab, after a count or a note of it changed.
 function panels.tabs(id)
   for _, host in pairs(panels.hosts) do
-    if host.id == id then
+    if table.contains(host.ids, id) then
       host.tabs()
     end
   end

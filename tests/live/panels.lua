@@ -35,7 +35,8 @@ panels.register{
   draw = function(self)
     for i, square in ipairs(self.squares) do
       local column, row = (i - 1) % 7, math.floor((i - 1) / 7)
-      parts.place(square, math.floor(self.w / 2) - 160 + column * 50, math.floor((self.h - 34) / 2) - 70 + row * 60, 20, 20)
+      parts.place(square, math.floor(self.w / 2) - 160 + column * 50, math.floor((self.h - 34) / 2) - 70 + row * 60,
+        20, 20)
     end
     parts.write(self.area, "Eidolon", 20)
     local wide = parts.width("Eidolon", 20, "heading")
@@ -58,7 +59,10 @@ listPanel("room", "Room", "room", 34, {
     actions = { { text = "get", tip = "Get the lantern", onClick = nothing } } },
   { key = "coins", icon = "gold", iconToken = "or_tint", text = "a heap of gold coins",
     right = "1,204", onClick = nothing },
-}, { note = function() return "3 here" end, options = function() return { { text = "Show exits", onClick = nothing } } end })
+}, {
+  note = function() return "3 here" end,
+  options = function() return { { text = "Show exits", onClick = nothing } } end,
+})
 listPanel("bag", "Bag", "bag", 34, {
   { key = "a", icon = "shield", text = "a kite shield", right = "worn", onClick = nothing },
   { key = "b", icon = "helmet", text = "a horned helmet", right = "worn", onClick = nothing },
@@ -92,7 +96,8 @@ panels.register{
   end,
   tabs = function(self)
     return { { id = "all", title = "All" }, { id = "guild", title = "Guild" }, { id = "clan", title = "Clan" },
-      { id = "tells", title = "Tells", badge = 2 }, { id = "local", title = "Local" } }, self.tab
+      { id = "tells", title = "Tells", badge = 2 }, { id = "local", title = "Local" },
+      { id = "party", title = "Party", badge = 4 } }, self.tab
   end,
   pickTab = function(self, id) self.tab = id end,
   news = function() return true end,
@@ -111,16 +116,17 @@ panels.register{
       parts.style(number, "mono", nil, "0px 0px 0px 14px")
       parts.write(number, "<b>" .. stat[2] .. "</b>", 17)
     end
-    self.level = parts.gauge(box, { 14, 68, 200, 32 }, { id = "level", token = "or_fill", label = "Level 34 elf ninja" })
+    self.level = parts.gauge(box, { 14, 68, 200, 32 },
+      { id = "level", token = "or_fill", label = "Level 34 elf ninja" })
     self.theme = parts.switch(box, { 14, 118, 240, 28 }, { id = "theme", name = "Theme", value = "auto", options = {
       { id = "auto", text = "Auto" }, { id = "day", text = "Day" }, { id = "night", text = "Night" } } })
     parts.button(box, { 14, 160, 110, 30 }, { text = "Next level", main = true, surface = "field", onClick = function()
       parts.confirm("Drop the brass lantern? Somebody else may pick it up before you come back.", "Drop it", nothing)
     end })
-    parts.button(box, { 134, 160, 110, 30 }, { text = "Quests", icon = "quest", onClick = nothing })
+    parts.button(box, { "100%-124", 160, 110, 30 }, { text = "Quests", icon = "quest", onClick = nothing })
   end,
   draw = function(self)
-    self.level.put(14, 68, self.w - 28, 32)
+    parts.place(self.level, 14, 68, self.w - 28, 32)
     self.level.set(62, 100, "62% to 35")
   end,
 }
@@ -135,11 +141,13 @@ for i, one in ipairs({
   { "Rowena", "elf", "mage", 88, "female" }, { "Orin", "dwarf", "fighter", 61, "male" },
   { "Mira", "tiefling", "healer", 47, "female" }, { "Jord", "half-orc", "necromancer", 40, "male" },
   { "Rina", "human", "druid", 29, "female" }, { "Tam", "hobbit", "adventurer", 3, "male" },
-  { "Bramblefoot the Unreasonably Long Named", "gnome", "thief", 12, "male" }, { "Silas", "illithid", "psionicist", 77, "male" },
+  { "Bramblefoot the Unreasonably Long Named", "gnome", "thief", 12, "male" },
+  { "Silas", "illithid", "psionicist", 77, "male" },
   { "Veda", "aasimar", "priest", 54, "female" }, { "Ulf", "giant", "fighter", 23, "male" },
 }) do
   people[i] = { key = one[1], portrait = parts.portraitPath(one[2], one[5]), text = one[1], last = true,
-    note = string.format("%s %s, level %d", one[2], one[3], one[4]), right = i == 2 and "bank" or nil, onClick = nothing }
+    note = string.format("%s %s, level %d", one[2], one[3], one[4]),
+    right = i == 2 and "bank" or nil, onClick = nothing }
 end
 listPanel("players", "Players", "players", 50, people, { note = function() return #people .. " on" end })
 listPanel("party", "Party", "players", 34, {})

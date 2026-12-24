@@ -16,28 +16,38 @@ function sound.toggle()
   send("media " .. (sound.known == "off" and "on" or "off"))
 end
 
+local function at(name, key)
+  for i, one in ipairs(sound.playing) do
+    if one.name == name and one.key == key then
+      return i
+    end
+  end
+end
+
 local function started(_, name, _, kind, key)
   if kind ~= "sound" and kind ~= "music" then
     return
   end
-  sound.playing[#sound.playing + 1] = { key = key, name = name, type = kind }
+  -- Mudlet says it again when a paused sound goes on.
+  if not at(name, key) then
+    sound.playing[#sound.playing + 1] = { key = key, name = name, type = kind }
+  end
   sound.known = "on"
   bus.emit("sound")
 end
 
 local function finished(_, name, _, _, key)
-  for i, one in ipairs(sound.playing) do
-    if one.name == name and one.key == key then
-      table.remove(sound.playing, i)
-      bus.emit("sound")
-      return
-    end
+  local i = at(name, key)
+  if i then
+    table.remove(sound.playing, i)
+    bus.emit("sound")
   end
 end
 
 local function sent(_, command)
   local turn = tostring(command):lower():match("^%s*media%s+(%a+)%s*$")
-  if turn == "on" or turn == "off" then
+  -- Mudlet tells of a command also when there is no game to hear it.
+  if StickMUD.state.connected and (turn == "on" or turn == "off") then
     know(turn)
   end
 end
@@ -57,12 +67,9 @@ end
 
 function sound.start()
   sound.stop()
+  forget()
   for event, fn in pairs({ sysMediaStarted = started, sysMediaFinished = finished, sysDataSendRequest = sent }) do
     sound.handlers[event] = registerAnonymousEventHandler(event, fn)
   end
-  bus.on("connected", "sound", function()
-    if not StickMUD.state.connected then
-      forget()
-    end
-  end)
+  bus.on("connected", "sound", forget)
 end

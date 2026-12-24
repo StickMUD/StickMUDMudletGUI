@@ -11,14 +11,14 @@ local markHeight, boxWidth, boxHeight, gap, side = 40, 36, 35, 3, 21
 -- The five realms around the player's own: up, right, down, left, middle. The first is the file's unused line.
 local markTokens = { "ink", "fire_fill", "earth_fill", "water_fill", "wind_fill", "spirit_fill" }
 
-local modeWords = { quiet = "Quiet", balanced = "Balanced", full = "Full" }
+rail.modeWords = { quiet = "Quiet", balanced = "Balanced", full = "Full" }
 local nextWords = { quiet = "Balanced", balanced = "Full", full = "Quiet" }
 
 -- The chosen mode when the window has no room for it, in words, or nil.
 function rail.tooSmall()
   local chosen = settings.get("mode")
   if layout.r and layout.r.mode ~= chosen then
-    return string.format("The window is too small for %s.", modeWords[chosen])
+    return string.format("The window is too small for %s.", rail.modeWords[chosen])
   end
 end
 
@@ -70,7 +70,7 @@ end
 local function drawMark()
   local small = rail.tooSmall()
   local chosen = settings.get("mode")
-  parts.tip(rail.spots.mark, string.format("%s layout.%s Click for %s.", modeWords[layout.r.mode],
+  parts.tip(rail.spots.mark, string.format("%s layout.%s Click for %s.", rail.modeWords[layout.r.mode],
     small and " " .. small or "", nextWords[chosen]))
 end
 

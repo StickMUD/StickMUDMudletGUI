@@ -3,7 +3,7 @@ local t = require("harness")
 local root = arg[0]:match("^(.*)[/\\]tests[/\\][^/\\]*$") or "."
 
 local accents = { "or", "fire", "water", "earth", "wind", "spirit" }
-local kinds = { "page", "raised", "sunk", "text", "dim", "heading", "tab", "tab_on", "button", "button_main", "row",
+local kinds = { "page", "raised", "sunk", "text", "dim", "heading", "tab", "tab_on", "tab_line", "button", "button_main", "row",
   "row_link", "mono", "slot", "rail", "strip", "popup", "badge", "spot", "chip", "choice", "choice_on", "tooltip",
   "scroll", "input" }
 
@@ -134,7 +134,7 @@ end)
 
 t.test("fonts by role", function()
   local theme = theme()
-  t.eq(theme.font("text"), "Vollkorn")
+  t.eq(theme.font("text"), "StickMUD")
   t.eq(theme.font("display"), "Grenze Gotisch")
   t.eq(theme.font("mono"), "CommitMono")
 end)

@@ -1,6 +1,8 @@
 local parts = StickMUD.parts
 
 local scrollBar, inset = 12, 12
+-- As in the theme's small boxes, so that a row's words stand on one line with those in its buttons.
+local lower = "3px 0px 0px 0px"
 
 local function plain(html)
   return (html:gsub("<br/?>", ", "):gsub("<[^>]*>", ""):gsub("&nbsp;", " "):gsub("&lt;", "<"):gsub("&gt;", ">")
@@ -18,21 +20,22 @@ end
 function parts.list(parent, options)
   local id = options.id or "list"
   local box = options.box or { 0, 0, "100%", "100%" }
-  local list = { rows = {}, free = {}, size = options.size }
-  local scroll = Geyser.ScrollBox:new({ name = parent.name .. "_" .. id, x = box[1], y = box[2], width = box[3],
+  local list = Geyser.ScrollBox:new({ name = parent.name .. "_" .. id, x = box[1], y = box[2], width = box[3],
     height = box[4] }, parent)
+  list.size = options.size
+  local rows, free, last = {}, {}, nil
+  parts.raisePopup()
   -- Mudlet styles only the scroll boxes that are there when the sheet is set.
   parts.styleScrolls()
-  local empty = parts.label(parent, id .. "_empty", { box[1], box[2], box[3], 60 }, "dim")
+  local empty = parts.label(list, "empty", { 0, 0, "100%", 60 }, "dim")
   parts.style(empty, "dim", nil, "0px " .. inset .. "px")
-  list.box = scroll
   local count = 0
 
   local function make()
     count = count + 1
     local row = { id = "row" .. count, parts = {}, actions = {} }
-    row.base = parts.label(scroll, row.id, { 0, 0, 10, 10 }, "row")
-    row.text = parts.label(scroll, row.id .. "_text", { 0, 0, 10, 10 }, "text")
+    row.base = parts.label(list, row.id, { 0, 0, 10, 10 }, "row")
+    row.text = parts.label(list, row.id .. "_text", { 0, 0, 10, 10 }, "text")
     row.text:enableClickthrough()
     return row
   end
@@ -55,7 +58,7 @@ function parts.list(parent, options)
   local function action(row, i, what, right, y, high, size)
     local label = row.actions[i]
     if not label then
-      label = parts.label(scroll, row.id .. "_action" .. i, { 0, 0, 10, 10 }, "button")
+      label = parts.label(list, row.id .. "_action" .. i, { 0, 0, 10, 10 }, "button")
       row.actions[i] = label
     end
     local tall = math.min(high - 8, math.floor(size * 1.75))
@@ -82,7 +85,7 @@ function parts.list(parent, options)
     if item.portrait then
       local tall = high - 10
       local wide = math.floor(tall * 208 / 232)
-      row.parts.portrait = row.parts.portrait or parts.portrait(scroll, { 0, 0, 10, 10 }, row.id .. "_portrait")
+      row.parts.portrait = row.parts.portrait or parts.portrait(list, { 0, 0, 10, 10 }, row.id .. "_portrait")
       row.parts.portrait.set(item.portrait)
       parts.place(row.parts.portrait, left, y + 5, wide, tall)
       left = left + wide + 10
@@ -91,7 +94,7 @@ function parts.list(parent, options)
       local token = item.iconToken or "dim"
       local icon = row.parts.icon
       if not icon then
-        icon = parts.icon(item.icon, scroll, { 0, 0, 10, 10 }, token, row.id .. "_icon")
+        icon = parts.icon(item.icon, list, { 0, 0, 10, 10 }, token, row.id .. "_icon")
         row.parts.icon = icon
       elseif row.icon ~= item.icon then
         icon.setIcon(item.icon)
@@ -103,25 +106,27 @@ function parts.list(parent, options)
       left = left + side + 9
     end
     for name, part in pairs(row.parts) do
-      parts.shown(part, item[name] ~= nil)
+      parts.shown(part, item[name] ~= nil and item[name] ~= "")
     end
 
+    local value = item.right ~= "" and item.right or nil
     local right = w - inset
     local actions = item.actions or {}
     for i = #actions, 1, -1 do
       right = right - action(row, i, actions[i], right, y, high, size) - 6
     end
     hideRest(row, #actions + 1)
-    if item.right and item.right ~= "" then
-      local wide = parts.width(parts.escape(item.right), size - 1, "mono")
-      row.parts.right = row.parts.right or parts.label(scroll, row.id .. "_right", { 0, 0, 10, 10 }, "mono")
+    if value then
+      local wide = parts.width(parts.escape(value), size - 1, "mono")
+      row.parts.right = row.parts.right or parts.label(list, row.id .. "_right", { 0, 0, 10, 10 }, "mono")
       if not row.parts.right.quiet then
         row.parts.right.quiet = true
         row.parts.right:enableClickthrough()
+        parts.style(row.parts.right, "mono", nil, lower)
       end
       parts.shown(row.parts.right, true)
       parts.place(row.parts.right, right - wide, y, wide, high)
-      parts.write(row.parts.right, parts.escape(item.right), size - 1, "right")
+      parts.write(row.parts.right, parts.escape(value), size - 1, "right")
       right = right - wide - 8
     end
 
@@ -139,7 +144,7 @@ function parts.list(parent, options)
       end
     end
     parts.shown(row.text, true)
-    parts.style(row.text, kind)
+    parts.style(row.text, kind, nil, kind == "text" and not item.html and not item.note and lower or nil)
     parts.place(row.text, left, y, room, high)
     parts.write(row.text, html, big)
     parts.tip(row.base, item.tip or not item.html and html:find("…", 1, true) and whole or nil,
@@ -152,13 +157,14 @@ function parts.list(parent, options)
     end or nil)
   end
 
-  function list.set(rows)
+  function list.set(items)
+    last = items
     local size = list.size or 14
-    local w, h = scroll:get_width(), scroll:get_height()
+    local w, h = list:get_width(), list:get_height()
     local high = math.floor(options.rowHeight * size / 14 + 0.5)
     local headingHigh = math.floor(size * 2.3)
     local total = 0
-    for _, item in ipairs(rows) do
+    for _, item in ipairs(items) do
       total = total + (item.heading and headingHigh or high)
     end
     if total > h then
@@ -166,7 +172,7 @@ function parts.list(parent, options)
     end
 
     local used, y = {}, 0
-    for i, item in ipairs(rows) do
+    for i, item in ipairs(items) do
       local key = item.key or i
       -- Two rows with one key would share their widgets.
       if used[key] then
@@ -174,35 +180,40 @@ function parts.list(parent, options)
       end
       used[key] = item
     end
-    for key, row in pairs(list.rows) do
+    for key, row in pairs(rows) do
       if not used[key] then
         hide(row)
-        list.free[#list.free + 1] = row
-        list.rows[key] = nil
+        free[#free + 1] = row
+        rows[key] = nil
       end
     end
     local seen = {}
-    for i, item in ipairs(rows) do
+    for i, item in ipairs(items) do
       local key = item.key or i
       if seen[key] then
         key = key .. "#" .. i
       end
       seen[key] = true
-      local row = list.rows[key] or table.remove(list.free) or make()
-      list.rows[key] = row
+      local row = rows[key] or table.remove(free) or make()
+      rows[key] = row
       local tall = item.heading and headingHigh or high
       fill(row, item, y, w, tall, size)
       y = y + tall
     end
 
-    local none = #rows == 0 and options.empty ~= nil
+    local none = #items == 0 and options.empty ~= nil
     parts.shown(empty, none)
     if none then
-      local words, lines = parts.wrap(options.empty, scroll:get_width() - 2 * inset, size)
+      local words, lines = parts.wrap(options.empty, w - 2 * inset, size)
       parts.write(empty, words, size)
-      parts.place(empty, box[1], box[2], box[3], math.floor(lines * size * 1.5) + 16)
+      parts.place(empty, 0, 0, "100%", math.floor(lines * size * 1.5) + 16)
     end
-    parts.shown(scroll, #rows > 0)
+  end
+
+  function list.fit()
+    if last then
+      list.set(last)
+    end
   end
 
   return list

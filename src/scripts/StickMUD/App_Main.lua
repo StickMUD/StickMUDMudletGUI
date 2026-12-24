@@ -23,14 +23,18 @@ function app.setMode(mode)
   if not app.running then
     return
   end
+  local before, wasSmall = layout.r and layout.r.mode, rail.tooSmall()
   if mode then
     layout.setMode(mode)
   else
     layout.nextMode()
   end
-  local small = rail.tooSmall()
-  if small then
-    echo("main", "\n" .. small .. "\n")
+  local why = rail.tooSmall()
+  if not why and not mode and wasSmall and layout.r.mode == before then
+    why = string.format("The layout stays %s. %s", rail.modeWords[before], wasSmall)
+  end
+  if why then
+    echo("main", "\n" .. why .. "\n")
   end
 end
 
@@ -131,10 +135,17 @@ function app.stop()
   setProfileStyleSheet("")
 end
 
--- Kept for as long as the package is installed, so running this script again must not add them again.
-for _, id in ipairs(app.lifecycle or {}) do
-  killAnonymousEventHandler(id)
+-- These stay for as long as the package is installed. Running this script again must not add them again, and after
+-- the uninstall another package called StickMUD must not start this one. Mudlet runs the scripts of an update
+-- before it raises sysInstallPackage, so an update has its own by then.
+local function endLifecycle()
+  for _, id in ipairs(app.lifecycle or {}) do
+    killAnonymousEventHandler(id)
+  end
+  app.lifecycle = nil
 end
+
+endLifecycle()
 app.lifecycle = {
   registerAnonymousEventHandler("sysLoadEvent", function() app.start() end),
   registerAnonymousEventHandler("sysInstallPackage", function(_, name)
@@ -145,6 +156,7 @@ app.lifecycle = {
   registerAnonymousEventHandler("sysUninstallPackage", function(_, name)
     if name == "StickMUD" then
       app.stop()
+      endLifecycle()
     end
   end),
 }

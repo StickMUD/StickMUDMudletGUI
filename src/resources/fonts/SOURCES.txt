@@ -1,0 +1,13 @@
+Where the fonts are from. Each is under the SIL Open Font License, in the OFL file beside it.
+
+StickMUD-Regular.ttf, StickMUD-Italic.ttf, StickMUD-Bold.ttf (license: OFL-Vollkorn.txt)
+  Changed from Vollkorn-Regular.ttf, Vollkorn-Italic.ttf and Vollkorn-Bold.ttf of
+  FAlthausen/Vollkorn-Typeface, commit 38ab7a896bd6b163ac7f834ec696d6c68e5dedd6, fonts/ttf/.
+  The digits now show Vollkorn's own lining figures, and the family is called StickMUD.
+  tools/figures.py makes these files from the originals. The drawings are unchanged.
+
+GrenzeGotisch-SemiBold.ttf (license: OFL-GrenzeGotisch.txt)
+  Omnibus-Type/Grenze-Gotisch, commit 7b5eac166bc3b2a519f98b5c124cb7a11670cc7b, fonts/ttf/. Unchanged.
+
+CommitMono-400-Regular.otf, CommitMono-700-Regular.otf (license: OFL-CommitMono.txt)
+  eigilnikolajsen/commit-mono, release v1.143. Unchanged.
