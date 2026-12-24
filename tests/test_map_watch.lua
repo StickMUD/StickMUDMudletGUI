@@ -391,6 +391,7 @@ t.test("while a video plays a click shows the map, and Watch stays until the end
   m.play(clip)
   m.advance(1)
   t.eq(front(), "map", "a repeat does not take the map away again")
+  t.ok(not visible(m, key), "Mudlet showed the label for it")
   m.click("sm_sideTop_tab_watch")
   m.advance(0)
   t.ok(visible(m, key) and not visible(m, "sm_map"))

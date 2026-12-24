@@ -1,0 +1,29 @@
+# The game asks for the same video again while the player looks at the map. Needs the files of video.txt.
+do uninstallPackage("generic_mapper")
+lua rooms.lua
+lua events.lua
+gmcp Room.Info {"num": 111, "name": "Myth Street", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+gmcp Client.Media.Play {"name": "clip20.mp4", "type": "video", "volume": 40, "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
+wait 2
+click sm_panel_watch_back
+wait 1
+gmcp Client.Media.Play {"name": "clip20.mp4", "type": "video", "volume": 40, "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
+wait 1
+shot same
+do return mediaLog()
+gmcp Client.Media.Play {"name": "clip20.mp4", "type": "video", "volume": 20, "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
+wait 1
+shot volume
+do return mediaLog()
+gmcp Client.Media.Play {"name": "clip20.mp4", "type": "video", "continue": "false", "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
+wait 1
+shot over
+do return mediaLog()
+gmcp Client.Media.Play {"name": "clip5.mp4", "type": "video", "volume": 20, "loops": "2", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
+wait 1
+click sm_panel_watch_back
+wait 6
+shot loop
+do return mediaLog()
+wait 5
+do return mediaLog()

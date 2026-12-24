@@ -14,6 +14,7 @@ there was a Lua error. Only for macOS, as it uses `screencapture`.
 | `mapwindow.txt` | the map open in Mudlet's own window at the start |
 | `video.txt` | a video from start to end, and what can happen during it |
 | `videodrop.txt` | the connection drops during a video |
+| `again.txt` | the same video asked for again, and one that repeats, while the player looks at the map |
 | `moments.txt` | the banners |
 | `stage2.txt` | what a script can do with a video: pause, go on, volume, stop |
 

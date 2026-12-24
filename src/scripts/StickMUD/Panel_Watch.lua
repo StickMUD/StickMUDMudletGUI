@@ -118,6 +118,10 @@ local function started(_, name, _, kind, forKey)
   end
   stay()
   if watch.name == name then
+    -- Mudlet shows the label when the game starts the same video over, and Geyser does not know.
+    if watch.label.hidden then
+      hideWindow(key)
+    end
     return
   end
   if not watch.name then
