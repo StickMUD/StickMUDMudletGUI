@@ -1,6 +1,5 @@
 # Character: nothing known, a mage, a lowered stat, conditions, the incentive, everything damaged, long words, large text, a new hobbit, all the experience for a level that the vitals do not know of yet. For 1440x900 and 1000x700.
 text The obvious exits are north, east, south, west.
-lua panels.lua
 do StickMUD.layout.setMode("full")
 do if not StickMUD.panels.isVisible("character") then StickMUD.panels.open("character") end
 wait 1

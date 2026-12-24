@@ -1,6 +1,5 @@
 # Skills: nothing known, the tree closed and open, gains, guild help, a page with tables, a very long one, large text, 300 skills. For 1440x900 and 1000x700.
 text The obvious exits are north, east, south, west.
-lua panels.lua
 do StickMUD.layout.setMode("full")
 do if not StickMUD.panels.isVisible("skills") then StickMUD.panels.open("skills") end
 wait 1

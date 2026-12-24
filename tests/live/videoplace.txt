@@ -1,6 +1,5 @@
 # A video that is on screen while its place goes and comes back. Needs the files of video.txt.
 do uninstallPackage("generic_mapper")
-lua panels.lua
 lua rooms.lua
 lua events.lua
 gmcp Room.Info {"num": 111, "name": "Myth Street", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}

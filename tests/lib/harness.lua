@@ -295,6 +295,7 @@ local function newWorld(options)
     mapperButton = "default", toolbarMap = false, keyboard = "main", autoClear = options.autoClear == true,
     separator = options.separator or ";;", showSentText = options.showSentText or "script", printed = {},
     mapColors = { ground = { 0, 0, 0, 255 }, lines = { 192, 192, 192 } }, rooms = {},
+    ink = options.ink or { 192, 192, 192 }, gameLines = options.gameLines or { true },
   }
   for _, font in ipairs(options.fonts or { "Bitstream Vera Sans Mono" }) do
     world.fonts[font] = true
@@ -311,7 +312,8 @@ function t.mudlet(options)
   options = options or {}
   for name in pairs(options) do
     if not ({ width = 1, height = 1, bg = 1, charWidth = 1, dpi = 1, files = 1, os = 1, fonts = 1,
-      connected = 1, autoClear = 1, separator = 1, showSentText = 1, mapper = 1 })[name] then
+      connected = 1, autoClear = 1, separator = 1, showSentText = 1, mapper = 1,
+      ink = 1, gameLines = 1 })[name] then
       error("t.mudlet: there is no option '" .. tostring(name) .. "'", 2)
     end
   end
@@ -587,6 +589,16 @@ function t.mudlet(options)
   -- What is on the game's own window: colors, font, wrap and text.
   function m.main()
     return look(world.widgets.main)
+  end
+
+  -- The profile's text color, as set in Mudlet's settings.
+  function m.setInk(...)
+    world.ink = { ... }
+  end
+
+  -- What the package has left marked in the game's window, and where it has left the cursor: nil for the end.
+  function m.marks()
+    return world.marks()
   end
 
   function m.borders()

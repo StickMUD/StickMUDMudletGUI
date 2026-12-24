@@ -139,6 +139,17 @@ function panels.refresh(id)
   end
 end
 
+-- For words that grow old, such as "2 min ago". It ends when the panel is put away.
+function panels.refreshIn(id, seconds)
+  local due = timers.now() + seconds
+  timers.every("panel." .. id, function()
+    if timers.now() >= due then
+      timers.stop("panel." .. id)
+      panels.refresh(id)
+    end
+  end)
+end
+
 -- ---- Places ---------------------------------------------------------------------------------------------------
 
 -- A guest comes and goes by itself, as a video does. So its turn at the front is never saved, and it has no "Hide".
@@ -147,9 +158,13 @@ local function isGuest(id)
 end
 panels.isGuest = isGuest
 
+-- The rail always has these.
+local always = { settings = true, sound = true, support = true }
+
 local function isHidden(id)
-  return not isGuest(id) and settings.get("hidden")[id] == true
+  return not isGuest(id) and not always[id] and settings.get("hidden")[id] == true
 end
+panels.isHidden = isHidden
 
 -- The panels of a slot that a player can see there, in their order.
 local function inSlot(slot)
@@ -372,7 +387,8 @@ function panels.host(name, pick, closes)
     local second = hasOwn and not alone
     parts.shown(empty, id == nil)
     if not id then
-      parts.write(empty, (parts.wrap("No panel is here. Any panel's menu can move it here.", r.w - 28)), 14)
+      parts.write(empty, (parts.wrap("No panel is here. Settings shows a hidden one, and a panel's menu can move it here.",
+        r.w - 28)), 14)
     end
     host.tabs()
     if self then

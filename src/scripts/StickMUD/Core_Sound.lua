@@ -13,7 +13,8 @@ end
 
 -- What it sends comes by sent() below, like the same command from the player.
 function sound.toggle()
-  StickMUD.typing.press("media " .. (sound.known == "off" and "on" or "off"), true)
+  local turn = sound.known == "off" and "on" or "off"
+  StickMUD.typing.choose("media " .. turn, "all sound", "Turned " .. turn)
 end
 
 local function at(name, key)

@@ -1,0 +1,65 @@
+# Settings: each page, a panel turned off and on, the reset, every accent, the game's window matched and given back, narrow and large. For 1440x900 and 1000x700, day and night.
+text The obvious exits are north, east, south, west.
+gmcp Char.Name {"name": "Rowena", "fullname": "Rowena"}
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "elf", "gender": "female", "level": 60, "class": "mage", "align": "Good", "xp": 900000000, "nl": 2050000}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 2050000, "enemy": "None", "enemyhealth": "0"}
+gmcp Comm.Channel.List [{"command": "auction", "caption": "Auction notices (listen only)", "name": "auction"}, {"command": "broadcast", "caption": "StickMUD Broadcast channel (listen only, always on)", "name": "broadcast"}, {"command": "chat", "caption": "Chat channel", "name": "chat"}, {"command": "event", "caption": "Event notices (listen only)", "name": "event"}, {"command": "info", "caption": "Information notices (listen only)", "name": "info"}, {"command": "mage", "caption": "Mage guild channel", "name": "mage"}, {"command": "mort", "caption": "Mortal channel", "name": "mort"}, {"command": "newbie", "caption": "Newbie channel", "name": "newbie"}, {"command": "sea", "caption": "Sailors' channel", "name": "sea"}]
+do StickMUD.panels.open("settings")
+wait 1
+shot layout
+lua labels.lua
+do return { getBackgroundColor("main") }
+click sm_panel_settings_layout_page_match_switch_on
+wait 1
+text This line came after the switch.
+wait 1
+shot matched
+do return { "matched", { getBackgroundColor("main") }, StickMUD.settings.get("gameColors"), StickMUD.theme.mode }
+do StickMUD.settings.set("theme", StickMUD.theme.mode == "day" and "night" or "day")
+wait 1
+shot othertheme
+lua labels.lua
+do return { "the other theme", { getBackgroundColor("main") }, StickMUD.match.faint }
+do StickMUD.settings.set("theme", "auto")
+wait 1
+do return { "auto again", { getBackgroundColor("main") }, StickMUD.theme.mode }
+click sm_panel_settings_layout_page_match_switch_off
+do return { "given back", { getBackgroundColor("main") }, StickMUD.settings.get("gameColors") or "forgotten" }
+do for _, id in ipairs({ "map", "help" }) do liveClick("sm_panel_settings_layout_page_panel_" .. id .. "_switch_hide") end
+wait 1
+shot hidden
+do return { StickMUD.panels.front("sideTop"), StickMUD.settings.get("hidden") }
+click sm_panel_settings_layout_page_reset
+wait 1
+shot reset
+lua labels.lua
+click sm_popup_yes
+wait 1
+do return { StickMUD.panels.front("sideTop"), StickMUD.settings.get("hidden") }
+click sm_drawer_own_tab_channels
+wait 1
+click sm_panel_settings_channels_page_newbie_off
+wait 1
+shot channels
+lua labels.lua
+do return Geyser.windowList.sm_drawer.windowList.sm_drawer_note.html
+click sm_drawer_own_tab_sound
+wait 1
+shot sound
+lua labels.lua
+do StickMUD.panels.defs.settings:pickTab("about"); StickMUD.panels.refresh("settings")
+wait 1
+shot about
+lua labels.lua
+do StickMUD.settings.set("textSize", { settings = 20 }); StickMUD.settings.set("width", "narrow")
+wait 1
+shot aboutlarge
+lua labels.lua
+do StickMUD.panels.defs.settings:pickTab("layout"); StickMUD.panels.refresh("settings")
+wait 1
+shot layoutlarge
+lua labels.lua
+do StickMUD.panels.defs.settings:pickTab("channels"); StickMUD.panels.refresh("settings")
+wait 1
+shot channelslarge
+lua labels.lua

@@ -1,6 +1,5 @@
 # Players: nobody known yet, 14 with staff, idle ones and player killers, the filter, nobody found, large text, 100 players and how long a refresh takes. For 1440x900 and 1000x700.
 text The obvious exits are north, east, south, west.
-lua panels.lua
 gmcp Char.Name {"name": "Rowena", "fullname": "Rowena"}
 gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "elf", "gender": "female", "level": 60, "class": "mage", "title": "the Weaver of Storms", "align": "Good", "xp": 900000000, "nl": 2050000, "qp": 412, "gold": 1204, "bank": 35000, "session_rooms": 124, "dead": "No", "hunger": "No", "incentive_eligible": "No"}
 gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 2050000, "enemy": "None", "enemyhealth": "0"}

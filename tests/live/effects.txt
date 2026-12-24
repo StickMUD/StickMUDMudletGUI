@@ -1,6 +1,5 @@
 # Effects: nothing known, none, one of each kind, an ability again, one that somebody else used, a long cure, 40 that count down, large text. For 1440x900 and 1000x700.
 text The obvious exits are north, east, south, west.
-lua panels.lua
 do StickMUD.layout.setMode("full")
 do if not StickMUD.panels.isVisible("effects") then StickMUD.panels.open("effects") end
 wait 1

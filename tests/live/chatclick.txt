@@ -5,7 +5,6 @@ gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
 gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja"}
 gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
 gmcp Comm.Channel.List [{"name": "newbie", "caption": "Newbie channel", "command": "newbie"}, {"name": "chat", "caption": "Chat channel", "command": "chat"}, {"name": "ninja", "caption": "Ninja guild channel", "command": "ninja"}, {"name": "info", "caption": "Information channel (listen only)", "command": "info"}]
-lua panels.lua
 do if not StickMUD.panels.isVisible("chat") then StickMUD.panels.open("chat") end
 wait 1
 gmcp Comm.Channel.Text {"channel": "info", "talker": "jord", "text": "[Info]: Jord enters StickMUD."}

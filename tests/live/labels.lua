@@ -52,7 +52,8 @@ local function report(id, inside, boxes)
 end
 
 local places = {}
-for _, id in ipairs({ "character", "effects", "skills", "players", "party", "events" }) do
+for _, id in ipairs({ "character", "effects", "skills", "players", "party", "events", "help", "sound",
+  "support", "settings" }) do
   if StickMUD.panels.isVisible(id) then
     places[#places + 1] = { id, StickMUD.panels.defs[id].box }
   end

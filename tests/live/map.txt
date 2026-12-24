@@ -7,7 +7,6 @@ wait 2
 gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
 gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja"}
 gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
-lua panels.lua
 wait 1
 shot nomap
 lua rooms.lua

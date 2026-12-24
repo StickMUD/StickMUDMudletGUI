@@ -3,7 +3,6 @@
 do uninstallPackage("generic_mapper")
 gui StickMUD
 wait 1
-lua panels.lua
 lua rooms.lua
 gmcp Room.Info {"num": 111, "name": "Myth Street", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
 lua events.lua

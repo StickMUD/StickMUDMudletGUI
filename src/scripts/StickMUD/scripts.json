@@ -32,6 +32,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Core Match"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core Typing"
     },
     {
@@ -68,6 +73,11 @@
            "isActive": "yes",
            "isFolder": "no",
            "name": "Parts Page"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts Form"
     },
     {
            "isActive": "yes",
@@ -158,6 +168,26 @@
            "isActive": "yes",
            "isFolder": "no",
            "name": "Panel Events"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Help"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Sound"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Support"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Settings"
     },
     {
            "isActive": "yes",

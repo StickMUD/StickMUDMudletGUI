@@ -1,0 +1,39 @@
+# Help: before the list, the 13 categories, one open, the filter, nothing found, every page at once and how long that takes, large text. For 1440x900 and 1000x700.
+do StickMUD.panels.open("help")
+wait 1
+shot none
+lua labels.lua
+text The obvious exits are north, east, south, west.
+gmcp Char.Name {"name": "Rowena", "fullname": "Rowena"}
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "elf", "gender": "female", "level": 60, "class": "mage", "align": "Good", "xp": 900000000, "nl": 2050000}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 2050000, "enemy": "None", "enemyhealth": "0"}
+gmcp Char.Help.List {"basic": ["accessibility", "alias", "area", "areas", "auto_size", "brief", "close", "columns", "command", "compact", "cook", "discharge", "donate", "drink", "drop", "eat", "emoji", "examine", "exits", "extinguish", "fix", "fold", "gag", "get", "give", "help", "hold", "keep", "keep_alive", "levels", "light", "link", "logout", "look", "loot", "nearby", "open", "party", "path", "put", "quit", "read", "recite", "reconnect", "rehash", "remember", "remove", "rest", "room", "rooms", "rows", "screen_reader", "settings", "show", "si", "sit", "socials", "sort", "stand", "swap", "take", "terminal", "time", "timezone", "travel", "unkeep", "unlight", "unlink", "unwear", "verbose", "wear", "weather", "yes"], "character": ["abilities", "accounts", "advance", "allow_summon", "auto_gold", "auto_loot", "auto_open", "balance", "cash", "characters", "clothes", "coins", "colors", "conditions", "desc", "disguise", "email", "eq", "equipment", "exchange_points", "experience_rates", "eye_color", "find", "gold", "hair_color", "hair_length", "hint", "inventory", "level", "lich", "liege", "locate", "map", "memory", "messages", "money", "mysites", "next_level", "password", "pet_messages", "pretitle", "prompt", "regchar", "save", "sc", "score", "session", "set", "sheet", "skills", "skin_color", "start_here", "stats", "title", "training", "transactions", "weigh"], "combat": ["attack", "best", "brave", "cast", "check", "consider", "counter", "dequeue", "dispel", "end", "evoke", "exclude", "execute", "fatigue_points", "flee", "hit_points", "initiate", "invoke", "kill", "manifest", "monster_kills", "negate", "opk", "perform", "player_kills", "queue", "report", "reporter", "show_rounds", "spell_points", "target", "unwield", "use", "wield", "wimpy"], "communication": ["allow", "ask", "away", "bug", "channel", "chat", "clan", "emote", "finger", "friends", "guild", "history", "idea", "idle", "ignore", "info", "markdown", "media", "members", "mort", "newbie", "news", "ping", "racial_say", "reply", "say", "say_to", "shout", "speak", "talk", "tell", "toggle", "typo", "whisper", "who", "yell"], "deities": ["baptize", "boccob", "caine", "ellayrin", "faith", "praise", "pray", "renounce", "seth", "worship"], "development": ["gmcp", "gmcp_char", "gmcp_char_effects", "gmcp_char_items", "gmcp_client", "gmcp_comm", "gmcp_core", "gmcp_events", "gmcp_game", "gmcp_room", "gmcp_vocabulary", "mudauth", "mudrelay"], "game": ["conv", "date", "gui", "lagometer", "nop", "timer", "uptime", "vocabulary"], "guilds": ["bards", "demote", "druids", "fighters", "ghelp", "healers", "mages", "necromancers", "ninjas", "nominate", "officers", "pose", "priests", "promote", "psionicists", "refresh_guild", "resign_guild", "score_guild", "thieves", "top"], "policies": ["multiple-char", "raiding", "reimbursement", "rules"], "races": ["aasimar", "dark_elf", "deep_gnome", "devour", "duergar", "dwarf", "elf", "firbolg", "giant", "gnoll", "gnome", "goblin", "half-elf", "half-ogre", "half-orc", "hobbit", "hobgoblin", "human", "illithid", "ogre", "orc", "race_stats", "race_vitals", "sacrifice", "stomp", "tiefling", "troll"], "tips and tricks": ["autotargeting", "commands", "fishingguide", "new", "quicktyper", "scores", "targeting"], "training": ["bait", "fish", "fishing", "fishing_log", "fishing_top", "melee", "reel", "sharpen"], "topics": ["admin", "alignment", "armour", "banks", "castles", "clans", "clients", "coder", "credit", "disease", "donations", "eldest", "enchant", "events", "fatigue", "global_system", "guilds", "hunger", "lag", "months", "moons", "movement", "play_game", "quests", "races", "ranks", "reboot", "regexp", "six_stats", "sound", "thirst", "timezones", "vampirism", "weapon"]}
+wait 1
+shot closed
+lua labels.lua
+do return liveRow("help", "Combat")
+wait 1
+shot open
+lua labels.lua
+do StickMUD.panels.defs.help.input:print("heal")
+wait 2
+shot filtered
+lua labels.lua
+do StickMUD.panels.defs.help.input:print("zzz <b>nothing</b>")
+wait 2
+shot nothing
+lua labels.lua
+do local help = StickMUD.panels.defs.help; for _, group in ipairs(StickMUD.state.help) do help.open[group.category] = true end; local began = getEpoch(); help.filter = ""; help:draw(); local first = getEpoch() - began; began = getEpoch(); help:draw(); return { "seconds for all pages, first and again", first, getEpoch() - began }
+gmcp Char.Guild.Help.List {"abilities": ["melee", "wildshape"]}
+do StickMUD.panels.defs.help.input:print("say_to")
+wait 2
+do return liveRow("help", "Say to")
+do StickMUD.panels.defs.help.input:print("melee")
+wait 2
+do return liveRow("help", "Melee")
+click sm_panel_help_clear
+do StickMUD.panels.defs.help.open = {}
+do StickMUD.settings.set("textSize", { help = 20 })
+wait 1
+shot large
+lua labels.lua

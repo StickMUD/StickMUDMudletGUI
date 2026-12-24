@@ -1,6 +1,5 @@
 # Bag: before the login, before the first list, empty, full, a container open, the questions, 60 things. For 1440x900 and 1000x700.
 text The obvious exits are north, east, south, west.
-lua panels.lua
 do if not StickMUD.panels.isVisible("bag") then StickMUD.panels.open("bag") end
 wait 1
 shot unknown

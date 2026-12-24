@@ -12,7 +12,6 @@ wait 1
 gmcp Room.Info {"num": 113, "name": "Myth Street 113", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
 wait 1
 shot pressed
-lua panels.lua
 do StickMUD.panels.show("room"); return { StickMUD.panels.front("sideTop") }
 wait 1
 press 602 54

@@ -85,7 +85,7 @@ function rail.draw()
   local function wanted(ids)
     local list = {}
     for _, id in ipairs(ids) do
-      if id == "sound" or panels.there(id) then
+      if id == "sound" or panels.there(id) and not panels.isHidden(id) then
         list[#list + 1] = id
         if not rail.spots[id] then
           local spot = makeIcon(id, id == "sound" and "sound" or panels.defs[id].icon, "dim")

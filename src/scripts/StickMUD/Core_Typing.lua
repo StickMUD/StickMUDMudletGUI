@@ -1,6 +1,6 @@
 StickMUD.typing = StickMUD.typing or {}
 
-local timers, typing = StickMUD.timers, StickMUD.typing
+local bus, timers, typing = StickMUD.bus, StickMUD.timers, StickMUD.typing
 
 -- Mudlet leaves a command on the command line after it was sent, selected, and tells no script so. The line is watched
 -- until it changes, or the same words typed once more would pass for the ones that were sent.
@@ -100,17 +100,46 @@ function typing.send(command, show)
   end
 end
 
--- What a click on a button does with its command.
+-- What a click on a button does with its command. True when it was sent.
 function typing.press(command, show)
   local problem = typing.send(command, show)
   if problem then
     echo("main", "\n" .. problem .. "\n")
   end
+  return problem == nil
+end
+
+-- For what the game does not tell the state of: remembers which button was pressed last, by what it is about. The word
+-- says what the press asked for, such as "Muted".
+function typing.choose(command, about, word)
+  if typing.press(command, true) and StickMUD.state.connected then
+    typing.last = command
+    if about then
+      typing.chosen[about] = { word = word, at = timers.now() }
+    end
+    bus.emit("chosen")
+  end
+end
+
+-- "Muted just now", or nil before the first press.
+function typing.said(about)
+  local press = typing.chosen[about]
+  if press then
+    local minutes = math.floor((timers.now() - press.at) / 60)
+    return press.word .. (minutes < 1 and " just now" or minutes < 60 and string.format(" %d min ago", minutes)
+      or " over an hour ago")
+  end
+end
+
+local function forget()
+  typing.last, typing.chosen = nil, {}
+  bus.emit("chosen")
 end
 
 function typing.start()
   typing.stop()
   typing.handler = registerAnonymousEventHandler("sysDataSendRequest", sending)
+  bus.on("connected", "typing", forget)
 end
 
 function typing.stop()
@@ -118,5 +147,7 @@ function typing.stop()
     killAnonymousEventHandler(typing.handler)
   end
   timers.stop("typing")
+  bus.off("typing")
+  forget()
   typing.handler, typing.sent, typing.line, typing.put = nil, nil, nil, nil
 end

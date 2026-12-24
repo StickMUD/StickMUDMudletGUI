@@ -293,7 +293,7 @@ end)
 t.test("a panel that is not there is left out, and so is one that is not available", function()
   local m = window({}, function(made)
     made.players.available = function() return false end
-    StickMUD.panels.defs.party, StickMUD.panels.defs.events = nil, nil
+    StickMUD.panels.defs.party, StickMUD.panels.defs.events, StickMUD.panels.defs.help = nil, nil, nil
   end)
   t.ok(visible(m, "sm_sideTop_tab_map"))
   t.ok(not m.widget("sm_sideTop_tab_watch"))
@@ -616,7 +616,7 @@ t.test("every rail icon has a tooltip and the same accessible name", function()
       t.eq(widget.accessibleName, widget.tooltip, widget.name)
     end
   end
-  t.eq(seen, 11)
+  t.eq(seen, 14)
   t.has(m.widget("sm_rail_map").tooltip, "Map")
 end)
 
@@ -703,7 +703,7 @@ t.test("the speaker turns all sound off and on", function()
 end)
 
 t.test("the speaker does not promise a panel that is not there", function()
-  local m = window()
+  local m = window({}, function() StickMUD.panels.defs.sound = nil end)
   t.eq(m.widget("sm_rail_sound").tooltip, "Turn sound off.")
   m.click("sm_rail_sound", "RightButton")
   t.eq(m.sent, {})
@@ -733,7 +733,7 @@ t.test("what the speaker says offline is forgotten, because the game never heard
   StickMUD.sound.known = "off"
   m.connect()
   t.eq(StickMUD.sound.known, nil)
-  t.eq(m.widget("sm_rail_sound").tooltip, "Turn sound off.")
+  t.eq(m.widget("sm_rail_sound").tooltip, "Turn sound off. Right-click for more.")
 end)
 
 t.test("a sound is in the list once, and none is after a new start", function()
@@ -761,7 +761,7 @@ t.test("the speaker hears what the player or an alias sends", function()
   m.disconnect()
   t.eq(StickMUD.sound.known, nil)
   t.eq(StickMUD.sound.playing, {})
-  t.eq(m.widget("sm_rail_sound").tooltip, "Turn sound off.")
+  t.eq(m.widget("sm_rail_sound").tooltip, "Turn sound off. Right-click for more.")
 end)
 
 -- ---- The strip ----------------------------------------------------------------------------------------------
@@ -997,14 +997,16 @@ t.test("a panel's menu moves it, hides it and sizes its text", function()
   t.eq(StickMUD.settings.get("hidden"), { room = true })
   t.eq(StickMUD.panels.front("sideBottom"), "chat")
   t.ok(not visible(m, "sm_panel_room"))
-  -- The rail still opens it, and its menu there puts it back.
-  m.click("sm_rail_room")
+  t.ok(not visible(m, "sm_rail_room") and not visible(m, "sm_rail_room_icon"))
+  -- What opens it all the same, such as Mudlet's own Map button does for the map, shows it as a drawer.
+  StickMUD.panels.open("room")
+  m.advance(0)
   t.eq(StickMUD.drawer.id, "room")
   m.click("sm_drawer_menu")
   m.click(select(2, menu(m))["Put back"])
   m.advance(0)
   t.eq(StickMUD.panels.front("sideBottom"), "room")
-  t.ok(not visible(m, "sm_drawer"))
+  t.ok(not visible(m, "sm_drawer") and visible(m, "sm_rail_room"))
 end)
 
 t.test("a popup closes on Escape, on a click outside it, and when the window changes", function()

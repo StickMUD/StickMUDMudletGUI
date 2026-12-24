@@ -2,7 +2,7 @@ StickMUD.app = StickMUD.app or { handlers = {}, commands = {} }
 
 local app = StickMUD.app
 local bus, chat, drawer, layout, map = StickMUD.bus, StickMUD.chat, StickMUD.drawer, StickMUD.layout, StickMUD.map
-local moments, panels = StickMUD.moments, StickMUD.panels
+local match, moments, panels = StickMUD.match, StickMUD.moments, StickMUD.panels
 local parts, rail, settings, sound, state, strip = StickMUD.parts, StickMUD.rail, StickMUD.settings, StickMUD.sound,
   StickMUD.state, StickMUD.strip
 local theme, timers, typing, watch = StickMUD.theme, StickMUD.timers, StickMUD.typing, StickMUD.watch
@@ -14,9 +14,10 @@ local modes = { { "quiet", "Quiet layout" }, { "balanced", "Balanced layout" }, 
 local function chooseTheme()
   local accent = settings.get("accent")
   theme.set{
-    mode = theme.resolve(settings.get("theme"), { getBackgroundColor("main") }),
+    mode = theme.resolve(settings.get("theme"), match.own()),
     accent = accent == "auto" and (state.room.realm or "or") or accent,
   }
+  match.apply()
 end
 
 -- With no mode it takes the next one. The mark, the alias and Mudlet's menu all end here.
@@ -77,7 +78,7 @@ function app.start(afterReset)
   end)
   bus.on("room", "app", chooseTheme)
   bus.on("settings", "app", function(key)
-    if key == "theme" or key == "accent" then
+    if key == "theme" or key == "accent" or key == "matchGame" then
       chooseTheme()
     end
   end)
@@ -140,6 +141,7 @@ function app.stop()
   sound.stop()
   state.stop()
   layout.stop()
+  match.stop()
   settings.flush()
   deleteWidgets()
   setProfileStyleSheet("")

@@ -649,7 +649,64 @@ return function(world)
   end
 
   function api.getLineCount(name)
+    if name == "main" then
+      return math.max(#world.gameLines - 1, 0)
+    end
     return lastRow(need("getLineCount", name, "miniconsole"))
+  end
+
+  -- Of the main window's text the GUI asks only for the color of a line's first letter. gameLines says for each line
+  -- whether that is the profile's text color. What is marked is a line, or nothing.
+  local marked, cursor
+
+  function api.moveCursor(name, x, line)
+    need("moveCursor", name, "main")
+    if x ~= 0 or line < 0 or line >= #world.gameLines then
+      return false
+    end
+    cursor = line
+    return true
+  end
+
+  function api.moveCursorEnd(name)
+    need("moveCursorEnd", name, "main")
+    cursor = nil
+  end
+
+  function api.selectSection(name, from, count)
+    need("selectSection", name, "main")
+    if from ~= 0 or count ~= 1 then
+      complain("selectSection: the stand-in marks only the first letter")
+    end
+    marked = cursor
+    return marked ~= nil
+  end
+
+  function api.deselect(name)
+    need("deselect", name, "main")
+    marked = nil
+    return true
+  end
+
+  function api.isAnsiFgColor(color)
+    if color ~= 0 then
+      complain("isAnsiFgColor: the stand-in knows only 0, the profile's text color")
+    elseif not marked then
+      return nil, "current selection invalid in window 'main'"
+    end
+    return world.gameLines[marked + 1]
+  end
+
+  -- Nothing at all without a selection.
+  function api.getFgColor(name)
+    need("getFgColor", name, "main")
+    if marked then
+      return unpack(world.gameLines[marked + 1] and world.ink or { 255, 0, 0 })
+    end
+  end
+
+  function world.marks()
+    return marked, cursor
   end
 
   -- The row below the last one in view. At the end, where new text is followed, it is the last row there is.
