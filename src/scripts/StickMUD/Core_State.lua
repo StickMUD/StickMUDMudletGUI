@@ -330,6 +330,12 @@ on["Room.Info"] = function(body)
     end
   end
   table.sort(room.exits, byCompass)
+  -- To a character who cannot see, the game sends no list of the new room's items.
+  if state.room.name and not same(state.room, room) then
+    local items = copy(state.items)
+    items.room = {}
+    publish("items", items)
+  end
   publish("room", room)
 end
 

@@ -296,7 +296,7 @@ t.test("a panel that is not there is left out, and so is one that is not availab
   end)
   t.ok(visible(m, "sm_sideTop_tab_map"))
   t.ok(not m.widget("sm_sideTop_tab_watch"))
-  t.ok(not m.widget("sm_rail_bag"))
+  t.ok(not m.widget("sm_rail_skills"))
   t.ok(not visible(m, "sm_rail_players"))
   mode(m, "full")
   t.eq(StickMUD.panels.front("secondBottom"), nil)
@@ -579,7 +579,7 @@ t.test("every rail icon has a tooltip and the same accessible name", function()
       t.eq(widget.accessibleName, widget.tooltip, widget.name)
     end
   end
-  t.eq(seen, 7)
+  t.eq(seen, 8)
   t.has(m.widget("sm_rail_map").tooltip, "Map")
 end)
 

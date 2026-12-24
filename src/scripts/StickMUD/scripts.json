@@ -62,6 +62,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Parts Things"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core Sound"
     },
     {
@@ -98,6 +103,16 @@
            "isActive": "yes",
            "isFolder": "no",
            "name": "Panel Watch"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Room"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Bag"
     },
     {
            "isActive": "yes",

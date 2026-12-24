@@ -18,7 +18,8 @@ end
 
 -- options: rowHeight, empty (words for no rows), id, box ({ x, y, w, h }), size (of the text, in pixels).
 -- A row: key, text and note (plain; the note is a second line), or html instead of both, right (plain), icon,
--- iconToken, portrait (a path), tip, name, onClick, onMenu (right-click), actions, heading, last (no line below).
+-- iconToken, portrait (a path), tip, name, onClick, onMenu (right-click), actions, heading, last (no line below), dim,
+-- indent (in steps as wide as an icon).
 -- An action: text, tip, onClick.
 function parts.list(parent, options)
   local id = options.id or "list"
@@ -83,7 +84,8 @@ function parts.list(parent, options)
     parts.place(row.base, 0, y, w, high)
     parts.style(row.base, item.last and (link and "spot" or "text") or link and "row_link" or "row")
 
-    local left = inset
+    local side = math.floor(size * 1.3)
+    local left = inset + (item.indent or 0) * (side + 9)
     if item.portrait then
       local tall = high - 10
       local wide = math.floor(tall * 208 / 232)
@@ -103,7 +105,6 @@ function parts.list(parent, options)
       end
       row.icon = item.icon
       icon.setToken(token)
-      local side = math.floor(size * 1.3)
       parts.place(icon, left, y + math.floor((high - side) / 2), side, side)
       left = left + side + 9
     end
@@ -133,7 +134,7 @@ function parts.list(parent, options)
     end
 
     local room = math.max(right - left, 0)
-    local kind = item.heading and "heading" or "text"
+    local kind = item.heading and "heading" or item.dim and "dim" or "text"
     local big = item.heading and math.floor(size * 1.35) or size
     local html, whole = item.html, item.html and plain(item.html)
     if not html then
@@ -146,7 +147,7 @@ function parts.list(parent, options)
       end
     end
     parts.shown(row.text, true)
-    parts.style(row.text, kind, nil, kind == "text" and not item.html and not item.note and lower or nil)
+    parts.style(row.text, kind, nil, not item.heading and not item.html and not item.note and lower or nil)
     parts.place(row.text, left, y, room, high)
     parts.write(row.text, html, big)
     parts.tip(row.base, item.tip or not item.html and html:find("…", 1, true) and whole or nil,

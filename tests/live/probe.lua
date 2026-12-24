@@ -59,6 +59,28 @@ function liveClick(name)
   return name
 end
 
+-- Clicks an action of a row in a panel's list, by the words of both, or the row itself without an action.
+function liveRow(panel, words, action)
+  local list = StickMUD.panels.defs[panel].list
+  local function says(widget, what)
+    return widget.html and not widget.hidden and widget.html:gsub("<[^>]*>", ""):find(what, 1, true)
+  end
+  for name, widget in pairs(list.windowList) do
+    local row = name:match("^(.*_row%d+)_text$")
+    if row and says(widget, words) then
+      if not action then
+        return liveClick(row)
+      end
+      for other, button in pairs(list.windowList) do
+        if other:find(row .. "_action", 1, true) and says(button, action) then
+          return liveClick(other)
+        end
+      end
+    end
+  end
+  error("no row says " .. words .. (action and " with " .. action or ""))
+end
+
 registerAnonymousEventHandler("gmcp.Test.Run", function()
   local ok, result = true, nil
   if gmcp.Test.Run.file ~= "" then

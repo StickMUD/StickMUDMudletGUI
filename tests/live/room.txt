@@ -1,0 +1,56 @@
+# Room: before a room is known, empty, a shop and bank, crowded, as a thief, in the dark. For 1440x900 and 1000x700.
+text The obvious exits are north, east, south, west.
+gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
+gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja", "gold": 1204, "bank": 35000}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+lua panels.lua
+do if not StickMUD.panels.isVisible("room") then StickMUD.panels.open("room") end
+wait 1
+shot unknown
+lua rows.lua
+gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": "", "name": "Myth Street", "num": 7, "area": "City of Eidolon"}
+gmcp Room.Players ""
+gmcp Char.Items.List {"location": "room", "items": ""}
+wait 1
+shot empty
+lua rows.lua
+gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": ["bank", "shop"], "name": "The Lantern Exchange", "num": 19, "area": "City of Eidolon"}
+gmcp Room.Players [{"name": "rowena", "fullname": "Rowena the Archmage is here"}]
+gmcp Char.Items.List {"location": "room", "items": [{"icon": 0, "attrib": "", "name": "A sign", "id": "53512a277b6d23623017d0faf75eceaed2450329"}, {"icon": 0, "attrib": "m", "name": "Oskar the banker", "id": "50655fc22bac7b254d1ce7114c0e04da95640aac"}]}
+wait 1
+shot shop
+lua rows.lua
+gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": ["guild", "shop", "pub", "post", "bank", "trainer", "quest"], "name": "Guild square", "num": 21, "area": "City of Eidolon"}
+gmcp Room.Players ""
+gmcp Char.Items.List {"location": "room", "items": ""}
+wait 1
+shot places
+lua rows.lua
+gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": ["shop"], "name": "Market square", "num": 22, "area": "City of Eidolon"}
+gmcp Room.Players [{"name": "rowena", "fullname": "Rowena the Archmage is here"}, {"name": "orin", "fullname": " Orin the Bold is here"}, {"name": "mira", "fullname": "Mira is here"}, {"name": "jord", "fullname": "Jord the Gravekeeper is here"}, {"name": "rina", "fullname": "Rina is here"}, {"name": "tam", "fullname": "Tam the Newborn is here"}, {"name": "bramblefoot", "fullname": "Bramblefoot the Unreasonably Long Named Hobbit of Tristeza is here"}]
+gmcp Char.Items.List {"location": "room", "items": [{"icon": 0, "attrib": "m", "name": "A pale wraith", "id": "01d79bf46e3ce3d41d3d9a533c6fdb734a684b30"}, {"icon": 0, "attrib": "m", "name": "A town guard", "id": "a46e558d11cb2400bab09c1ca969e615142ef3d6"}, {"icon": 0, "attrib": "m", "name": "A town guard", "id": "077564fb04323d23b1f76da35a5c35b419711fa4"}, {"icon": 0, "attrib": "m", "name": "A town guard", "id": "e8032f26760bc5821bfa52d117f59d9c45803290"}, {"icon": 0, "attrib": "m", "name": "Bryth the hedgeward", "id": "7a0deb882ba0a449344ca3a6324858fc7ac246f0"}, {"icon": 0, "attrib": "d", "name": "Corpse of a sewer rat", "id": "d57da347d6d45d80884691f05a1cb4e7a0f95d0b"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "e5353879bd69bfddcb465dad176ff52db8319d6f"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "2a5bd02710e975a7fbb92da876655950fbd5e70d"}, {"icon": 0, "attrib": "W", "name": "A kite shield", "id": "e9706829e2fa52ef74ac9e4b20a49486639c1443"}, {"icon": 0, "attrib": "c", "name": "A leather bag", "id": "5f025bae1f12702043ebb317b10bb30be35ca31d"}, {"icon": 0, "attrib": "t", "name": "Forty-two gold coins", "id": "e42b571a63fd1558e83b5223af734753b0df229d"}, {"icon": 0, "attrib": "W", "name": "A very old and heavily tarnished ceremonial breastplate of the forgotten kings of the north", "id": "3828cefe2fe8e0224c0b96890ad93504dd916fc5"}, {"icon": 0, "attrib": "", "name": "A marble fountain", "id": "453e82cfa1f4f2638794a8a181bde767d519f625"}, {"icon": 0, "attrib": "t", "name": "<i>rope", "id": "39c47ff8fa2f1b0989f1a1238570e394adc300dd"}]}
+wait 1
+shot crowded
+lua rows.lua
+gmcp Room.RemovePlayer "mira"
+gmcp Char.Items.Remove {"location": "room", "item": {"icon": 0, "attrib": "t", "name": "A torch", "id": "e5353879bd69bfddcb465dad176ff52db8319d6f"}}
+gmcp Char.Items.List {"location": "room", "items": [{"icon": 0, "attrib": "m", "name": "An owl", "id": "30a952d146528bb61f71a3c534f53d89e1fd2429"}, {"icon": 0, "attrib": "m", "name": "A pale wraith", "id": "01d79bf46e3ce3d41d3d9a533c6fdb734a684b30"}, {"icon": 0, "attrib": "m", "name": "A town guard", "id": "a46e558d11cb2400bab09c1ca969e615142ef3d6"}, {"icon": 0, "attrib": "m", "name": "A town guard", "id": "077564fb04323d23b1f76da35a5c35b419711fa4"}, {"icon": 0, "attrib": "m", "name": "A town guard", "id": "e8032f26760bc5821bfa52d117f59d9c45803290"}, {"icon": 0, "attrib": "m", "name": "Bryth the hedgeward", "id": "7a0deb882ba0a449344ca3a6324858fc7ac246f0"}, {"icon": 0, "attrib": "d", "name": "Corpse of a sewer rat", "id": "d57da347d6d45d80884691f05a1cb4e7a0f95d0b"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "2a5bd02710e975a7fbb92da876655950fbd5e70d"}, {"icon": 0, "attrib": "W", "name": "A kite shield", "id": "e9706829e2fa52ef74ac9e4b20a49486639c1443"}, {"icon": 0, "attrib": "c", "name": "A leather bag", "id": "5f025bae1f12702043ebb317b10bb30be35ca31d"}, {"icon": 0, "attrib": "t", "name": "Forty-two gold coins", "id": "e42b571a63fd1558e83b5223af734753b0df229d"}, {"icon": 0, "attrib": "W", "name": "A very old and heavily tarnished ceremonial breastplate of the forgotten kings of the north", "id": "3828cefe2fe8e0224c0b96890ad93504dd916fc5"}, {"icon": 0, "attrib": "", "name": "A marble fountain", "id": "453e82cfa1f4f2638794a8a181bde767d519f625"}, {"icon": 0, "attrib": "t", "name": "<i>rope", "id": "39c47ff8fa2f1b0989f1a1238570e394adc300dd"}]}
+wait 1
+shot changed
+lua rows.lua
+gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "thief", "gold": 1204, "bank": 35000}
+wait 1
+shot thief
+lua rows.lua
+do StickMUD.settings.set("textSize", { room = 20 })
+wait 1
+shot large
+lua rows.lua
+do StickMUD.settings.set("textSize", { room = 14 })
+# In the dark the game sends no items.
+gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": "", "name": "A dark cave", "num": 23, "area": "Wilderness"}
+gmcp Room.Players ""
+wait 1
+shot dark
+lua rows.lua
+lua check.lua

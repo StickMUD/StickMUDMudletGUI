@@ -18,27 +18,6 @@ end
 
 local function nothing() end
 
-listPanel("room", "Room", "room", 34, {
-  { key = "h1", text = "People", heading = true },
-  { key = "rowena", icon = "person", iconToken = "ink", text = "Rowena", tip = "Rowena, elf mage", onClick = nothing },
-  { key = "h2", text = "Creatures", heading = true },
-  { key = "wraith", icon = "creature", iconToken = "fire_tint",
-    text = "a pale wraith with a very long name that cannot fit in a column of this width at all",
-    onClick = nothing, actions = { { text = "look", onClick = nothing }, { text = "consider", onClick = nothing } } },
-  { key = "h3", text = "Things", heading = true },
-  { key = "lamp", icon = "bag", text = "a brass lantern", onClick = nothing,
-    actions = { { text = "get", tip = "Get the lantern", onClick = nothing } } },
-  { key = "coins", icon = "gold", iconToken = "or_tint", text = "a heap of gold coins",
-    right = "1,204", onClick = nothing },
-}, {
-  note = function() return "3 here" end,
-  options = function() return { { text = "Show exits", onClick = nothing } } end,
-})
-listPanel("bag", "Bag", "bag", 34, {
-  { key = "a", icon = "shield", text = "a kite shield", right = "worn", onClick = nothing },
-  { key = "b", icon = "helmet", text = "a horned helmet", right = "worn", onClick = nothing },
-})
-
 panels.register{
   id = "character", title = "Character", icon = "character", topics = { "stats" },
   build = function(self, box)
