@@ -341,12 +341,15 @@ t.test("reset puts the defaults back, announces what changed and saves", functio
   local settings, m = start()
   settings.set("mode", "quiet")
   settings.set("hidden", { bag = true })
+  -- What a change before it has left to write would bring the reset to the disk as well.
+  m.advance(3)
+  t.eq({ saved(m).mode, m.timerCount() }, { "quiet", 0 })
   local heard = topics()
   settings.reset()
   table.sort(heard)
   t.eq(heard, { "hidden", "mode" })
   isDefault(settings)
-  settings.flush()
+  m.advance(3)
   isDefault(start(m.files))
 end)
 
