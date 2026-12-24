@@ -1112,6 +1112,26 @@ t.test("tabs that have no room are in the menu, and the row says how many there 
   t.eq(made.chat.tab, texts[1]:lower())
 end)
 
+t.test("the count of the tabs without room tells that one of them has something new", function()
+  local m, made = window({ width = 1000, height = 700 }, chatty)
+  m.click("sm_rail_chat")
+  m.advance(0)
+  local more, news = m.widget("sm_drawer_own_more"), m.widget("sm_drawer_own_more_news")
+  t.ok(news and news.visible, "no mark")
+  t.ok(news.z > more.z and news.x > more.x and news.x + news.w < more.x + more.w and news.y > more.y)
+  t.has(news.style, StickMUD.theme.color("fire_tint"))
+  t.has(more.tooltip, "Party (4 new)")
+  t.has(more.accessibleName, "Party (4 new)")
+  m.click("sm_drawer_own_more")
+  m.click("sm_popup_item1")
+  t.ok(visible(m, "sm_drawer_own_more_news"))
+  made.chat.tab = "party"
+  StickMUD.panels.tabs("chat")
+  t.ok(visible(m, "sm_drawer_own_more"))
+  t.ok(not visible(m, "sm_drawer_own_more_news"), "what is new is on screen now")
+  t.ok(not m.widget("sm_drawer_own_more").accessibleName:find("new)", 1, true))
+end)
+
 t.test("a row with room for all its tabs says nothing of more", function()
   local m = window({}, chatty)
   mode(m, "quiet")
@@ -1318,6 +1338,19 @@ t.test("a wrapped text keeps its own lines and breaks a word that is too long", 
   t.eq(seen, count)
   t.eq((lines:gsub("<br>", ""):gsub(" ", "")), (long:gsub(" ", "")))
   t.eq(select(2, parts.wrap("WW", 1, 14)), 2, "a letter a line at least")
+end)
+
+t.test("a letter that ends in the byte of a hard space stays whole, whatever the computer's language", function()
+  t.mudlet{}
+  local parts = StickMUD.parts
+  t.inUtf8Locale(function()
+    t.eq({ parts.wrap("voilà à la carte", 400, 14) }, { "voilà à la carte", 1 })
+    t.eq({ parts.wrap("voilà\tà\r\nlà ", 400, 14) }, { "voilà à<br>là", 2 })
+    -- The two bytes of "à" are cut off or kept together, also right before the ellipsis.
+    for width = 20, 80 do
+      t.ok(not parts.shorten("àààààààààà", width, 14):find("\195…", 1, true), width)
+    end
+  end)
 end)
 
 t.test("text in a frame is moved down a little, as it would sit too high", function()

@@ -66,6 +66,15 @@ local function text(v)
   return type(v) == "string" and v ~= "" and v or nil
 end
 
+-- Lua's own lower, upper and %s go by the computer's language, and there they break letters of more than one byte.
+local function lower(name)
+  return (name:gsub("[A-Z]", function(letter) return string.char(letter:byte() + 32) end))
+end
+
+local function capital(name)
+  return name and name:gsub("^[a-z]", function(letter) return string.char(letter:byte() - 32) end)
+end
+
 local function number(v)
   if type(v) == "string" or type(v) == "number" then
     return tonumber(v)
@@ -163,7 +172,7 @@ local function ownChat(name)
   if not name then
     return
   end
-  name = name:lower()
+  name = lower(name)
   if state.chatOwner and state.chatOwner ~= name then
     state.chat = noChat()
     bus.emit("chat")
@@ -329,7 +338,7 @@ local function person(body)
   local name = text(body.name)
   if name then
     local fullname = text(body.fullname) or name
-    return { name = name, fullname = fullname:match("^%s*(.-)%s*$") }
+    return { name = name, fullname = fullname:match("^ *(.-) *$") }
   end
 end
 
@@ -615,7 +624,7 @@ local function resist(body)
   local name = text(body.name)
   name = name and name:gsub("^resist_", "")
   if name and name ~= "" then
-    return { name = name:sub(1, 1):upper() .. name:sub(2), desc = text(body.desc) }
+    return { name = capital(name), desc = text(body.desc) }
   end
 end
 
@@ -685,10 +694,6 @@ local function strings(v)
     made[#made + 1] = text(entry)
   end
   return made
-end
-
-local function capital(name)
-  return name and name:sub(1, 1):upper() .. name:sub(2)
 end
 
 local function tabFor(channel, listed)
@@ -865,7 +870,7 @@ on["Game.Players.Info"] = function(body)
   local name, found = text(body.name), nil
   if name then
     found = details(body)
-    name = name:lower()
+    name = lower(name)
     local at = position(state.pending, "name", name)
     if at then
       table.remove(state.pending, at)
@@ -886,7 +891,7 @@ function state.player(name)
   if not text(name) then
     return nil
   end
-  name = name:lower()
+  name = lower(name)
   local now = StickMUD.timers.now()
   if state.connected and now - (state.asked[name] or 0) >= askAgainAfter then
     state.asked[name] = now

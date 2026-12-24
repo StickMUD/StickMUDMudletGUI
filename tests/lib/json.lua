@@ -129,7 +129,7 @@ function json.decode(text)
 end
 
 local function quote(text)
-  return '"' .. text:gsub('[%c"\\]', function(char)
+  return '"' .. text:gsub('[%z\1-\31\127"\\]', function(char)
     return ({ ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" })[char]
       or string.format("\\u%04x", char:byte())
   end) .. '"'

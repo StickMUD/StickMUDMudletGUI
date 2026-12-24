@@ -123,6 +123,9 @@ local function most(letters, fits)
   return fit
 end
 
+-- Spaces are named one by one: "%s" goes by the computer's language, and may take the second byte of "à" for one.
+local spaces, noSpaces = "[ \t\r\n]+", "[^ \t\r\n]+"
+
 -- Cuts plain text to a width and ends it with an ellipsis. What comes back is still plain.
 function parts.shorten(text, width, size, kind, bold)
   text = tostring(text)
@@ -134,7 +137,7 @@ function parts.shorten(text, width, size, kind, bold)
     return text
   end
   local function cut(some)
-    return (some:gsub("%s+$", "")) .. "…"
+    return (some:gsub(spaces .. "$", "")) .. "…"
   end
   local letters = lettersOf(text)
   return cut(table.concat(letters, "", 1, most(letters, function(some) return fitting(cut(some)) end)))
@@ -148,9 +151,9 @@ function parts.wrap(text, width, size, kind)
   end
   local space = wide("a a") - wide("aa")
   local lines = {}
-  for paragraph in (tostring(text):gsub("%s+$", "") .. "\n"):gmatch("(.-)\n") do
+  for paragraph in (tostring(text):gsub(spaces .. "$", "") .. "\n"):gmatch("(.-)\n") do
     local line, used = "", 0
-    for word in paragraph:gmatch("%S+") do
+    for word in paragraph:gmatch(noSpaces) do
       local long = wide(word)
       if used > 0 and used + space + long > width then
         lines[#lines + 1] = line

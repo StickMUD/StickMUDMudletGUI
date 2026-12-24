@@ -49,12 +49,18 @@ function parts.tabs(parent, options)
     end
   end)
 
+  local moreNews = parts.label(parent, prefix .. "more_news", { 0, 0, 7, 7 }, "block", "fire_tint")
+  moreNews:enableClickthrough()
+
+  local function titleOf(tab)
+    return tab.title .. (tab.badge and tab.badge > 0 and string.format(" (%d new)", tab.badge) or "")
+  end
+
   -- The tabs that had no room, for a menu.
   function tabs.hiddenItems()
     local items = {}
     for i, tab in ipairs(hidden) do
-      items[i] = { text = tab.title .. (tab.badge and tab.badge > 0 and string.format(" (%d new)", tab.badge) or ""),
-        onClick = function() options.onPick(tab.id) end }
+      items[i] = { text = titleOf(tab), onClick = function() options.onPick(tab.id) end }
     end
     return items
   end
@@ -142,16 +148,20 @@ function parts.tabs(parent, options)
     end
 
     parts.shown(more, #hidden > 0)
+    local news = false
     if #hidden > 0 then
       local titles = {}
       for i, tab in ipairs(hidden) do
-        titles[i] = tab.title
+        titles[i] = titleOf(tab)
+        news = news or (tab.badge or 0) > 0
       end
       parts.place(more, x, y, moreWide, rowHeight)
       parts.write(more, "+" .. #hidden, 14, "center")
       parts.tip(more, "More: " .. table.concat(titles, ", "))
       x = x + moreWide
+      parts.place(moreNews, x - 9, y + 6, 7, 7)
     end
+    parts.shown(moreNews, news)
 
     local wide = note and parts.width(parts.escape(note), 13) + 8 or 0
     local fits = note ~= nil and x + wide <= room

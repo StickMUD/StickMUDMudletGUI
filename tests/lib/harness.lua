@@ -187,11 +187,28 @@ function t.problems(fn)
 end
 
 function t.test(name, fn)
+  t.running = name
   local problems = t.problems(fn)
   if #problems > 0 then
     report(name, problems)
   else
     t.passed = t.passed + 1
+  end
+end
+
+-- Runs fn under a locale in which Lua takes single bytes of a UTF-8 letter for letters or spaces of their own, as
+-- Mudlet does on macOS. Without that locale fn does not run, and a line says so.
+function t.inUtf8Locale(fn)
+  local before = os.setlocale()
+  if not os.setlocale("en_US.UTF-8") or not ("\160"):find("%s") then
+    os.setlocale(before)
+    print("SKIPPED: " .. t.running .. " (no locale here that splits UTF-8)")
+    return
+  end
+  local done, problem = xpcall(fn, trace)
+  os.setlocale(before)
+  if not done then
+    error(problem, 0)
   end
 end
 
