@@ -160,7 +160,7 @@ function state.clear()
   for key, value in pairs(empty()) do
     state[key] = value
   end
-  state.party = nil
+  state.party, state.unlistedSince = nil, nil
   StickMUD.timers.stop("state")
   forgetRequests()
   for _, topic in ipairs(topics) do
@@ -363,6 +363,7 @@ on["Room.Info"] = function(body)
     -- No list came for the room just left, so what was picked up there was not told either.
     state.missing.inv = state.missing.inv or state.missing.room
     state.missing.room = true
+    state.unlistedSince = StickMUD.timers.now()
     local items = copy(state.items)
     items.room = {}
     publish("items", items)
@@ -456,10 +457,16 @@ local function publishItems(location, rows, gone)
   publish("items", items)
 end
 
--- Any message about items shows that the character sees.
+-- Any message about items shows that the character sees. The room's own list comes with entering it; one that comes
+-- later ends the dark, in which the inventory may have changed.
 local function sees(listed)
-  if listed == "inv" or listed == "room" then
-    state.missing[listed] = false
+  if listed == "inv" then
+    state.missing.inv, state.unlistedSince = false, nil
+  elseif listed == "room" then
+    if state.missing.room and state.unlistedSince and StickMUD.timers.now() - state.unlistedSince >= 1 then
+      state.missing.inv = true
+    end
+    state.missing.room = false
   elseif state.missing.room then
     state.missing.inv = true
   end
@@ -1273,6 +1280,11 @@ function state.start()
   -- the current data again.
   local _, _, connected = getConnectionInfo()
   if connected then
+    -- The items come before the room, which would empty them again if it differed from an old one.
+    local fresh = empty()
+    state.missing, state.entered, state.unlistedSince = fresh.missing, fresh.entered, nil
+    publish("room", fresh.room)
+    publish("items", fresh.items)
     countDown()
     publish("connected", true)
     declare()
