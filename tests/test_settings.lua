@@ -302,7 +302,7 @@ t.test("a file that cannot be written is reported once and raises nothing", func
   local settings, m = start()
   local open = io.open
   io.open = function(name, mode)
-    if name == path and mode == "w" then
+    if mode == "w" then
       return nil, name .. ": Permission denied"
     end
     return open(name, mode)
@@ -355,4 +355,200 @@ t.test("impossible own values in the file are dropped, and refused when set", fu
   t.eq(start({ [path] = { version = 1, own = { wrap = 90, right = -5 } } }).get("own"), { wrap = 90, right = -5 })
   t.ok(not pcall(StickMUD.settings.set, "own", { wrap = 0 }))
   t.ok(not pcall(StickMUD.settings.set, "own", 7))
+end)
+
+-- ---- Keeping the file whole -------------------------------------------------------------------------------------
+
+-- Written by the first build of this package in Mudlet 5.1.2, which saved straight into the file.
+local firstBuilds = [[
+return {{["watched"] = {2},["matchGame"] = true,["own"] = {3},["chat"] = {4},["slots"] = {5},["width"] = "wide",["textSize"] = {6},["hidden"] = {7},["version"] = 1,["front"] = {8},["gameColors"] = {9},["mode"] = "full",["theme"] = "day",["accent"] = "water",},
+{["intro"] = true,},
+{["raised"] = 91,["lowered"] = 91,["bottom"] = 0,["right"] = 0,["wrap"] = 100,},
+{["tab"] = "guild",["times"] = true,},
+{["sideBottom"] = {10},["secondBottom"] = {11},["sideTop"] = {12},["secondTop"] = {13},},
+{["map"] = 16,["chat"] = 12,},
+{["bag"] = true,},
+{["sideBottom"] = "chat",["secondBottom"] = "party",["sideTop"] = "room",["secondTop"] = "effects",},
+{["own"] = {14},},
+{[1] = "chat",},
+{[1] = "players",[2] = "party",[3] = "events",},
+{[1] = "room",[2] = "map",[3] = "watch",[4] = "bag",},
+{[1] = "character",[2] = "effects",[3] = "skills",},
+{[1] = 0,[2] = 0,[3] = 0,[4] = 255,},
+}]]
+
+local firstChoices = {
+  mode = "full", width = "wide", theme = "day", accent = "water", matchGame = true,
+  gameColors = { own = { 0, 0, 0, 255 } }, hidden = { bag = true }, textSize = { chat = 12, map = 16 },
+  chat = { times = true, tab = "guild" }, watched = { intro = true },
+  own = { wrap = 100, right = 0, bottom = 0, lowered = 91, raised = 91 },
+  slots = { sideTop = { "room", "map", "watch", "bag" }, sideBottom = { "chat" },
+    secondTop = { "character", "effects", "skills" }, secondBottom = { "players", "party", "events" } },
+  front = { sideTop = "room", sideBottom = "chat", secondTop = "effects", secondBottom = "party" },
+}
+
+local function chosen(settings)
+  local made = {}
+  for key in pairs(firstChoices) do
+    made[key] = settings.get(key)
+  end
+  return made
+end
+
+local function with(changes)
+  return t.copy(firstChoices, changes)
+end
+
+-- Notes the files as they are after each step that a program can be ended at, with a half written text as one of them.
+-- On Windows a file cannot take the name of one that is there. The act with the number in "fails" does not succeed.
+local function watchDisk(m, windows, fails)
+  local open, rename, remove, steps = io.open, os.rename, os.remove, { acts = 0 }
+  local function note(name)
+    steps[#steps + 1] = { name = name, files = t.copy(m.files) }
+  end
+  local function step(name, act)
+    steps.acts = steps.acts + 1
+    if steps.acts == fails then
+      steps.failed = name
+      note(name .. ", which failed")
+      return nil, "Input/output error"
+    end
+    local done, problem = act()
+    note(name)
+    return done, problem
+  end
+  io.open = function(name, mode)
+    if not (mode or "r"):find("w") then
+      return open(name, mode)
+    end
+    local file
+    local done, problem = step("open " .. name, function()
+      file = open(name, mode)
+      return true
+    end)
+    return done and { close = function() return true end, write = function(_, text)
+      file:write(text:sub(1, math.floor(#text / 2)))
+      note("half of " .. name)
+      return step("write " .. name, function() return file:write(text:sub(math.floor(#text / 2) + 1)) end)
+    end } or nil, problem
+  end
+  os.rename = function(from, to)
+    if windows and m.files[to] then
+      return nil, to .. ": File exists"
+    end
+    return step("rename " .. from .. " to " .. to, function() return rename(from, to) end)
+  end
+  os.remove = function(name)
+    if not m.files[name] then
+      return remove(name)
+    end
+    return step("remove " .. name, function() return remove(name) end)
+  end
+  return steps, function()
+    io.open, os.rename, os.remove = open, rename, remove
+  end
+end
+
+t.test("an update takes over all the choices in a file that the first build wrote", function()
+  local settings, m = start({ [path] = firstBuilds })
+  t.eq(chosen(settings), firstChoices)
+  settings.set("mode", "quiet")
+  settings.flush()
+  t.eq(chosen(start(m.files)), with{ mode = "quiet" })
+end)
+
+for _, system in ipairs({ "mac", "windows" }) do
+  t.test("whenever the program ends during a save, the choices are there at the next start: " .. system, function()
+    local settings, m = start({ [path] = firstBuilds })
+    local steps = watchDisk(m, system == "windows")
+    settings.set("mode", "quiet")
+    m.advance(1)
+    settings.set("mode", "balanced")
+    settings.flush()
+    t.ok(#steps >= 8, #steps .. " steps")
+    local seen = {}
+    for _, step in ipairs(steps) do
+      local got = chosen(start(step.files))
+      seen[got.mode] = true
+      t.eq(got, with{ mode = got.mode }, step.name)
+    end
+    t.eq(seen, { full = true, quiet = true, balanced = true })
+  end)
+
+  t.test("a step of a save that fails costs none of the choices: " .. system, function()
+    local fails, name = 0, nil
+    repeat
+      fails = fails + 1
+      local settings, m = start({ [path] = firstBuilds })
+      local steps, stop = watchDisk(m, system == "windows", fails)
+      settings.set("mode", "quiet")
+      stop()
+      name = steps.failed
+      if name then
+        local failed = m.files
+        t.eq(settings.get("mode"), "quiet", name)
+        for _, step in ipairs(steps) do
+          local got = chosen(start(step.files))
+          t.eq(got, with{ mode = got.mode }, name .. ", ended after " .. step.name)
+        end
+        -- It is tried again with the next change, and nothing is left lying about.
+        settings, m = start(failed)
+        settings.set("width", "narrow")
+        settings.flush()
+        t.eq(chosen(start(m.files)), with{ mode = settings.get("mode"), width = "narrow" }, name)
+        t.eq({ m.files[path .. ".new"], m.files[path .. ".old"] }, {}, name)
+      end
+    until not name
+    t.eq(fails, system == "windows" and 6 or 4)
+  end)
+end
+
+t.test("a save on a full disk that raises no error leaves the file as it was", function()
+  local settings, m = start({ [path] = firstBuilds })
+  local save = table.save
+  table.save = function(name, data)
+    save(name, data)
+    m.files[name] = m.files[name]:sub(1, 200)
+    return true
+  end
+  settings.set("mode", "quiet")
+  table.save = save
+  t.eq(m.files[path], firstBuilds)
+  t.eq(#m.debug, 1)
+  t.eq(chosen(start(m.files)), firstChoices)
+end)
+
+t.test("a temporary file that was left over is used only when it is whole", function()
+  local settings, m = start({ [path] = firstBuilds })
+  settings.set("mode", "quiet")
+  local newer = m.files[path]
+  for _, case in ipairs({
+    { { [path] = firstBuilds, [path .. ".new"] = newer:sub(1, 300) }, "full" },
+    { { [path] = firstBuilds, [path .. ".new"] = "" }, "full" },
+    { { [path] = firstBuilds, [path .. ".new"] = "return {{}}" }, "full" },
+    { { [path] = firstBuilds, [path .. ".new"] = newer }, "quiet" },
+    { { [path .. ".new"] = newer }, "quiet" },
+    { { [path .. ".new"] = newer, [path .. ".old"] = firstBuilds }, "quiet" },
+    { { [path .. ".new"] = newer:sub(1, 300), [path .. ".old"] = firstBuilds }, "full" },
+    { { [path] = "return {{{", [path .. ".old"] = firstBuilds }, "full" },
+    { { [path] = newer, [path .. ".old"] = firstBuilds }, "quiet" },
+  }) do
+    local note = table.concat(table.keys(case[1]), " ") .. " " .. case[2]
+    settings, m = start(case[1])
+    t.eq(chosen(settings), with{ mode = case[2] }, note)
+    t.eq({ m.files[path .. ".new"], m.files[path .. ".old"] }, {}, note)
+    t.eq(chosen(start(m.files)), with{ mode = case[2] }, note .. ", once more")
+  end
+end)
+
+t.test("a file of another version still says what the player's window had", function()
+  local settings, m = start({ [path] = (firstBuilds:gsub('%["version"%] = 1', '["version"] = 99')) })
+  t.eq(settings.get("mode"), "balanced")
+  t.eq({ settings.get("own"), settings.get("gameColors") }, { firstChoices.own, firstChoices.gameColors })
+  settings.set("mode", "quiet")
+  settings = start(m.files)
+  t.eq({ settings.get("mode"), settings.get("own"), settings.get("gameColors") },
+    { "quiet", firstChoices.own, firstChoices.gameColors })
+  settings = start({ [path] = { version = 99, own = { right = "wide", wrap = 90 }, gameColors = "red" } })
+  t.eq({ settings.get("own"), settings.get("gameColors") }, { { wrap = 90 } })
 end)

@@ -297,7 +297,7 @@ t.test("134's preferences stay when the disk was full, and are read at the next 
   end
   m.raise("sysInstallPackage", "StickMUD", "/x")
   table.save = save
-  t.eq(m.files[path], "")
+  t.eq(m.files[path], nil)
   t.ok(m.files[m.home .. "/Content_Preferences.lua"])
   local files = t.copy(m.files)
   m = t.mudlet{ files = files }

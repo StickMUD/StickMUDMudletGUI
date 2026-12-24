@@ -546,12 +546,52 @@ t.test("borders that do not look like 134's, or without its file, are the player
     { { top = 45, right = 662, bottom = 60, left = 0 }, preset },
     { { top = 45, right = 662, bottom = 90, left = 10 }, preset },
     { { top = 0, right = 30, bottom = 0, left = 0 }, preset },
-    { { top = 0, right = 434, bottom = 54, left = 0 } },
   }) do
     local m, layout = begin(case[1], { files = case[2] })
     layout.restore()
     t.eq(m.borders(), case[1])
   end
+end)
+
+-- What the file held is gone, and Mudlet has saved our borders with the profile.
+t.test("without the settings our own borders are not taken for the player's, in any mode, width and window", function()
+  for _, mode in ipairs({ "quiet", "balanced", "full" }) do
+    for _, width in ipairs({ "narrow", "normal", "wide" }) do
+      for _, wide in ipairs({ 1000, 1440, 1920, 2560 }) do
+        for _, lost in ipairs({ "return {{{", false }) do
+          local m, layout = ready({ top = 12, left = 8 }, { width = wide })
+          StickMUD.settings.set("mode", mode)
+          StickMUD.settings.set("width", width)
+          layout.start()
+          m.advance(2)
+          local now, note = m.borders(), table.concat({ mode, width, wide, tostring(lost) }, " ")
+          t.ok(now.right > 0 and now.bottom > 0, note)
+          m, layout = begin(now, { width = 1280, files = { [path] = lost or nil } })
+          layout.stop()
+          t.eq(m.borders(), { top = 12, right = 0, bottom = 0, left = 8 }, note)
+        end
+      end
+    end
+  end
+end)
+
+t.test("borders that we never set are the player's, also without the settings", function()
+  for _, had in ipairs({
+    { right = 434, bottom = 53 }, { right = 434, bottom = 46 }, { right = 46, bottom = 54 }, { right = 0, bottom = 54 },
+    { right = 0, bottom = 46 }, { right = 305, bottom = 54 }, { right = 857, bottom = 54 }, { right = 47, bottom = 46 },
+  }) do
+    local m, layout = begin(had)
+    layout.stop()
+    t.eq(m.borders(), { top = 0, right = had.right, bottom = had.bottom, left = 0 })
+  end
+end)
+
+t.test("a file of another version still gives the player's wrap and borders back", function()
+  local m, layout = begin({ wrap = 200, right = 30, bottom = 20 })
+  m.files[path] = m.files[path]:gsub('%["version"%] = 1', '["version"] = 99')
+  m, layout = again(m)
+  layout.stop()
+  t.eq({ getWindowWrap("main"), m.borders() }, { 200, { top = 0, right = 30, bottom = 20, left = 0 } })
 end)
 
 t.test("without a window there is a layout to draw on, and nothing of the player's is touched", function()

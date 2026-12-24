@@ -233,16 +233,65 @@ local function report(problem)
   end
 end
 
+-- What a save that was cut short can leave beside the file: the new one, and on Windows the one before it.
+local function newPath()
+  return settings.path() .. ".new"
+end
+
+local function oldPath()
+  return settings.path() .. ".old"
+end
+
+-- What a file holds, or nil unless it is a whole one of ours. table.load runs the file, and into a table of its own, or
+-- it would fill in globals.
+local function read(path)
+  local data = {}
+  if io.exists(path) and pcall(table.load, path, data) then
+    return data
+  end
+end
+
+local function readOurs(path)
+  local data = read(path)
+  return data and type(data.version) == "number" and data or nil
+end
+
+-- Puts the new file, which is whole by now, in the place of the one before. On Windows a file cannot take the name of
+-- one that is there. When this fails the new one stays, and what was there under one name or the other. At the next
+-- start the newest counts.
+local function replace()
+  local path, new, old = settings.path(), newPath(), oldPath()
+  local done, problem = os.rename(new, path)
+  if not done and io.exists(path) then
+    os.remove(old)
+    if os.rename(path, old) then
+      done, problem = os.rename(new, path)
+    end
+  end
+  if done then
+    os.remove(old)
+  end
+  return done, problem
+end
+
 local function write()
   local data = { version = version }
   for _, key in ipairs(keys) do
     data[key] = settings.values[key]
   end
-  local done, saved, problem = pcall(table.save, settings.path(), data)
-  if done and saved then
+  local done, saved, problem = pcall(table.save, newPath(), data)
+  if not done then
+    saved, problem = nil, saved
+  elseif saved and not same(readOurs(newPath()), data) then
+    saved, problem = nil, "the file is not whole"
+  end
+  if saved then
+    saved, problem = replace()
+  end
+  if saved then
     settings.reported = nil
   else
-    report(done and problem or saved)
+    report(problem)
   end
 end
 
@@ -293,17 +342,9 @@ local function keepAside(suffix)
   end
 end
 
--- table.load runs the file. Into a table of its own, or it would fill in globals.
-local function read(path)
-  local data = {}
-  if pcall(table.load, path, data) then
-    return data
-  end
-end
-
 local function importFrom134()
   local path = getMudletHomeDir() .. "/Content_Preferences.lua"
-  local data = io.exists(path) and read(path)
+  local data = read(path)
   local chat = data and data["GUI.ChatAllConsole"]
   if type(chat) ~= "table" then
     return
@@ -322,21 +363,45 @@ local function importFrom134()
   end
 end
 
+-- The newest whole file, which gets the file's name back if a save was cut short.
+local function findOurs()
+  local path, new, old = settings.path(), newPath(), oldPath()
+  local data = readOurs(new)
+  if data then
+    local done, problem = replace()
+    if not done then
+      report(problem)
+    end
+    return data
+  end
+  os.remove(new)
+  data = readOurs(path)
+  if data then
+    os.remove(old)
+    return data
+  end
+  if io.exists(path) then
+    keepAside(".bad")
+  end
+  data = readOurs(old)
+  if data then
+    os.remove(path)
+    os.rename(old, path)
+  end
+  return data
+end
+
 function settings.load()
   -- A second start loads again, and a waiting change must reach the file before it is read.
   settings.flush()
   settings.values = copy(defaults)
-  local path = settings.path()
-  if not io.exists(path) then
-    importFrom134()
-    return
-  end
-  local data = read(path)
-  if not data or type(data.version) ~= "number" then
-    keepAside(".bad")
+  local data = findOurs()
+  if not data then
     importFrom134()
   elseif data.version ~= version then
     keepAside(".v" .. data.version)
+    -- Not choices, and nothing else knows them.
+    settings.values.own, settings.values.gameColors = clean.own(data.own), clean.gameColors(data.gameColors)
   else
     for _, key in ipairs(keys) do
       local value = clean[key](data[key], settings.values)

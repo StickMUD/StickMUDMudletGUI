@@ -98,16 +98,20 @@ local function measure()
   return table.concat({ w, h, o.mode, o.width, o.charWidth, o.left, o.top }, " "), w, h, o, borders
 end
 
+-- Whether we have set these, at any size of the window.
+local function areOurs(borders)
+  if borders.bottom == quietStrip then
+    return borders.right == railWidth
+  end
+  return borders.bottom == strip and borders.right >= railWidth + sides.narrow[2]
+    and borders.right <= railWidth + fullSide[3] + fullSecond[3]
+end
+
 -- 134 set the top border to a 20th of the height, the bottom one to a 10th and the left one to 0. Its file stays until
--- our settings are on the disk, so beside it they can also be ours, from a start on a full disk.
-local function notThePlayers(borders)
-  if borders.left ~= 0 or borders.right == 0 or not io.exists(getMudletHomeDir() .. "/Layout_Settings.lua") then
-    return false
-  end
-  if borders.top == 0 then
-    return borders.bottom == quietStrip or borders.bottom == strip
-  end
-  return math.floor(borders.bottom / 2) == borders.top
+-- our settings are on the disk.
+local function areFrom134(borders)
+  return borders.left == 0 and borders.right ~= 0 and borders.top ~= 0
+    and math.floor(borders.bottom / 2) == borders.top and io.exists(getMudletHomeDir() .. "/Layout_Settings.lua")
 end
 
 -- Mudlet saves our wrap and borders with the profile as if they were the player's. What the player had is kept
@@ -123,7 +127,9 @@ local function takeOwn()
   end
   if not (own.right and own.bottom) then
     own.right, own.bottom = borders.right, borders.bottom
-    if notThePlayers(borders) then
+    if areOurs(borders) then
+      own.right, own.bottom = 0, 0
+    elseif areFrom134(borders) then
       -- Not read back: a handler of 134 that is still there sets them again at once.
       own.right, own.bottom = 0, 0
       setBorderSizes(0)
