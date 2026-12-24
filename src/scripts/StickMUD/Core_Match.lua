@@ -157,6 +157,11 @@ function match.start()
 end
 
 function match.stop()
+  -- After a start that failed early, ours can still be there from the session before.
+  local own = recorded()
+  if own and not match.last and isOurs(window()) then
+    setBackgroundColor("main", unpack(own))
+  end
   follow()
   giveBack()
   match.ink = nil

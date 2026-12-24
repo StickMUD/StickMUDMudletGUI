@@ -152,6 +152,7 @@ end
 function app.stop()
   if phone.running then
     attempt(phone.stop)
+    attempt(state.stop)
     deleteWidgets()
   end
   if app.running then
@@ -178,6 +179,9 @@ end
 function app.start(afterReset)
   app.stop()
   if not attempt(start, afterReset) then
+    -- An early error comes before either is set, and the window can still have ours from the session before.
+    phone.running = phone.here()
+    app.running = not phone.running
     app.stop()
     echo("main", "\nThe StickMUD GUI could not start. The details are in the Errors view of Mudlet's script editor.\n")
   end

@@ -142,10 +142,12 @@ function phone.stop()
     phone.handlers[i] = nil
   end
   bus.off("phone")
-  state.stop()
   phone.box, phone.text = nil, nil
-  local borders, own = getBorderSizes(), settings.get("own") or {}
-  setBorderSizes(borders.top, borders.right, own.bottom or 0, borders.left)
-  settings.set("own", nil)
-  settings.flush()
+  local borders, own = getBorderSizes(), settings.get("own")
+  -- A start that failed early does not know it.
+  if own then
+    setBorderSizes(borders.top, borders.right, own.bottom or 0, borders.left)
+    settings.set("own", nil)
+    settings.flush()
+  end
 end

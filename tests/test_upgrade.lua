@@ -631,11 +631,85 @@ t.test("when a step of the start fails, nothing stays on the screen and the play
   end
 end)
 
+-- The next session, with what Mudlet saved of this one's window in the profile.
+local function nextSession(m, system, bg)
+  local wrap, borders = getWindowWrap("main"), m.borders()
+  m = t.mudlet{ width = 1100, os = system, files = m.files, bg = bg or { unpack(m.main().background, 1, 3) } }
+  setWindowWrap("main", wrap)
+  setBorderSizes(borders.top, borders.right, borders.bottom, borders.left)
+  return m
+end
+
+local function sessionBefore(system)
+  local m = playersOwn(system)
+  m.raise("sysLoadEvent", true)
+  StickMUD.settings.set("matchGame", true)
+  m.advance(35)
+  m.raise("sysExitEvent")
+  t.ok(m.borders().bottom ~= 10)
+  return m
+end
+
+t.test("when a step of the start fails in a later session, the player's window comes back all the same", function()
+  for _, case in ipairs({
+    { "settings", "load" }, { "cleanup134", "run" }, { "match", "start" }, { "state", "start" }, { "layout", "start" },
+    { "strip", "draw" }, { "settings", "load", "android" }, { "cleanup134", "run", "android" },
+    { "phone", "start", "android" },
+  }) do
+    local where, name, system = unpack(case)
+    for _, late in ipairs({ false, true }) do
+      local note = table.concat({ where, name, tostring(late), system }, " ")
+      local m = nextSession(sessionBefore(system), system)
+      local had = has(m)
+      breakStep(where, name, late)
+      m.raise("sysLoadEvent", true)
+      m.advance(2)
+      t.eq({ #m.main().echoes, m.main().echoes[1].text }, { 1, failed }, note)
+      if where == "settings" and not late then
+        -- Without the settings nobody knows what the player had, so all of it waits for the next good start.
+        t.eq(has(m), had, note)
+        m.raise("sysUninstallPackage", "StickMUD")
+        m = nextSession(m, system)
+        m.raise("sysLoadEvent", true)
+        m.advance(2)
+        m.raise("sysUninstallPackage", "StickMUD")
+      end
+      t.eq(has(m), before, note)
+    end
+  end
+end)
+
+t.test("a start that fails takes a background of ours that is still there for nobody's choice", function()
+  local m = sessionBefore()
+  local ours = { unpack(m.main().background, 1, 3) }
+  StickMUD.settings.set("matchGame", false)
+  m.advance(2)
+  -- Mudlet ended without saving the profile after that.
+  m = nextSession(m, nil, ours)
+  breakStep("cleanup134", "run")
+  m.raise("sysLoadEvent", true)
+  t.eq(m.main().background, before[4])
+  m = nextSession(m)
+  m.start()
+  m.raise("sysUninstallPackage", "StickMUD")
+  t.eq(m.main().background, before[4])
+end)
+
+t.test("a phone keeps the player's border when a first start fails before it is known", function()
+  for _, step in ipairs({ { "settings", "load" }, { "cleanup134", "run" } }) do
+    local m = playersOwn("android")
+    breakStep(unpack(step))
+    m.raise("sysLoadEvent", true)
+    t.eq(has(m), before)
+  end
+end)
+
 t.test("when a step of the stop fails, the others still run", function()
   for _, case in ipairs({
     { "moments", "stop" }, { "parts", "closePopup" }, { "chat", "stop" }, { "typing", "stop" }, { "watch", "stop" },
     { "map", "stop" }, { "panels", "stop" }, { "rail", "stop" }, { "strip", "stop" }, { "sound", "stop" },
     { "state", "stop" }, { "layout", "stop" }, { "match", "stop" }, { "settings", "stop" }, { "phone", "stop", "ios" },
+    { "state", "stop", "ios" },
   }) do
     local where, name, system = unpack(case)
     local m = playersOwn(system)
