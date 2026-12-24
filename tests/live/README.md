@@ -13,6 +13,7 @@ there was a Lua error, or when something a script looks for is not there. Only f
 | `crowd.txt` | 60 players, 20 effects, 50 things carried and 50 in the room with 20 people, a party of 8, a long chat: nobody left out, nothing cut or covered. Also for 1000x700 |
 | `empty.txt` | what the game sends when there is nothing, at the sign-in and after all was full |
 | `reconnect.txt` | the connection drops in a fight and another character signs in: nothing of the first one stays |
+| `signin.txt` | clicks while nobody is signed in, without a link, and after an install in mid-session: nothing goes to the game |
 | `speed.txt` | how long the package's scripts and their calls to Mudlet take for an update of the vitals, with little data and with much, and what is done while nothing happens. Receiving and decoding the message and painting the window are not in it |
 | `first.txt` | the frame in each mode |
 | `chat.txt` | each tab, times, text sizes, strange texts, a party that comes and goes |

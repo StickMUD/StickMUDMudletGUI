@@ -1,0 +1,36 @@
+# Clicks while nobody is signed in: at the prompts for the name and the password, without a link, and after an install in
+# mid-session, before the game has said who is there. Nothing may go out, and nothing may come into the command line.
+# Needs build/next.mpackage (see videogone.txt).
+gui StickMUD
+do liveSent = {} registerAnonymousEventHandler("sysDataSendRequest", function(_, line) liveSent[#liveSent + 1] = line end) function liveClicks(why) liveSent = {} clearCmdLine() local from = getLineCount("main") liveClick("sm_rail_sound") liveClick("sm_panel_party_page_help") StickMUD.typing.lead("newbie") local told = table.concat(getLines("main", from, getLineCount("main") + 1), "\n") local _, times = told:gsub("Not sent%. " .. why, "") assert(#liveSent == 0 and getCmdLine("main") == "" and times == 3, yajl.to_string({ liveSent, getCmdLine("main"), told })) return times end
+do StickMUD.layout.setMode("full")
+see party help
+see strip Waiting for the game
+do return liveClicks("The game has not said yet who you are%.")
+
+do tempTimer(1, function() liveNoLink = liveClicks("You are not signed in%.") reconnect() end)
+drop
+back
+do return liveNoLink
+see strip Not signed in
+text By what name do you wish to be known?
+wait 1
+do return liveClicks("You are not signed in%.")
+do return { StickMUD.sound.known == nil, StickMUD.typing.last == nil }
+text Password:
+wait 1
+do return liveClicks("You are not signed in%.")
+
+fixture Char.Name
+wait 1
+do liveSent = {} liveClick("sm_rail_sound") return liveSent
+do StickMUD.typing.lead("newbie") local typed = getCmdLine("main") clearCmdLine() assert(typed == "newbie ", typed) return typed
+
+# An install while somebody plays: the game says who it is when it is asked
+gui next
+wait 1
+see strip Waiting for the game
+do return liveClicks("The game has not said yet who you are%.")
+fixture Char.Name
+wait 1
+do liveSent = {} liveClick("sm_rail_sound") assert(liveSent[#liveSent]:find("media", 1, true), "nothing went out") return liveSent
