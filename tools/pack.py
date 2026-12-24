@@ -3,7 +3,8 @@
 
     python3 tools/pack.py [-o FILE] [--ref GITREF]
 
---ref packs a commit in place of the working tree, so an older version can be built for an upgrade test.
+--ref packs a commit in place of the working tree, so an older version can be built for an upgrade test. It needs -o,
+or the old version would take the place of the one that is being worked on.
 Releases are still built by muddler.
 """
 import argparse
@@ -129,12 +130,14 @@ def build(root, output):
 
 def main():
     parser = argparse.ArgumentParser(description="Builds StickMUD.mpackage without Java.")
-    parser.add_argument("-o", "--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("-o", "--output", type=Path)
     parser.add_argument("--ref", help="pack this commit in place of the working tree")
     options = parser.parse_args()
     if not options.ref:
-        build(REPO, options.output.resolve())
+        build(REPO, (options.output or DEFAULT_OUTPUT).resolve())
         return
+    if not options.output:
+        parser.error("--ref needs -o FILE, such as -o build/134.mpackage")
     archive = subprocess.run(["git", "-C", str(REPO), "archive", options.ref, "mfile", "src"],
                              stdout=subprocess.PIPE, check=True).stdout
     with tempfile.TemporaryDirectory() as folder:
