@@ -1,0 +1,381 @@
+StickMUD.settings = StickMUD.settings or {}
+
+local settings = StickMUD.settings
+local bus = StickMUD.bus
+
+local version = 1
+
+-- "slots" comes before "front", which is checked against it.
+local keys = {
+  "mode", "width", "theme", "accent", "matchGame", "gameColors", "slots", "front", "hidden", "textSize", "chat",
+  "watched",
+}
+
+local slotNames = { "sideTop", "sideBottom", "secondTop", "secondBottom" }
+
+local defaults = {
+  mode = "balanced", width = "normal", theme = "auto", accent = "auto", matchGame = false,
+  slots = {
+    sideTop = { "map", "watch", "room", "bag" }, sideBottom = { "chat" },
+    secondTop = { "character", "effects", "skills" }, secondBottom = { "players", "party", "events" },
+  },
+  front = { sideTop = "map", sideBottom = "chat", secondTop = "character", secondBottom = "players" },
+  hidden = {}, textSize = {}, chat = { times = false, tab = "all" }, watched = {},
+}
+
+-- help, sound, support and settings open as drawers: panels that no slot holds.
+local panels = { help = true, sound = true, support = true, settings = true }
+local slotted = {}
+for _, ids in pairs(defaults.slots) do
+  for _, id in ipairs(ids) do
+    panels[id], slotted[id] = true, true
+  end
+end
+
+local function copy(value)
+  if type(value) ~= "table" then
+    return value
+  end
+  local made = {}
+  for key, item in pairs(value) do
+    made[key] = copy(item)
+  end
+  return made
+end
+
+local function same(a, b)
+  if type(a) ~= "table" or type(b) ~= "table" then
+    return a == b
+  end
+  for key, item in pairs(a) do
+    if not same(item, b[key]) then
+      return false
+    end
+  end
+  for key in pairs(b) do
+    if a[key] == nil then
+      return false
+    end
+  end
+  return true
+end
+
+-- The depth limit also stops a table that holds itself, which a file can describe.
+local function plain(value, depth)
+  local kind = type(value)
+  if kind ~= "table" then
+    return kind == "string" or kind == "number" or kind == "boolean"
+  end
+  if depth > 4 then
+    return false
+  end
+  for key, item in pairs(value) do
+    if type(key) == "table" or not plain(item, depth + 1) then
+      return false
+    end
+  end
+  return true
+end
+
+-- Each cleaner returns what may be stored, or nil for nothing usable, and then whether that is all it was given.
+local function choice(...)
+  local allowed = {}
+  for _, word in ipairs({ ... }) do
+    allowed[word] = true
+  end
+  return function(value)
+    if allowed[value] then
+      return value, true
+    end
+  end
+end
+
+local function entries(fits)
+  return function(value)
+    if type(value) ~= "table" then
+      return
+    end
+    local made, all = {}, true
+    for key, item in pairs(value) do
+      if fits(key, item) then
+        made[key] = item
+      else
+        all = false
+      end
+    end
+    return made, all
+  end
+end
+
+local clean = {
+  mode = choice("quiet", "balanced", "full"),
+  width = choice("narrow", "normal", "wide"),
+  theme = choice("auto", "day", "night"),
+  accent = choice("auto", "or", "fire", "water", "earth", "wind", "spirit"),
+  hidden = entries(function(id, on)
+    return panels[id] and on == true
+  end),
+  textSize = entries(function(id, points)
+    return panels[id] and type(points) == "number" and points >= 1 and points <= 99 and points % 1 == 0
+  end),
+  watched = entries(function(id, on)
+    return type(id) == "string" and on == true
+  end),
+}
+
+function clean.matchGame(value)
+  if type(value) == "boolean" then
+    return value, true
+  end
+end
+
+function clean.gameColors(value)
+  if value == nil then
+    return nil, true
+  elseif type(value) == "table" and plain(value, 1) then
+    return copy(value), true
+  end
+end
+
+function clean.slots(value)
+  if type(value) ~= "table" then
+    return
+  end
+  local made, placed = {}, {}
+  local function place(slot, id)
+    if not placed[id] then
+      made[slot][#made[slot] + 1] = id
+      placed[id] = true
+    end
+  end
+  for _, slot in ipairs(slotNames) do
+    made[slot] = {}
+    for _, id in ipairs(type(value[slot]) == "table" and value[slot] or {}) do
+      if slotted[id] then
+        place(slot, id)
+      end
+    end
+  end
+  for _, slot in ipairs(slotNames) do
+    for _, id in ipairs(defaults.slots[slot]) do
+      place(slot, id)
+    end
+  end
+  return made, true
+end
+
+function clean.front(value, values)
+  if type(value) ~= "table" then
+    return
+  end
+  local made = {}
+  for _, slot in ipairs(slotNames) do
+    local ids = values.slots[slot]
+    made[slot] = ids[1]
+    for _, id in ipairs(ids) do
+      if id == value[slot] then
+        made[slot] = id
+      end
+    end
+  end
+  return made, true
+end
+
+function clean.chat(value)
+  if type(value) ~= "table" then
+    return
+  end
+  local made, all = copy(defaults.chat), true
+  if type(value.times) == "boolean" then
+    made.times = value.times
+  else
+    all = false
+  end
+  if type(value.tab) == "string" and value.tab ~= "" then
+    made.tab = value.tab
+  else
+    all = false
+  end
+  for key in pairs(value) do
+    all = all and made[key] ~= nil
+  end
+  return made, all
+end
+
+settings.values = settings.values or copy(defaults)
+
+function settings.path()
+  return getMudletHomeDir() .. "/StickMUD_Settings.lua"
+end
+
+local function report(problem)
+  if not settings.reported then
+    settings.reported = true
+    debugc("StickMUD: could not save the settings: " .. tostring(problem))
+  end
+end
+
+local function write()
+  local data = { version = version }
+  for _, key in ipairs(keys) do
+    data[key] = settings.values[key]
+  end
+  local done, saved, problem = pcall(table.save, settings.path(), data)
+  if done and saved then
+    settings.reported = nil
+  else
+    report(done and problem or saved)
+  end
+end
+
+local save
+
+local function secondOver()
+  settings.timer = nil
+  if settings.waiting then
+    save()
+  end
+end
+
+-- At most one write a second: the first at once, what follows within the second when it ends.
+function save()
+  if settings.timer then
+    settings.waiting = true
+    return
+  end
+  settings.waiting = nil
+  write()
+  settings.timer = tempTimer(1, secondOver)
+end
+
+function settings.flush()
+  if settings.timer then
+    killTimer(settings.timer)
+    settings.timer = nil
+  end
+  if settings.waiting then
+    settings.waiting = nil
+    write()
+  end
+end
+
+local function keepAside(suffix)
+  local from, problem = io.open(settings.path(), "rb")
+  local to, done
+  if from then
+    to, problem = io.open(settings.path() .. suffix, "wb")
+    if to then
+      done, problem = to:write(from:read("*a"))
+      to:close()
+    end
+    from:close()
+  end
+  if not done then
+    report(problem)
+  end
+end
+
+-- table.load runs the file. Into a table of its own, or it would fill in globals.
+local function read(path)
+  local data = {}
+  if pcall(table.load, path, data) then
+    return data
+  end
+end
+
+local function importFrom134()
+  local path = getMudletHomeDir() .. "/Content_Preferences.lua"
+  local data = io.exists(path) and read(path)
+  local chat = data and data["GUI.ChatAllConsole"]
+  if type(chat) ~= "table" then
+    return
+  end
+  local found = false
+  local textSize = clean.textSize({ chat = chat.fontSize })
+  if textSize.chat then
+    settings.values.textSize, found = textSize, true
+  end
+  if type(chat.timestamp) == "boolean" then
+    settings.values.chat.times, found = chat.timestamp, true
+  end
+  if found then
+    save()
+  end
+end
+
+function settings.load()
+  -- A package update loads again, and a waiting change must reach the file before it is read.
+  settings.flush()
+  settings.values = copy(defaults)
+  local path = settings.path()
+  if not io.exists(path) then
+    importFrom134()
+    return
+  end
+  local data = read(path)
+  if not data or type(data.version) ~= "number" then
+    keepAside(".bad")
+  elseif data.version ~= version then
+    keepAside(".v" .. data.version)
+  else
+    for _, key in ipairs(keys) do
+      local value = clean[key](data[key], settings.values)
+      if value == nil then
+        value = clean[key](defaults[key], settings.values)
+      end
+      settings.values[key] = value
+    end
+  end
+end
+
+local function known(key, caller)
+  if not clean[key] then
+    error("StickMUD.settings." .. caller .. ": unknown key '" .. tostring(key) .. "'", 3)
+  end
+end
+
+function settings.get(key)
+  known(key, "get")
+  return copy(settings.values[key])
+end
+
+function settings.set(key, value)
+  known(key, "set")
+  local cleaned, all = clean[key](value, settings.values)
+  if not all then
+    error("StickMUD.settings.set: impossible value for '" .. key .. "': " .. tostring(value), 2)
+  end
+  if same(cleaned, settings.values[key]) then
+    return
+  end
+  settings.values[key] = cleaned
+  local changed = { key }
+  if key == "slots" then
+    local front = clean.front(settings.values.front, settings.values)
+    if not same(front, settings.values.front) then
+      settings.values.front = front
+      changed[2] = "front"
+    end
+  end
+  save()
+  for _, name in ipairs(changed) do
+    bus.emit("settings", name)
+  end
+end
+
+function settings.reset()
+  local before = settings.values
+  settings.values = copy(defaults)
+  local changed = {}
+  for _, key in ipairs(keys) do
+    if not same(before[key], settings.values[key]) then
+      changed[#changed + 1] = key
+    end
+  end
+  if #changed > 0 then
+    save()
+  end
+  for _, key in ipairs(changed) do
+    bus.emit("settings", key)
+  end
+end

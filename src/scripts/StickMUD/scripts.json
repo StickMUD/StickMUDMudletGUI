@@ -23,5 +23,10 @@
            "isActive": "yes",
            "isFolder": "no",
            "name": "Core State"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Settings"
     }
 ]

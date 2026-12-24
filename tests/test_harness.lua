@@ -488,3 +488,19 @@ t.test("sixty players and twenty effects, all different", function()
   end
   t.eq({ #fixtures.players60, table.size(names), #fixtures.effects20, table.size(ids) }, { 60, 60, 20, 20 })
 end)
+
+t.test("table.save hands back a failed write or close, as Mudlet's does", function()
+  t.mudlet{}
+  local function ok()
+    return true
+  end
+  local function full()
+    return nil, "disk full"
+  end
+  for _, file in ipairs({ { write = full, close = ok }, { write = ok, close = full } }) do
+    io.open = function()
+      return file
+    end
+    t.eq({ table.save(t.home .. "/kept.lua", {}) }, { nil, "disk full" })
+  end
+end)

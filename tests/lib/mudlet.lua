@@ -1072,8 +1072,13 @@ return function(world)
     if not file then
       return nil, problem
     end
-    file:write("return {" .. table.concat(chunks) .. "}")
-    file:close()
+    local written, writeProblem = file:write("return {" .. table.concat(chunks) .. "}")
+    local closed, closeProblem = file:close()
+    if not written then
+      return nil, writeProblem
+    elseif not closed then
+      return nil, closeProblem
+    end
     return true
   end
 
