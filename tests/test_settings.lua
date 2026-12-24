@@ -55,6 +55,14 @@ local function topics()
   return heard
 end
 
+local function told(m, text)
+  local count = 0
+  for _, echo in ipairs(m.main().echoes) do
+    count = count + (echo.text == text and 1 or 0)
+  end
+  return count
+end
+
 t.test("with no file the choices are the defaults, and nothing is written", function()
   local settings, m = start()
   t.eq(settings.path(), path)
@@ -151,6 +159,50 @@ t.test("a file that is not Lua gives the defaults and is kept aside", function()
     isDefault(settings)
     t.eq(m.files[path .. ".bad"], text, text)
     t.eq(m.files[path], text, text)
+  end
+end)
+
+t.test("a damaged file is told, with the name of the copy", function()
+  local words = "\nThe file with your choices for the StickMUD GUI was damaged, so some or all of them are gone."
+  local kept = " The damaged file is kept here: " .. path .. ".bad"
+  for _, files in ipairs({ { [path] = string.rep("\0", 700) }, { [path] = "return {{{", [path .. ".old"] =
+    { version = 1, mode = "full" } } }) do
+    local _, m = start(files)
+    t.eq(told(m, words .. kept .. "\n"), 1)
+  end
+  local m = t.mudlet{ files = { [path] = "return {{{" } }
+  local open = io.open
+  io.open = function(name, mode)
+    if mode == "wb" then
+      return nil, "No space left on device"
+    end
+    return open(name, mode)
+  end
+  StickMUD.settings.load()
+  t.eq({ told(m, words .. "\n"), #m.main().echoes }, { 1, 1 }, "no copy could be made")
+end)
+
+t.test("a copy that did not reach the disk whole is not called one", function()
+  local m = t.mudlet{ files = { [path] = "return {{{" } }
+  local open = io.open
+  io.open = function(name, mode)
+    local file, problem = open(name, mode)
+    if file and mode == "wb" then
+      file.close = function() return nil, "No space left on device" end
+    end
+    return file, problem
+  end
+  StickMUD.settings.load()
+  t.eq(#m.debug, 1)
+  t.has(m.debug[1], "No space left on device")
+  t.ok(not m.main().echoes[1].text:find(".bad", 1, true))
+end)
+
+t.test("a file that is whole, missing or of another version is not called damaged", function()
+  for _, files in ipairs({ {}, { [path] = { version = 1 } }, { [path] = { version = 99 } },
+    { [path] = { version = 1 }, [path .. ".new"] = "return {{{" } }) do
+    local _, m = start(files)
+    t.eq(#m.main().echoes, 0)
   end
 end)
 
@@ -317,6 +369,52 @@ t.test("a file that cannot be written is reported once and raises nothing", func
   io.open = open
   settings.set("mode", "quiet")
   t.eq(saved(m).mode, "quiet")
+end)
+
+local unsaved = "\nThe StickMUD GUI could not save your choices. It will try again. Is the disk full?\n"
+
+for _, system in ipairs({ "mac", "android" }) do
+  t.test("what could not be saved is told once and tried again until it is saved: " .. system, function()
+    local m = t.mudlet{ os = system, width = 400, height = 760 }
+    local settings, save, tries = StickMUD.settings, table.save, 0
+    table.save = function(name)
+      tries = tries + 1
+      m.files[name] = ""
+      return nil, "No space left on device"
+    end
+    m.start()
+    settings.set("mode", "full")
+    m.advance(2)
+    t.eq({ told(m, unsaved), settings.unsaved, m.files[path] }, { 1, true })
+    local before = tries
+    m.advance(60)
+    t.eq({ tries - before, told(m, unsaved) }, { 2, 1 })
+    settings.flush()
+    t.eq(tries - before, 3)
+    table.save = save
+    m.advance(30)
+    t.eq({ saved(m).mode, settings.unsaved }, { "full" })
+    t.ok(saved(m).own, "what the player's window had")
+    m.advance(60)
+    table.save = function() error("nothing is waiting", 0) end
+    m.advance(60)
+    t.eq({ told(m, unsaved), #m.debug }, { 1, 1 })
+  end)
+
+  t.test("an uninstall on a full disk leaves no timer: " .. system, function()
+    local m = t.mudlet{ os = system, width = 400, height = 760 }
+    table.save = function() return nil, "No space left on device" end
+    m.start()
+    m.raise("sysUninstallPackage", "StickMUD")
+    t.eq(m.timerCount(), 0)
+  end)
+end
+
+t.test("a new file that is whole but cannot take its name is not told to the player", function()
+  local settings, m = start({ [path] = { version = 1 } })
+  os.rename = function() return nil, "Permission denied" end
+  settings.set("mode", "quiet")
+  t.eq({ told(m, unsaved), settings.unsaved, #m.debug }, { 0, nil, 1 })
 end)
 
 local own = { wrap = 200, right = 30, bottom = 0, lowered = 80, raised = 123 }

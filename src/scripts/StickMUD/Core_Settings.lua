@@ -274,6 +274,22 @@ local function replace()
   return done, problem
 end
 
+-- While settings.unsaved is set the newest choices are on the disk nowhere, not even in a new file that is whole.
+local function setUnsaved(unsaved)
+  settings.unsaved = unsaved or nil
+  if not unsaved then
+    return
+  end
+  settings.again = settings.again or tempTimer(30, function()
+    settings.again = nil
+    settings.flush()
+  end)
+  if not settings.toldUnsaved then
+    settings.toldUnsaved = true
+    echo("main", "\nThe StickMUD GUI could not save your choices. It will try again. Is the disk full?\n")
+  end
+end
+
 local function write()
   if settings.locked then
     return
@@ -288,6 +304,7 @@ local function write()
   elseif saved and not same(readOurs(newPath()), data) then
     saved, problem = nil, "the file is not whole"
   end
+  setUnsaved(not saved)
   if saved then
     saved, problem = replace()
   end
@@ -323,9 +340,17 @@ function settings.flush()
     killTimer(settings.timer)
     settings.timer = nil
   end
-  if settings.waiting then
+  if settings.waiting or settings.unsaved then
     settings.waiting = nil
     write()
+  end
+end
+
+function settings.stop()
+  settings.flush()
+  if settings.again then
+    killTimer(settings.again)
+    settings.again = nil
   end
 end
 
@@ -336,13 +361,17 @@ local function keepAside(suffix)
     to, problem = io.open(settings.path() .. suffix, "wb")
     if to then
       done, problem = to:write(from:read("*a"))
-      to:close()
+      local closed, closeProblem = to:close()
+      if done and not closed then
+        done, problem = nil, closeProblem
+      end
     end
     from:close()
   end
   if not done then
     report(problem)
   end
+  return done
 end
 
 local function importFrom134()
@@ -384,7 +413,9 @@ local function findOurs()
     return data
   end
   if io.exists(path) then
-    keepAside(".bad")
+    local kept = keepAside(".bad")
+    echo("main", "\nThe file with your choices for the StickMUD GUI was damaged, so some or all of them are gone."
+      .. (kept and " The damaged file is kept here: " .. path .. ".bad" or "") .. "\n")
   end
   data = readOurs(old)
   if data then
@@ -411,7 +442,7 @@ local function unreadable()
 end
 
 -- While settings.locked is set nothing is saved. So nothing of the player's may be changed that a later start knows
--- only from the settings, such as the wrap and the background of the game's window.
+-- only from the settings, such as the wrap and the background of the game's window. The same goes for settings.unsaved.
 function settings.load()
   -- A second start loads again, and a waiting change must reach the file before it is read.
   settings.flush()

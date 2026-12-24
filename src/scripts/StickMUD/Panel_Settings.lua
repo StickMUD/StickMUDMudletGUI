@@ -35,6 +35,7 @@ local matchWords = {
     .. "the text color.",
   locked = "Your background stays as it is, because the GUI could not read your saved choices. Restart Mudlet to try "
     .. "again.",
+  unsaved = "Your background stays as it is for now, because the GUI could not save your choices. It will try again.",
   waiting = "This waits for more text from the game, to see whether it can be read on the new background.",
 }
 

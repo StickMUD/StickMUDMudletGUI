@@ -600,6 +600,9 @@ local function run(profile, files, about, act)
   setWindowWrap("main", profile.wrap)
   setBorderSizes(profile.borders.top, profile.borders.right, profile.borders.bottom, profile.borders.left)
   m.unreadable[path] = about.locked
+  if about.before then
+    about.before(m)
+  end
   m.raise("sysLoadEvent", true)
   if act then
     act(m)
@@ -652,6 +655,111 @@ t.test("a wrap or a background that the player picks while the settings cannot b
   profile, m = run(profile, m.files, {})
   StickMUD.app.stop()
   t.eq({ getWindowWrap("main"), { unpack(m.main().background, 1, 3) } }, { 110, { 0, 60, 0 } })
+end)
+
+-- Opening a file for writing empties it, and then nothing fits.
+local function fullDisk(m)
+  local save = table.save
+  table.save = function(file)
+    m.files[file] = ""
+    return nil, "No space left on device"
+  end
+  return function()
+    table.save = save
+  end
+end
+
+-- Another program holds the file.
+local function noRename()
+  os.rename = function(from)
+    return nil, from .. ": Permission denied"
+  end
+end
+
+t.test("nothing of ours is taken for the player's after a session that could not save", function()
+  local own = { wrap = 100, borders = { top = 0, right = 30, bottom = 10, left = 0 }, background = { 10, 20, 30 } }
+  local function pick()
+    StickMUD.settings.set("mode", "full")
+    StickMUD.settings.set("matchGame", true)
+  end
+  local free
+  local function full(m)
+    free = fullDisk(m)
+  end
+  -- What an earlier session was, if there was one, and then the one in which the saving fails.
+  for _, case in ipairs({
+    { "full at the start only", nil, { width = 1100, before = full }, function() free() end },
+    { "full at the start only, and then choices", nil, { width = 1100, before = full }, function() free() pick() end },
+    { "full all session", nil, { width = 1100, before = full }, nil, true },
+    { "full all session, and choices", nil, { width = 1100, before = full }, pick, true },
+    { "full from the middle on", nil, { width = 1100 }, function(m) pick() full(m) m.resize(900, 700) end },
+    { "full in the second session", { width = 1100 }, { width = 900, before = full }, pick },
+    { "full in the second session, and matching off", { width = 1100 }, { width = 900, before = full },
+      function() StickMUD.settings.set("matchGame", false) end },
+    { "no rename works", nil, { width = 1100, before = noRename }, pick },
+    { "no rename works in the second session", { width = 1100 }, { width = 900, before = noRename }, pick },
+  }) do
+    local name, earlier, failing, act, untouched = unpack(case, 1, 5)
+    local profile, m = own, nil
+    if earlier then
+      profile, m = run(profile, nil, earlier, pick)
+    end
+    profile, m = run(profile, m and m.files, failing, act)
+    if untouched then
+      t.eq(profile, own, name .. ": the profile")
+    end
+    profile, m = run(profile, m.files, {})
+    StickMUD.app.stop()
+    t.eq({ wrap = getWindowWrap("main"), borders = m.borders(), background = { unpack(m.main().background, 1, 3) } },
+      own, name)
+  end
+end)
+
+t.test("once a save works the wrap and the background are ours as usual", function()
+  local free
+  local own = { wrap = 200, borders = { top = 0, right = 30, bottom = 10, left = 0 }, background = { 10, 20, 30 } }
+  local _, m = run(own, nil, { before = function(m) free = fullDisk(m) end }, function(m)
+    StickMUD.settings.set("matchGame", true)
+    m.advance(65)
+    t.eq({ getWindowWrap("main"), { unpack(m.main().background, 1, 3) } }, { 200, { 10, 20, 30 } })
+    free()
+    m.advance(30)
+  end)
+  t.eq(getWindowWrap("main"), 123)
+  t.eq({ unpack(m.main().background, 1, 3) }, { StickMUD.theme.numbers(StickMUD.theme.color("field", "night")) })
+  t.has(m.files[path], '["wrap"] = 200')
+end)
+
+t.test("a wrap that would widen what is on the disk is recorded first, or left", function()
+  local m, layout = begin({ wrap = 200 })
+  StickMUD.settings.set("width", "wide")
+  t.has(m.files[path], '["lowered"] = ' .. getWindowWrap("main"))
+  fullDisk(m)
+  m.resize(1000, 700)
+  t.eq(getWindowWrap("main"), 117, "within what the disk knows")
+  m.resize(900, 700)
+  t.eq(getWindowWrap("main"), 117)
+end)
+
+t.test("Mudlet's question at the end finds the player's borders while they cannot be saved", function()
+  for _, how in ipairs({ "full", "locked" }) do
+    local m, layout = ready({ right = 30, bottom = 10 }, { files = { [path] = { version = 1 } } })
+    if how == "full" then
+      fullDisk(m)
+    else
+      m.unreadable[path] = true
+      StickMUD.settings.load()
+    end
+    layout.start()
+    t.eq(m.borders().right, 434)
+    m.raise("sysExitEvent")
+    -- The timers run on while Mudlet asks whether to save the profile.
+    m.advance(20)
+    t.eq({ m.borders().right, m.borders().bottom }, { 30, 10 }, how)
+    -- The player chose Cancel.
+    m.advance(45)
+    t.eq({ m.borders().right, m.borders().bottom }, { 434, 54 }, how)
+  end
 end)
 
 t.test("without a window there is a layout to draw on, and nothing of the player's is touched", function()

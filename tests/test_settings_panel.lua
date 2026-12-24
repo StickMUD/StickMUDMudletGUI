@@ -832,6 +832,22 @@ t.test("match: when the saved choices could not be read the background stays, an
   t.ok(not all(m, "settings"):find(why, 1, true))
 end)
 
+t.test("match: while the choices cannot be saved the background stays, and the page says why", function()
+  local m = window("settings", nil, { width = 1440, height = 900, bg = { 10, 0, 30 } })
+  local save, why = table.save, "could not save your choices"
+  table.save = function() return nil, "No space left on device" end
+  press(m, "settings", matchOn)
+  t.has(all(m, "settings"), why)
+  t.eq({ background(m), get("matchGame") }, { { 10, 0, 30 }, true })
+  table.save = save
+  m.advance(60)
+  t.eq(background(m), field("night"))
+  t.ok(not all(m, "settings"):find(why, 1, true))
+  table.save = function() return nil, "No space left on device" end
+  press(m, "settings", matchOff)
+  t.eq(background(m), { 10, 0, 30 }, "to give it back needs nothing saved")
+end)
+
 t.test("match: a script's cursor and what it has selected in the game's window stay", function()
   local m = window("settings", nil, { width = 1440, height = 900, gameLines = { true, false, true, true } })
   moveCursor("main", 7, 1)

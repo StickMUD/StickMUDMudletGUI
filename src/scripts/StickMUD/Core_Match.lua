@@ -4,8 +4,8 @@ local match = StickMUD.match
 local bus, settings, theme = StickMUD.bus, StickMUD.settings, StickMUD.theme
 
 -- match.last is the color that the window has through us while it matches, and nil while it does not. match.ink is the
--- text color read last, and match.state what the player should know: "waiting" for text, "faint" text, "locked" while
--- the player's own color could not be saved, or nil.
+-- text color read last, and match.state what the player should know: "waiting" for text, "faint" text, "locked" and
+-- "unsaved" while the player's own color cannot be saved, or nil.
 
 -- How far up the game's window is searched for a line in the plain text color.
 local linesBack = 200
@@ -131,6 +131,9 @@ function match.apply()
   local readable = theme.contrast(hex(match.ink), hex(field)) >= 4.5
   local wanted = readable and field or own
   if not same(match.last, wanted) then
+    if readable and settings.unsaved then
+      return setState("unsaved")
+    end
     match.last = wanted
     setBackgroundColor("main", wanted[1], wanted[2], wanted[3], own[4])
   end

@@ -152,7 +152,7 @@ end
 local function fitWrap(fit)
   noteWrap()
   -- So little is a window on its way to its real size, and text that arrives now would stay wrapped to it.
-  if fit < 10 or settings.locked then
+  if fit < 10 or settings.locked or settings.unsaved then
     return
   end
   local own = layout.own
@@ -161,6 +161,10 @@ local function fitWrap(fit)
     if wrap < own.wrap then
       own.lowered, own.raised = math.min(own.lowered or wrap, wrap), math.max(own.raised or wrap, wrap)
       settings.set("own", own)
+      settings.flush()
+      if settings.unsaved then
+        return
+      end
     end
     layout.wrap = wrap
     setWindowWrap("main", wrap)
@@ -226,9 +230,10 @@ local function changed()
 end
 
 -- Nothing tells of a changed wrap, and a border that something else changed is not answered in its own resize:
--- two scripts that each want theirs would never end.
+-- two scripts that each want theirs would never end. It also runs while Mudlet asks at the end whether to save the
+-- profile, which must not get our borders then. After a minute the player must have chosen Cancel.
 local function check()
-  if layout.on then
+  if layout.on and not (layout.leftAt and timers.now() - layout.leftAt < 60) then
     layout.apply()
   end
 end
@@ -238,6 +243,12 @@ local function leaving()
     noteWrap()
   end
   settings.flush()
+  -- Mudlet saves the profile next, and the next start could not tell our borders from the player's.
+  if layout.on and (settings.locked or settings.unsaved) then
+    local borders = getBorderSizes()
+    layout.leftAt = timers.now()
+    setBorderSizes(borders.top, layout.own.right, layout.own.bottom, borders.left)
+  end
 end
 
 local function deafen()

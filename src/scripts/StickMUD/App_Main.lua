@@ -144,6 +144,7 @@ function app.stop()
     deleteWidgets()
   end
   if not app.running then
+    settings.stop()
     return
   end
   app.running = false
@@ -170,7 +171,7 @@ function app.stop()
   state.stop()
   layout.stop()
   match.stop()
-  settings.flush()
+  settings.stop()
   deleteWidgets()
   setProfileStyleSheet("")
 end
