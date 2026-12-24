@@ -120,7 +120,10 @@ local function empty()
     stats = { con = {}, int = {}, dex = {}, str = {} },
     room = { details = {}, exits = {} },
     people = {},
-    items = { inv = {}, room = {}, inside = {} },
+    -- items.inv is nil until its first list: what is added before that is not all that is carried.
+    items = { room = {}, inside = {} },
+    missing = { inv = true, room = true },
+    entered = false,
     effects = {},
     held = { affliction = {}, ability = {}, defense = {}, buff = {}, cooldown = {} },
     resists = {},
@@ -148,13 +151,18 @@ local function forgetResistRequest()
   state.resistsClose, state.resistsAgain = nil, nil
 end
 
+local function forgetRequests()
+  forgetResistRequest()
+  StickMUD.timers.stop("items")
+end
+
 function state.clear()
   for key, value in pairs(empty()) do
     state[key] = value
   end
   state.party = nil
   StickMUD.timers.stop("state")
-  forgetResistRequest()
+  forgetRequests()
   for _, topic in ipairs(topics) do
     bus.emit(topic)
   end
@@ -311,6 +319,24 @@ local function byCompass(a, b)
   return a.dir < b.dir
 end
 
+-- While a character cannot see, the game sends no message about items, and later not what it left out. state.missing
+-- names the lists it may owe us. They are asked for as soon as something shows that the character sees again.
+local function askMissing()
+  StickMUD.timers.stop("items")
+  for _, location in ipairs({ "inv", "room" }) do
+    if state.missing[location] then
+      sendGMCP(location == "inv" and "Char.Items.Inv" or "Char.Items.Room")
+    end
+  end
+end
+
+-- On the next tick, so that several reasons share one request, and a list that comes by itself needs none.
+local function askSoon()
+  if state.missing.inv or state.missing.room then
+    StickMUD.timers.every("items", askMissing)
+  end
+end
+
 on["Room.Info"] = function(body)
   body = list(body)
   local room = {
@@ -330,8 +356,13 @@ on["Room.Info"] = function(body)
     end
   end
   table.sort(room.exits, byCompass)
-  -- To a character who cannot see, the game sends no list of the new room's items.
+  -- Whoever sees in here gets a list next. That asks for the rest, if there is any.
+  StickMUD.timers.stop("items")
+  state.entered = true
   if state.room.name and not same(state.room, room) then
+    -- No list came for the room just left, so what was picked up there was not told either.
+    state.missing.inv = state.missing.inv or state.missing.room
+    state.missing.room = true
     local items = copy(state.items)
     items.room = {}
     publish("items", items)
@@ -362,6 +393,12 @@ on["Room.Players"] = function(body)
     people[#people + 1] = person(entry)
   end
   publish("people", people)
+  -- The first list belongs to entering. Another one comes when light or sight changes, or somebody hides or shows.
+  if not state.entered then
+    state.missing.inv, state.missing.room = true, true
+    askSoon()
+  end
+  state.entered = false
 end
 
 on["Room.AddPlayer"] = function(body)
@@ -419,6 +456,16 @@ local function publishItems(location, rows, gone)
   publish("items", items)
 end
 
+-- Any message about items shows that the character sees.
+local function sees(listed)
+  if listed == "inv" or listed == "room" then
+    state.missing[listed] = false
+  elseif state.missing.room then
+    state.missing.inv = true
+  end
+  askSoon()
+end
+
 on["Char.Items.List"] = function(body)
   body = list(body)
   local location = place(body.location)
@@ -429,6 +476,7 @@ on["Char.Items.List"] = function(body)
     end
     publishItems(location, rows)
   end
+  sees(location)
 end
 
 -- A container whose contents were never listed stays unknown: one added item is not its contents.
@@ -441,6 +489,7 @@ local function put(body)
     rows[position(rows, "id", added.id) or #rows + 1] = added
     publishItems(location, rows)
   end
+  sees()
 end
 
 on["Char.Items.Add"] = put
@@ -461,6 +510,7 @@ on["Char.Items.Remove"] = function(body)
     end
   end
   publishItems(rows and location, rows, removed.id)
+  sees()
 end
 
 function state.openContainer(id)
@@ -1203,7 +1253,7 @@ function state.stop()
   end
   state.handlers = {}
   StickMUD.timers.stop("state")
-  forgetResistRequest()
+  forgetRequests()
 end
 
 function state.start()

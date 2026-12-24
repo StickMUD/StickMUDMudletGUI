@@ -12,8 +12,8 @@ there was a Lua error. Only for macOS, as it uses `screencapture`, which takes n
 | `first.txt` | the frame in each mode |
 | `chat.txt` | each tab, times, text sizes, strange texts, a party that comes and goes |
 | `chatclick.txt` | real clicks on a name, "reply" and a tab, and typing after each |
-| `room.txt` | the Room panel: a room not known yet, empty, with a shop and a bank, crowded, as a thief, in the dark |
-| `bag.txt` | the Bag panel: empty, full, a container open, both questions, 60 things |
+| `room.txt` | the Room panel: a room not known yet, empty, with a shop and a bank, crowded, in the dark, when light returns, blind |
+| `bag.txt` | the Bag panel: before the first list, empty, full, a container open, both questions, 60 things |
 | `map.txt` | the map in each place, a room it does not have, more exits than fit |
 | `mapwindow.txt` | the map open in Mudlet's own window at the start |
 | `mapbutton.txt` | the Map button on Mudlet's toolbar while the GUI runs, in each layout |

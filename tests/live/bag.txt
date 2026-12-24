@@ -1,4 +1,4 @@
-# Bag: before the login, empty, full, a container open, the questions, 60 things. For 1440x900 and 1000x700.
+# Bag: before the login, before the first list, empty, full, a container open, the questions, 60 things. For 1440x900 and 1000x700.
 text The obvious exits are north, east, south, west.
 lua panels.lua
 do if not StickMUD.panels.isVisible("bag") then StickMUD.panels.open("bag") end
@@ -8,7 +8,13 @@ lua rows.lua
 gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
 gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja", "gold": 1204, "bank": 35000}
 gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+# After a login in the dark, one thing is picked up. Here the game does not answer yet.
+gmcp Char.Items.Add {"location": "inv", "item": {"icon": 0, "attrib": "t", "name": "A torch", "id": "7a35f1314ba3ea20a827779f114c1aaa2503daa6"}}
+wait 2
+shot unlisted
+lua rows.lua
 gmcp Char.Items.List {"location": "inv", "items": ""}
+gmcp Char.Items.List {"location": "room", "items": ""}
 wait 1
 shot empty
 lua rows.lua
@@ -24,6 +30,7 @@ gmcp Char.Items.List {"location": "b6dd22fe2c338c51e9093d804812ab3fb4561a82", "i
 wait 1
 shot open
 lua rows.lua
+do return liveRow("bag", "A silk glove", "Get")
 gmcp Char.Items.Remove {"location": "b6dd22fe2c338c51e9093d804812ab3fb4561a82", "item": {"icon": 0, "attrib": "t", "name": "A ruby", "id": "9a50982b09bd8f2494e8ea702ae7a899dec4575b"}}
 gmcp Char.Items.Add {"location": "inv", "item": {"icon": 0, "attrib": "t", "name": "A ruby", "id": "9a50982b09bd8f2494e8ea702ae7a899dec4575b"}}
 gmcp Char.Items.Update {"location": "inv", "item": {"icon": 0, "attrib": "w", "name": "A horned helmet (worn)", "id": "a76f1bf54a9422652da8d8491da178a809140970"}}
@@ -37,6 +44,11 @@ click sm_popup_yes
 do return liveRow("bag", "Gold", "Deposit all")
 wait 1
 shot deposit
+do StickMUD.parts.closePopup()
+do StickMUD.parts.confirm("Drop " .. ("a very long name "):rep(200) .. "?", "Drop it", function() end)
+wait 1
+shot longquestion
+do local yes = StickMUD.parts.popupAt(); return yes and { yes.y, yes.h }
 do StickMUD.parts.closePopup()
 gmcp Char.Items.Remove {"location": "inv", "item": {"icon": 0, "attrib": "c", "name": "A leather bag", "id": "b6dd22fe2c338c51e9093d804812ab3fb4561a82"}}
 wait 1

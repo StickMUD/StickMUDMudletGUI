@@ -3,7 +3,6 @@ local parts = StickMUD.parts
 -- An action's word, its command, and what its tooltip begins with.
 local actions = {
   look = { "Look", "look at", "Look at" },
-  consider = { "Consider", "consider", "Consider" },
   get = { "Get", "get", "Get" },
   wear = { "Wear", "wear", "Wear" },
   remove = { "Remove", "remove", "Remove" },
@@ -26,7 +25,7 @@ end
 
 -- The things of a list of the state as groups { key, name, kind, count, ids }. The same thing several times is one
 -- group. Containers stay apart, as each holds its own. The game puts the newest first; here it comes last, so that
--- the rows a player aims at stay where they are. The places are a table of the caller's that remembers this.
+-- it moves no other row of its section. The places are a table of the caller's that remembers this.
 function parts.things(items, places)
   local groups, byKey, last = {}, {}, 0
   for _, item in ipairs(items) do
@@ -59,9 +58,9 @@ function parts.things(items, places)
   return groups
 end
 
--- A row for a group, with the named actions. now() gives the list as it is at a click: what has gone since the last
--- drawing is left alone.
-function parts.thingRow(group, names, now)
+-- A row for a group, with the named actions. now() gives the list as it is at a click: what has gone or changed since
+-- the last drawing is left alone. from is the id of the container that the things are in, if they are in one.
+function parts.thingRow(group, names, now, from)
   local row = { key = group.key, text = group.name, actions = {} }
   if group.count > 1 then
     row.right = "×" .. group.count
@@ -71,8 +70,8 @@ function parts.thingRow(group, names, now)
     local word, command, tip = unpack(actions[name])
     local function act()
       for _, item in ipairs(now()) do
-        if table.contains(group.ids, item.id) then
-          send(command .. " " .. item.id, false)
+        if table.contains(group.ids, item.id) and item.kind == group.kind and item.name == group.name then
+          send(command .. " " .. item.id .. (from and " from " .. from or ""), false)
           return
         end
       end

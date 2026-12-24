@@ -10,7 +10,7 @@ local places = {
 
 local icons = { corpse = "dead", container = "bag", wearable = "armour" }
 
-local panel = { id = "room", title = "Room", icon = "room", topics = { "room", "people", "items", "status" } }
+local panel = { id = "room", title = "Room", icon = "room", topics = { "room", "people", "items" } }
 
 -- Draws what the place offers, in as many lines as it needs. Returns how high that is.
 local function drawPlaces(self)
@@ -56,11 +56,7 @@ local function here()
 end
 
 local function namesFor(kind)
-  if kind == "monster" then
-    -- "consider" is a command of the Thief guild.
-    return state.status.guild == "thief" and { "look", "consider" } or { "look" }
-  end
-  return kind == "plain" and { "look" } or { "look", "get" }
+  return (kind == "plain" or kind == "monster") and { "look" } or { "look", "get" }
 end
 
 local function personRow(person)
@@ -98,9 +94,9 @@ local function rows(self)
       all[#all + 1] = { key = title .. " none", text = none, dim = true, last = true }
     end
   end
-  section("People", people, "Nobody else is here.")
+  section("People", people, "You see nobody else here.")
   section("Creatures", creatures)
-  section("Things", things, "Nothing is lying here.")
+  section("Things", things, "You see nothing here.")
   return all
 end
 

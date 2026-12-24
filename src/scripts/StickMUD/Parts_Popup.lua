@@ -134,7 +134,8 @@ end
 -- Asks before something that cannot be taken back. onYes runs only on the main button.
 function parts.confirm(question, yesText, onYes)
   local w = 320
-  local words, lines = parts.wrap(question, w - 34, 15)
+  -- At most about eight lines: a name in it can be of any length, and the buttons stand below.
+  local words, lines = parts.wrap(parts.shorten(question, 8 * (w - 34), 15), w - 34, 15)
   local high = math.floor(lines * 15 * 1.5)
   return parts.popup(nil, w, high + 78, function(box)
     local label = parts.label(box, "question", { 16, 14, w - 34, high }, "text")

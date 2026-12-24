@@ -6,10 +6,12 @@ local actions = {
 }
 local others = { "look", "drop" }
 
+local unknown = "What you carry shows here."
+
 local panel = { id = "bag", title = "Bag", icon = "bag", topics = { "items", "status" } }
 
 local function carried()
-  return state.items.inv
+  return state.items.inv or {}
 end
 
 -- "%d" cannot hold a large fortune on Windows.
@@ -62,9 +64,14 @@ local function closeGone(self)
   end
   for id, how in pairs(self.opened) do
     if not there[id] or how == "listed" and not state.items.inside[id] then
-      self.opened[id], self.orders[id] = nil, nil
+      self.opened[id] = nil
     elseif state.items.inside[id] then
       self.opened[id] = "listed"
+    end
+  end
+  for id in pairs(self.orders) do
+    if not there[id] then
+      self.orders[id] = nil
     end
   end
 end
@@ -75,7 +82,7 @@ local function addInside(self, rows, id)
   end
   self.orders[id] = self.orders[id] or {}
   for _, group in ipairs(parts.things(inside(), self.orders[id])) do
-    local row = parts.thingRow(group, { "look" }, inside)
+    local row = parts.thingRow(group, group.kind == "plain" and {} or { "get" }, inside, id)
     row.key, row.indent = id .. " " .. group.key, 1
     rows[#rows + 1] = row
   end
@@ -123,14 +130,14 @@ local function rows(self)
     end
   end
   if not carried()[1] then
-    all[#all + 1] = { key = "none", text = "You carry nothing.", dim = true, last = true }
+    all[#all + 1] = { key = "none", text = state.items.inv and "You carry nothing." or unknown, dim = true, last = true }
   end
   return all
 end
 
 function panel:build(box)
   self.opened, self.order, self.orders = {}, {}, {}
-  self.list = parts.list(box, { rowHeight = 34, empty = "What you carry shows here." })
+  self.list = parts.list(box, { rowHeight = 34, empty = unknown })
 end
 
 function panel:draw()

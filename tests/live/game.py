@@ -8,6 +8,8 @@ as the game does, waits until Mudlet has installed it, and then plays the script
 comment.
 
     gmcp <Message> <json>   sends a GMCP message
+    answer <Message> <json> from now on answers that request of Mudlet with a Char.Items.List. Without json it no longer
+                            does, as the game to a character who cannot see.
     text <line>             sends a line of game text
     wait <seconds>
     lua <file>              runs a file inside Mudlet (found beside the script) and prints what it returned
@@ -99,6 +101,8 @@ class Game:
         self.failed = False
         self.work = work
         self.runs = 0
+        self.answers = {}
+        self.sending = threading.Lock()
 
     def welcome(self, wait):
         """Waits for Mudlet to connect and agrees GMCP with it."""
@@ -149,6 +153,9 @@ class Game:
                     return data
                 body = data[3:end]
                 self.note("gmcp " + body.decode("utf-8", "replace") if data[2] == GMCP else f"option {data[2]} {body!r}")
+                answer = self.answers.get(body.decode("utf-8", "replace"))
+                if answer:
+                    self.send_gmcp("Char.Items.List", answer)
                 data = data[end + 2:]
             elif data[1] in NAMES:
                 if len(data) < 3:
@@ -162,7 +169,8 @@ class Game:
         return data
 
     def send_gmcp(self, message, body):
-        self.connection.sendall(bytes([IAC, SB, GMCP]) + f"{message} {body}".encode() + bytes([IAC, SE]))
+        with self.sending:
+            self.connection.sendall(bytes([IAC, SB, GMCP]) + f"{message} {body}".encode() + bytes([IAC, SE]))
 
     def run_lua(self, file):
         self.runs += 1
@@ -218,6 +226,11 @@ class Game:
             message, _, body = rest.partition(" ")
             json.loads(body)
             self.send_gmcp(message, body)
+        elif word == "answer":
+            message, _, body = rest.partition(" ")
+            if body:
+                json.loads(body)
+            self.answers[message] = body
         elif word == "text":
             self.connection.sendall(rest.encode() + b"\r\n")
         elif word == "wait":
