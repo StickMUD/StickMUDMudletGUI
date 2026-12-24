@@ -30,9 +30,13 @@ local function count(text, words)
 end
 
 -- The game offers the package in a running Mudlet: the old one goes, the new scripts run, then the events come, in
--- this order in 5.1.2, which raises the first one at once and the second on the next tick.
-local function offer(m)
+-- this order in 5.1.2, which raises the first one at once and the second on the next tick. meanwhile() is what happens
+-- until the new package has arrived.
+local function offer(m, meanwhile)
   m.raise("sysUninstallPackage", "StickMUD")
+  if meanwhile then
+    meanwhile()
+  end
   m.loadScripts()
   m.raise("sysServerGuiInstalled", "StickMUD")
   m.raise("sysInstallPackage", "StickMUD", "/x")
@@ -135,6 +139,45 @@ t.test("a 134 that was loaded only just now does not build its map or read its d
   t.ok(not m.widget("GUI.MapperConsole"))
   t.eq(next(GUI), nil)
   t.ok(m.widget("sm_panel_map").visible)
+end)
+
+-- What 134 has registered itself, and its timers, go on without its package. A second after its start it makes its map.
+t.test("a slow download of the new package changes nothing, with the old one's timers and handlers still going", function()
+  for _, case in ipairs({ { 2.5 }, { 6 }, { 2.5, true }, { 6, true } }) do
+    local gap, fresh = unpack(case)
+    local note = gap .. (fresh and " s after a start" or " s")
+    local m, before = with134({}, { fresh = fresh })
+    m.receive("Char.Vitals", fixtures["Char.Vitals"])
+    offer(m, function()
+      m.advance(gap / 2)
+      for _, message in ipairs({ "Char.Vitals", "Room.Info", "Char.Events.Session", "Game.Events.Active", "Group" }) do
+        m.receive(message, fixtures[message])
+      end
+      m.resize(1300, 800)
+      t.eq(m.borders().top, 40, "134 has answered the new size")
+      m.advance(gap / 2)
+      t.ok(#before.ran > 0)
+    end)
+    for i = #before.ran, 1, -1 do
+      before.ran[i] = nil
+    end
+    t.eq(old(m), {}, note)
+    local own = StickMUD.settings.get("own")
+    t.eq({ own.right, own.bottom }, { 0, 0 }, note)
+    t.eq({ m.borders().top, m.borders().right }, { 0, StickMUD.layout.r.borders.right }, note)
+    m.receive("Char.Name", fixtures["Char.Name"])
+    m.receive("Char.Vitals", t.copy(fixtures["Char.Vitals"], { hp = 44 }))
+    m.receive("Char.Events.Session", fixtures["Char.Events.Session"])
+    m.resize(1440, 900)
+    m.advance(10)
+    t.has(m.widget("sm_strip_health_value").text, "44 / 60")
+    t.ok(m.widget("sm_panel_map").visible, note)
+    t.eq({ before.ran, old(m), next(GUI) }, { {}, {} }, note)
+    t.eq({ m.borders().top, m.borders().bottom }, { 0, 54 }, note)
+    t.eq(count(m.main().text, restartLine), 0, note)
+    m.raise("sysUninstallPackage", "StickMUD")
+    t.eq(m.borders(), { top = 0, right = 0, bottom = 0, left = 0 }, note)
+  end
 end)
 
 t.test("the borders that 134 set are not taken for the player's", function()

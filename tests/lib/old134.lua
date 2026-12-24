@@ -304,12 +304,12 @@ return function(m, options)
     GUI.Left = Geyser.Label:new({ name = "GUI.Left", x = 0, y = 0, width = left, height = "100%" })
     all["GUI.Left"] = GUI.Left
   end
-  local _, height = getMainWindowSize()
   function updateBorders()
+    local width, height = getMainWindowSize()
     setBorderLeft(left)
     setBorderTop(height / 20)
     setBorderBottom(height / 10)
-    setBorderRight(662)
+    setBorderRight(width * 0.46)
   end
   updateBorders()
   handler("sysWindowResizeEvent", "updateBorders")
@@ -333,9 +333,22 @@ return function(m, options)
   GUI.GMCPTimers = { tempTimer(2, note("request")) }
   eventsCountdownTimer = tempTimer(1, function() CharEventsList() end, true)
 
+  local contents = {}
+  for box, console in pairs({ BoxWieldedWeapons = "WieldedWeaponsConsole", BoxWornArmour = "WornArmourConsole",
+    BoxInventory = "InventoryConsole", BoxRoomInv = "RoomConsole", BoxMap = "MapperConsole", BoxInfo = "InfoScrollBox",
+    BoxVideo = "VideoScrollBox" }) do
+    contents[box] = GUI[console] and console
+  end
   function on_content_box_press(box)
     note("on_content_box_press")()
-    GUI[box .. "CSS"]:set("background-color", "white")
+    for each, console in pairs(contents) do
+      if each == box then
+        GUI[console]:show()
+      else
+        GUI[console]:hide()
+      end
+    end
+    nextContentBox = box
   end
   nextContentBox = "BoxMap"
   -- GameInfo goes back to the panel before after three seconds.
