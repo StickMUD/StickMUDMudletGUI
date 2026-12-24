@@ -197,7 +197,7 @@ function state.clear()
   end
 end
 
--- One at a time, because a package update may bring keys the running state lacks.
+-- Running this script again must not lose what the game has sent.
 state.connected = state.connected or false
 for key, value in pairs(empty()) do
   state[key] = state[key] or value

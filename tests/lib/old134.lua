@@ -203,6 +203,9 @@ GUI.MobileBar HBox
   GUI.MobileEnemyHealth Gauge
 ]]
 
+-- In versions before these became lists.
+local olderNames = { ["GUI.GroupScrollBox"] = "GUI.GroupConsole", ["GUI.InfoScrollBox"] = "GUI.InfoConsole" }
+
 -- The tables that hold widgets which have no key of their own in GUI.
 local rows = {
   AbilityRows = "^GUI%.AbilityGauge%d", IncentiveGauges = "^GUI%.IncentiveGauge_",
@@ -225,21 +228,30 @@ SelectedPlayerRowIndex
 ]]
 
 -- m is the pretend Mudlet. Answers what the test needs to see: ran, the names of 134's functions that were called.
--- options: phone, fresh (134 was loaded just now, so the timers of its start are still to come).
+-- options: phone, fresh (134 was loaded just now, so the timers of its start are still to come), and version, for an
+-- older one: before 119 there was no layout file, before 98 the consoles and lists lay over their panels and not in them,
+-- before 66 there were no preferences, and only 113 had a panel on the left.
 return function(m, options)
   options = options or {}
+  local version = options.version or 134
   local ran = {}
   local function note(name)
     return function() ran[#ran + 1] = name end
   end
 
   GUI = { mobile = options.phone == true }
-  content_preferences_file = getMudletHomeDir() .. "/Content_Preferences.lua"
+  if version >= 66 then
+    content_preferences_file = getMudletHomeDir() .. "/Content_Preferences.lua"
+  end
   local all, above = {}, {}
   for indent, name, kind in (options.phone and phoneTree or tree):gmatch("( *)(%S+) ?(%S*)\n") do
     local depth = #indent / 2 + 1
+    name = version < 74 and olderNames[name] or name
+    -- The video came after 98.
+    local alone = version < 98 and depth == 3 and above[1].name == "GUI.Right" and name ~= "GUI.VideoScrollBox"
+      and (kind == "MiniConsole" or kind == "ScrollBox" or kind == "Container")
     local widget = Geyser[kind == "" and "Label" or kind]:new(
-      { name = name, x = 0, y = 0, width = "50%", height = "50%" }, above[depth - 1])
+      { name = name, x = 0, y = 0, width = "50%", height = "50%" }, not alone and above[depth - 1] or nil)
     above[depth], all[name] = widget, widget
     local free = true
     for key, pattern in pairs(rows) do
@@ -254,7 +266,9 @@ return function(m, options)
     end
   end
 
-  m.files[getMudletHomeDir() .. "/Layout_Settings.lua"] = "return {{[\"preset\"]=\"standard\",}}"
+  if version >= 119 then
+    m.files[getMudletHomeDir() .. "/Layout_Settings.lua"] = "return {{[\"preset\"]=\"Normal\",}}"
+  end
 
   local function handler(event, fn)
     return registerAnonymousEventHandler(event, fn)
@@ -263,6 +277,9 @@ return function(m, options)
   gmcpProtocolHandlerId = handler("sysProtocolEnabled", function() DeclareGMCPSupport() end)
   if options.phone then
     function updateMobileLayout()
+      setBorderLeft(0)
+      setBorderTop(0)
+      setBorderRight(0)
       setBorderBottom(45)
       GUI.MobileBar:move(0, "-45px")
     end
@@ -278,9 +295,14 @@ return function(m, options)
   GUI.PlayerDetailPopupWidth, GUI.SelectedPlayerRowIndex, GUI.FooterPillCSS = 250, 2, "border: none;"
   GUI.ScrollStyle = 1
 
+  local left = version == 113 and 144 or 0
+  if left > 0 then
+    GUI.Left = Geyser.Label:new({ name = "GUI.Left", x = 0, y = 0, width = left, height = "100%" })
+    all["GUI.Left"] = GUI.Left
+  end
   local _, height = getMainWindowSize()
   function updateBorders()
-    setBorderLeft(0)
+    setBorderLeft(left)
     setBorderTop(height / 20)
     setBorderBottom(height / 10)
     setBorderRight(662)

@@ -160,6 +160,11 @@ end
 
 function watch.start()
   watch.stop()
+  -- Mudlet may have ended while the media folder was aside.
+  local media = getMudletHomeDir() .. "/media"
+  if not io.exists(media) then
+    os.rename(media .. ".kept", media)
+  end
   watch.box = parts.container("sm_video", Geyser, { 0, 0, "100%", "100%" })
   watch.label = Geyser.Label:new({ name = key, x = 0, y = 0, width = 1, height = 1 }, watch.box)
   parts.style(watch.label, "sunk")

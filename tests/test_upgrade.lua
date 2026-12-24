@@ -147,6 +147,33 @@ t.test("the borders that 134 set are not taken for the player's", function()
   t.eq(m.borders(), { top = 0, right = 0, bottom = 0, left = 0 })
 end)
 
+local none = { top = 0, right = 0, bottom = 0, left = 0 }
+
+t.test("the borders of every older version go at once, and stay away after an uninstall", function()
+  for _, version in ipairs({ 134, 118, 113, 91, 65 }) do
+    local m = with134({}, { version = version })
+    t.ok(m.borders().top == 45 and m.borders().right == 662)
+    offer(m)
+    t.eq(m.borders(), { top = 0, right = 434, bottom = 54, left = 0 }, version)
+    t.eq(old(m), {}, version)
+    m.raise("sysUninstallPackage", "StickMUD")
+    t.eq(m.borders(), none, version)
+  end
+end)
+
+t.test("a player's own GUI is not an old version's, also with the scroll bars' style from the forum", function()
+  local m = t.mudlet{}
+  GUI = { Right = Geyser.Label:new({ name = "GUI.Right", x = 0, y = 0, width = 50, height = 50 }), ScrollStyle = 1 }
+  setBorderSizes(7, 0, 0, 0)
+  t.eq(StickMUD.cleanup134.run(), 0)
+  t.eq({ GUI.ScrollStyle, m.borders().top }, { 1, 7 })
+  t.ok(m.widget("GUI.Right"))
+  GUI.ScrollStyle = nil
+  function on_content_box_press() end
+  t.eq(StickMUD.cleanup134.run(), 0)
+  t.ok(m.widget("GUI.Right"))
+end)
+
 t.test("the video that 134 showed is stopped", function()
   local m = with134()
   nextContentBox = "BoxVideo"
@@ -226,6 +253,29 @@ t.test("134's preferences stay as long as ours are not on the disk", function()
   m.raise("sysInstallPackage", "StickMUD", "/x")
   table.save = save
   t.ok(m.files[m.home .. "/Content_Preferences.lua"])
+end)
+
+t.test("134's preferences stay when the disk was full, and are read at the next start", function()
+  local path = t.home .. "/StickMUD_Settings.lua"
+  local m = with134({ files = { [t.home .. "/Content_Preferences.lua"] =
+    { ["GUI.ChatAllConsole"] = { fontSize = 18 } } } })
+  m.loadScripts()
+  local save = table.save
+  -- It empties the file before it writes.
+  table.save = function(file)
+    m.files[file] = ""
+    return nil, "no space left on device"
+  end
+  m.raise("sysInstallPackage", "StickMUD", "/x")
+  table.save = save
+  t.eq(m.files[path], "")
+  t.ok(m.files[m.home .. "/Content_Preferences.lua"])
+  local files = t.copy(m.files)
+  m = t.mudlet{ files = files }
+  m.raise("sysLoadEvent", true)
+  m.advance(2)
+  t.eq(StickMUD.settings.get("textSize"), { chat = 18 })
+  t.eq(m.files[m.home .. "/Content_Preferences.lua"], nil)
 end)
 
 -- ---- Start and stop ---------------------------------------------------------------------------------------------
@@ -364,6 +414,17 @@ t.test("files that cannot be put aside are not risked for a video", function()
   t.eq(m.calls.purgeMediaCache, 0)
 end)
 
+t.test("a media folder that was left aside comes back at the next start", function()
+  local home = t.home
+  local m = t.mudlet{ files = { [home .. "/media.kept"] = "bell.wav" } }
+  m.start()
+  t.eq({ m.files[home .. "/media"], m.files[home .. "/media.kept"] }, { "bell.wav" })
+  -- With a new folder beside it neither is touched.
+  m = t.mudlet{ files = { [home .. "/media.kept"] = "bell.wav", [home .. "/media"] = "new" } }
+  m.start()
+  t.eq({ m.files[home .. "/media"], m.files[home .. "/media.kept"] }, { "new", "bell.wav" })
+end)
+
 t.test("a video that is streamed has no file, and is stopped too", function()
   local m = t.mudlet{}
   offer(m)
@@ -477,6 +538,18 @@ t.test("Mudlet closed on a phone does not take our border for the player's", fun
   phone(m)
   m.raise("sysUninstallPackage", "StickMUD")
   t.eq(m.borders().bottom, 9)
+end)
+
+t.test("on a phone the panels and borders of a version without a phone's bar go", function()
+  for _, version in ipairs({ 129, 118 }) do
+    local m = with134({ os = "android", width = 400, height = 760 }, { version = version })
+    t.ok(m.borders().top > 0 and m.borders().right > 0)
+    offer(m)
+    t.eq(m.borders(), { top = 0, right = 0, bottom = 38, left = 0 }, version)
+    t.eq(old(m), {}, version)
+    m.raise("sysUninstallPackage", "StickMUD")
+    t.eq(m.borders(), none, version)
+  end
 end)
 
 t.test("134's phone bar gives way to ours", function()

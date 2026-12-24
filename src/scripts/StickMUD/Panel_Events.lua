@@ -410,6 +410,4 @@ function panel:news()
   return new
 end
 
--- After an update the state is still there, and the game's next list may bring no change that would call news().
-panel.seen = running()
 panels.register(panel)

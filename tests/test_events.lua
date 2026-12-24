@@ -608,7 +608,7 @@ t.test("what runs at the sign-in is no news, but what starts after it is", funct
   t.eq(new(), true)
 end)
 
-t.test("an update of the package keeps in mind what was running, so only what starts after it is news", function()
+t.test("after an update of the package what runs already is no news, and what starts then is", function()
   -- The game sends its lists again, the same or with a new end.
   for _, ends in ipairs({ noon + 1800, noon + 900 }) do
     local m = window()

@@ -373,7 +373,7 @@ local function named(m, message, name)
   m.receive(message, t.copy(fixtures[message], { name = name }))
 end
 
-t.test("chat stays through a lost connection, a goodbye and a package update", function()
+t.test("chat stays through a lost connection, a goodbye and the scripts run again", function()
   local m, state = begin()
   named(m, "Char.Name", "Copilot")
   say(m, "Tell", "bob", "kept")

@@ -393,6 +393,4 @@ function chat.stop()
   end
 end
 
--- After an update of the package the lines are still there, and the panel may be a hidden one.
-panel.badge = countNew("all", chat.marks.panel)
 panels.register(panel)

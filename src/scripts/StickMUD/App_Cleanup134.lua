@@ -2,9 +2,16 @@ StickMUD.cleanup134 = StickMUD.cleanup134 or {}
 
 local cleanup134 = StickMUD.cleanup134
 
-local roots = {
-  ["GUI.Top"] = true, ["GUI.Bottom"] = true, ["GUI.Middle"] = true, ["GUI.Right"] = true, ["GUI.MobileBar"] = true,
-}
+-- What had nothing of ours around it. GUI.Left was only in 113, and up to 97 the consoles and lists stood on their own.
+local roots = {}
+for name in ([[
+  Top Bottom Middle Left Right MobileBar
+  AbilitiesConsole ChatAllConsole ChatClanConsole ChatGuildConsole ChatLocalConsole ChatTellsConsole EventsScrollBox
+  GroupConsole GroupScrollBox HelpContainer InfoConsole InfoScrollBox InventoryConsole PlayersScrollBox RoomConsole
+  SessionConsole SessionScrollBox TrainingScrollBox WieldedWeaponsConsole WornArmourConsole
+]]):gmatch("%S+") do
+  roots["GUI." .. name] = true
+end
 
 -- What 134 keeps in GUI beside its widgets. A player's own scripts may use GUI too, so only these names go.
 local data = [[
@@ -110,15 +117,23 @@ local function silence()
   end)
 end
 
+-- A player's own GUI may have a Right too, as in Mudlet's guide, or the ScrollStyle from its forum. The first global is
+-- only ours but came with 66, so for a version before that both of the others must be there.
+local function ran()
+  return type(GUI) == "table" and (type(content_preferences_file) == "string"
+    or GUI.ScrollStyle ~= nil and type(on_content_box_press) == "function")
+end
+
 -- Takes a version up to 134 off the screen when it ran in this session, and answers how much of it would not go.
 function cleanup134.run()
-  -- Other scripts have a GUI.Right too, for Mudlet's own guide names panels so. This global is only 134's.
-  if type(content_preferences_file) ~= "string" or type(GUI) ~= "table" then
+  if not ran() then
     return 0
   end
   content_preferences_file = nil
 
   silence()
+  -- Every version set all four borders at its start, so none of them is the player's.
+  setBorderSizes(0)
   if nextContentBox == "BoxVideo" then
     StickMUD.watch.silence()
     nextContentBox = nil

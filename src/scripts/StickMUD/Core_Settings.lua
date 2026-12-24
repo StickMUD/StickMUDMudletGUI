@@ -323,7 +323,7 @@ local function importFrom134()
 end
 
 function settings.load()
-  -- A package update loads again, and a waiting change must reach the file before it is read.
+  -- A second start loads again, and a waiting change must reach the file before it is read.
   settings.flush()
   settings.values = copy(defaults)
   local path = settings.path()
@@ -334,6 +334,7 @@ function settings.load()
   local data = read(path)
   if not data or type(data.version) ~= "number" then
     keepAside(".bad")
+    importFrom134()
   elseif data.version ~= version then
     keepAside(".v" .. data.version)
   else

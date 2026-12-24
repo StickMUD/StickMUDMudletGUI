@@ -229,7 +229,7 @@ t.test("the sign-in is when the first status after a connection came, and only a
   state.stop()
   state.start()
   m.receive("Char.Status", status{ session_login = "Sun Dec 20 23:10:00 2026", session_rooms = 6 })
-  t.eq(state.signedIn, 1700000020, "an update of the package")
+  t.eq(state.signedIn, 1700000020, "a second start")
   m.disconnect()
   t.eq(state.signedIn, nil)
 end)
