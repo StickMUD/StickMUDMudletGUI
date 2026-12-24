@@ -608,6 +608,26 @@ t.test("what runs at the sign-in is no news, but what starts after it is", funct
   t.eq(new(), true)
 end)
 
+t.test("an update of the package keeps in mind what was running, so only what starts after it is news", function()
+  -- The game sends its lists again, the same or with a new end.
+  for _, ends in ipairs({ noon + 1800, noon + 900 }) do
+    local m = window()
+    StickMUD.panels.open("players")
+    m.advance(0)
+    tell(m, { event("A", "First", 1) })
+    m.raise("sysUninstallPackage", "StickMUD")
+    m.loadScripts()
+    m.raise("sysInstallPackage", "StickMUD", "/x")
+    m.advance(0)
+    t.ok(not StickMUD.panels.isVisible("events"))
+    tell(m, { event("A", "First", 1, { end_time = ends }) })
+    t.eq(StickMUD.panels.isNew("events"), false)
+    m.receive("Game.Events.Start", event("B", "Second", 1, { start_time = noon, end_time = noon + 60 }))
+    m.advance(0)
+    t.eq(StickMUD.panels.isNew("events"), true)
+  end
+end)
+
 t.test("text of 20 pixels and the day's colors keep every row's words", function()
   for _, bg in ipairs({ { 0, 0, 0 }, { 255, 255, 255 } }) do
     local m = window{ bg = bg, width = 1000, height = 700 }

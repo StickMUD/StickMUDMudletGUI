@@ -1144,8 +1144,8 @@ local function clockIs(gameTime)
   state.clock = { least = ahead, most = ahead, exact = ahead }
 end
 
--- What is begun by now, and what is still to come, are the limits. When they contradict what was known, the computer's
--- clock was changed since, and only they count.
+-- What is begun by now, and what is still to come, are the limits. They contradict what was known when the computer's
+-- clock was changed since, or when the game is late to end an event. Nothing tells which, so then only they count.
 local function limitClock(begun, toCome)
   local now, clock, least, most = StickMUD.timers.now(), state.clock, -math.huge, math.huge
   for _, when in ipairs(begun) do
