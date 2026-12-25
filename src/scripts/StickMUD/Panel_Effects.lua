@@ -92,12 +92,14 @@ local function timeOf(effect)
   return left > 0 and timers.text(left) or effect.kind == "ability" and "active" or ""
 end
 
+-- The time is not in the row's name: a screen reader would hear of a new name each second. It has a label of its own.
 local function effectRow(effect, section)
   local name = shown(effect.name)
+  local cure = effect.kind == "affliction" and (effect.cure or "No known cure") or nil
   return {
     key = effect.id, icon = section.icon, iconToken = section.token, right = timeOf(effect), tip = effect.desc,
-    text = effect.warn and name .. " (ends soon)" or name, name = effect.warn and name .. ", ends soon" or name,
-    note = effect.kind == "affliction" and (effect.cure or "No known cure") or nil, wraps = true,
+    text = effect.warn and name .. " (ends soon)" or name, note = cure, wraps = true,
+    name = name .. (effect.warn and ", ends soon" or "") .. (cure and ", " .. cure or ""),
   }
 end
 

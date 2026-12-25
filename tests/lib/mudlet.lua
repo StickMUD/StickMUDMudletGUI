@@ -25,9 +25,10 @@ local changesWidget = {
   "clearCmdLine", "clearWindow", "cecho", "cechoLink", "createCommandLine", "createLabel", "createMapper",
   "createMiniConsole", "createScrollBox", "decho", "dechoLink", "deleteCommandLine", "deleteLabel",
   "deleteMiniConsole", "deleteScrollBox", "echo", "echoLink", "hideWindow", "lowerWindow", "moveWindow",
+  "pauseMovie", "startMovie",
   "printCmdLine", "appendCmdLine", "raiseWindow", "resetBackgroundImage", "resetSvgTint", "resizeWindow",
   "setBackgroundColor", "setBackgroundImage", "setBgColor", "setBold", "setCmdLineStyleSheet", "setFgColor", "setFont",
-  "setFontSize", "setLabelAccessibleName", "setLabelStyleSheet", "setLabelToolTip", "setMiniConsoleFontSize",
+  "setFontSize", "setLabelAccessibleName", "setLabelStyleSheet", "setLabelToolTip", "setMiniConsoleFontSize", "setMovie",
   "setSvgTint", "setWindow", "setWindowWrap", "setWindowWrapHangingIndent", "showWindow", "scrollTo",
 }
 
@@ -335,10 +336,14 @@ return function(world)
       if not widget then
         return nil, string.format("window '%s' not found", name)
       end
+      local changed = widget.shown ~= shown
       widget.shown = shown
       -- One that hides hands the keyboard back.
       if not shown and world.keyboard == name then
         world.keyboard = "main"
+      end
+      if changed then
+        world.settle(widget)
       end
       return true
     end
@@ -414,6 +419,38 @@ return function(world)
       widest, lines = math.max(widest, letters(line) + bold / 5), lines + 1
     end
     return math.ceil(widest * size / 2), math.ceil(lines * size * 1.4)
+  end
+
+  -- It begins anew each time, also with the same file. A new style sheet, another size and hiding do nothing to it.
+  function api.setMovie(name, path)
+    local widget = world.widgets[needString("setMovie", 1, name)]
+    path = needString("setMovie", 2, path)
+    if not widget or widget.kind ~= "label" then
+      return nil, string.format("label '%s' does not exist", name)
+    end
+    local file = io.open(path)
+    local first = file and file:read("*a"):sub(1, 6)
+    if file then
+      file:close()
+    end
+    if first ~= "GIF89a" then
+      return nil, string.format("no valid movie found at '%s'", path)
+    end
+    widget.movie, widget.movies, widget.text, widget.moviePaused = path, (widget.movies or 0) + 1, "", false
+    return true
+  end
+
+  for caller, paused in pairs({ startMovie = false, pauseMovie = true }) do
+    api[caller] = function(name)
+      local widget = world.widgets[needString(caller, 1, name)]
+      if not widget or widget.kind ~= "label" then
+        return nil, string.format("label '%s' does not exist", name)
+      elseif not widget.movie then
+        return nil, string.format("no movie found at label '%s'", name)
+      end
+      widget.moviePaused = paused
+      return true
+    end
   end
 
   function api.setLabelToolTip(name, text, duration)
@@ -592,7 +629,7 @@ return function(world)
       end
     end
     if widget.bufferSize and lastRow(widget) + 1 > widget.bufferSize then
-      widget.rows = widget.rows - widget.batch
+      widget.rows = (widget.rows or 0) - widget.batch
       widget.scroll = widget.scroll and widget.scroll - widget.batch
     end
   end
@@ -608,7 +645,10 @@ return function(world)
       fill(widget, plain[caller](text))
     end
     if widget.kind == "label" and caller == "echo" then
-      widget.text = text
+      -- Another text takes a moving picture's place, also an empty one. Qt takes no notice of the text that is there.
+      if text ~= widget.text then
+        widget.text, widget.movie, widget.moviePaused = text, nil, nil
+      end
     elseif widget.kind == "miniconsole" or widget.kind == "main" then
       widget.text = widget.text .. plain[caller](text)
     else

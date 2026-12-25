@@ -1,0 +1,150 @@
+# What players chose for their card: nothing, what is free, each scene, each frame, all of the sixth tier, long words and a
+# long name, signs beside words, large text, all of it taken back while the card is open, and one's own card. For 1440x900
+# and 1000x700.
+gmcp Char.Name {"name": "Tamsin", "fullname": "Tamsin"}
+fixture Char.Status
+gmcp Char.Status {"name": "Tamsin", "fullname": "Tamsin", "level": 60}
+fixture Char.Vitals
+do StickMUD.layout.setMode("full")
+do if not StickMUD.panels.isVisible("players") then StickMUD.panels.open("players") end
+lua cardof.lua
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+do return liveCard("Rowena")
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot nothing
+tidy card
+unseen card LAN
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 0, "flair": {"card": "spirit"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 0, "flair": {"card": "spirit"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot free
+tidy card
+see card Hunting wraiths
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 1, "flair": {"name": "gold", "card": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 1, "flair": {"name": "gold", "card": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot card-gold
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 1, "flair": {"name": "gold", "card": "fire"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 1, "flair": {"name": "gold", "card": "fire"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot card-fire
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 1, "flair": {"name": "gold", "card": "water"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 1, "flair": {"name": "gold", "card": "water"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot card-water
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 1, "flair": {"name": "gold", "card": "earth"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 1, "flair": {"name": "gold", "card": "earth"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot card-earth
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 1, "flair": {"name": "gold", "card": "wind"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 1, "flair": {"name": "gold", "card": "wind"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot card-wind
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"scene": "fire", "frame": "none", "name": "fire"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"scene": "fire", "frame": "none", "name": "fire"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot scene-fire
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"scene": "water", "frame": "line", "name": "water"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"scene": "water", "frame": "line", "name": "water"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot scene-water
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"scene": "earth", "frame": "thorns", "name": "earth"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"scene": "earth", "frame": "thorns", "name": "earth"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot scene-earth
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"scene": "wind", "frame": "stars", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"scene": "wind", "frame": "stars", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot scene-wind
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"scene": "spirit", "frame": "flames", "name": "spirit"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"scene": "spirit", "frame": "flames", "name": "spirit"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot scene-spirit
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 3, "flair": {"card": "gold", "frame": "line", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 3, "flair": {"card": "gold", "frame": "line", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot frame-line
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 3, "flair": {"card": "spirit", "frame": "laurel", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 3, "flair": {"card": "spirit", "frame": "laurel", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot frame-laurel
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 3, "flair": {"card": "fire", "frame": "thorns", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 3, "flair": {"card": "fire", "frame": "thorns", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot frame-thorns
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 3, "flair": {"card": "water", "frame": "flames", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 3, "flair": {"card": "water", "frame": "flames", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot frame-flames
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 3, "flair": {"card": "wind", "frame": "stars", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 3, "flair": {"card": "wind", "frame": "stars", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot frame-stars
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 6, "flair": {"scene": "spirit", "frame": "laurel", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 6, "flair": {"scene": "spirit", "frame": "laurel", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot all
+tidy card
+see card LAN
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 400, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0, "tier": 6, "flair": {"scene": "water", "frame": "flames", "name": "water"}, "words": "Ask me about the old lighthouses", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 400, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0, "tier": 6, "flair": {"scene": "water", "frame": "flames", "name": "water"}, "words": "Ask me about the old lighthouses", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot signs
+tidy card
+see card Staff
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 400, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0, "tier": 6, "flair": {"card": "earth", "frame": "stars", "name": "earth"}, "words": "Ask me about the old lighthouses", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 400, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0, "tier": 6, "flair": {"card": "earth", "frame": "stars", "name": "earth"}, "words": "Ask me about the old lighthouses", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot signs-band
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 4, "flair": {"scene": "wind", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 4, "flair": {"scene": "wind", "name": "gold"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot noframe
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "bartholomew", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 6, "flair": {"scene": "earth", "frame": "line", "name": "fire"}, "words": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", "clan_tag": "EMBER"}]
+do return liveCard("Bartholomew")
+gmcp Game.Players.Info {"name": "bartholomew", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 6, "flair": {"scene": "earth", "frame": "line", "name": "fire"}, "words": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", "clan_tag": "EMBER", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot long
+tidy card
+do StickMUD.settings.set("textSize", { players = 20 })
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 400, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0, "tier": 6, "flair": {"scene": "fire", "frame": "thorns", "name": "spirit"}, "words": "Ask me about the old lighthouses", "clan_tag": "LAN"}]
+do return liveCard("Rowena")
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 400, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0, "tier": 6, "flair": {"scene": "fire", "frame": "thorns", "name": "spirit"}, "words": "Ask me about the old lighthouses", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot large
+tidy card
+do StickMUD.settings.set("textSize", {})
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot gone
+tidy card
+unseen card old lighthouses
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 6, "flair": {"scene": "water", "frame": "stars", "name": "gold"}, "words": "Off to the harbor", "clan_tag": "LAN"}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+fixture Char.Flair
+do return liveCard("Tamsin")
+wait 0.5
+see card Your flair
+shot own
+tidy card
+click sm_popup_flair
+wait 0.5
+do assert(not StickMUD.parts.popupAt(), "the card is still open") assert(StickMUD.panels.isVisible("flair"), "no panel")

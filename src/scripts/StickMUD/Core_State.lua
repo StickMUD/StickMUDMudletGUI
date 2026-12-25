@@ -15,7 +15,7 @@ local modules = {
 -- "moment", "player" and "guildPage" report that something happened, so clear() leaves them out.
 local topics = {
   "connected", "vitals", "enemy", "status", "stats", "room", "people", "items", "effects", "resists", "channels",
-  "players", "party", "events", "training", "gains", "help",
+  "players", "party", "events", "training", "gains", "help", "flair",
 }
 
 local vitalNumbers = { "hp", "maxhp", "sp", "maxsp", "fp", "maxfp", "nl" }
@@ -38,6 +38,24 @@ local slots = {
   "necklace", "ring", "ring2", "shield", "shoulders",
 }
 local worn = { Yes = true, No = true, Damaged = true }
+
+-- What each part of a player's flair can be, its default first.
+local looks = {
+  card = { "gold", "fire", "water", "earth", "wind", "spirit" },
+  name = { "plain", "gold", "fire", "water", "earth", "spirit" },
+  banner = { "none", "fire", "water", "earth", "wind", "spirit" },
+  frame = { "none", "line", "laurel", "thorns", "flames", "stars" },
+  scene = { "none", "fire", "water", "earth", "wind", "spirit" },
+  movement = { "off", "on" },
+}
+local canBe = {}
+for part, values in pairs(looks) do
+  canBe[part] = {}
+  for _, value in ipairs(values) do
+    canBe[part][value] = true
+  end
+end
+local highestTier, longestWords, longestTag = 6, 32, 5
 
 local exitOrder = {}
 for i, names in ipairs({
@@ -190,7 +208,7 @@ function state.clear()
   for key, value in pairs(empty()) do
     state[key] = value
   end
-  state.party, state.unlistedSince, state.signedIn = nil, nil, nil
+  state.party, state.flair, state.unlistedSince, state.signedIn = nil, nil, nil, nil
   StickMUD.timers.stop("state")
   forgetRequests()
   for _, topic in ipairs(topics) do
@@ -205,12 +223,18 @@ for key, value in pairs(empty()) do
 end
 -- Chat outlasts clear(): it is its owner's until the game names another character.
 state.chat = state.chat or noChat()
+-- What this connection has shown of the game. Its lines share it, as a later one can tell how those before it are
+-- answered.
+state.game = state.game or {}
 
-local function ownChat(name)
+local function belongsTo(name)
   if not name then
     return
   end
   name = lower(name)
+  if state.status.name and lower(state.status.name) ~= name then
+    publish("flair", nil)
+  end
   if state.chatOwner and state.chatOwner ~= name then
     state.chat = noChat()
     bus.emit("chat")
@@ -227,7 +251,7 @@ on["Char.Name"] = function(body)
   local status = copy(state.status)
   status.name = text(body.name)
   status.fullname = text(body.fullname)
-  ownChat(status.name)
+  belongsTo(status.name)
   publish("status", status)
 end
 
@@ -311,7 +335,7 @@ on["Char.Status"] = function(body)
       status.equipment[slot] = body[slot]
     end
   end
-  ownChat(text(body.name))
+  belongsTo(text(body.name))
   -- The game names the sign-in by its own clock, without a zone. The first status after a connection comes with it.
   if state.signingIn and status.login then
     state.signedIn, state.signingIn = StickMUD.timers.now(), nil
@@ -882,12 +906,19 @@ on["Comm.Channel.Text"] = function(body)
   end
   local at = position(state.channels, "name", channel)
   local who = talkerIn(channel, text(body.talker), words)
+  -- It goes into a command, so nothing else may be in it.
+  local id = (text(body.reply_id) or ""):match("^[A-Za-z0-9]+$")
+  if id and not state.game.givesIds then
+    state.game.givesIds, state.idGames = true, (state.idGames or 0) + 1
+  end
   local line = {
     time = StickMUD.timers.now(),
     channel = channel,
     who = who,
     text = words,
     command = commandFor(channel, at, who),
+    replyId = id,
+    game = state.game,
     tab = tabFor(channel, at),
   }
   addLine("all", line)
@@ -903,10 +934,83 @@ on["Game.Info"] = function(body)
   end
 end
 
-local askAgainAfter = 10
+local askAgainAfter, giveUpAfter = 10, 60
 
 local function flag(v)
   return (number(v) or 0) > 0
+end
+
+-- One line of plain text. The markup in it is escaped where it is drawn.
+local function oneLine(v, longest)
+  v = text(v)
+  if not v then
+    return nil
+  end
+  v = v:gsub("\27%[[%d;]*m", ""):gsub("\194[\128-\159]", "\n"):gsub("\226\128[\168\169]", "\n")
+  v = v:gsub("[%z\1-\31\127]+", " "):match("^ *(.-) *$")
+  -- In bytes it is at least as long as in letters.
+  if #v <= longest then
+    return text(v)
+  end
+  -- A letter has four bytes at most. Bytes that belong to none are left out.
+  local letters = {}
+  for letter in v:gmatch("[^\128-\191][\128-\191]?[\128-\191]?[\128-\191]?") do
+    letters[#letters + 1] = letter
+    if #letters == longest then
+      break
+    end
+  end
+  return text((table.concat(letters):gsub(" +$", "")))
+end
+
+-- Words as others would get to see them.
+function state.wordsOf(typed)
+  return oneLine(typed, longestWords)
+end
+state.longestWords = longestWords
+
+-- The tier a part of flair needs, or nil when there is none like it here.
+local function tier(v)
+  v = number(v)
+  return v and v >= 0 and v <= highestTier and v % 1 == 0 and v or nil
+end
+
+-- The tier somebody has. One of a newer game, above those known here, has all of them.
+local function tierOf(body)
+  local v = number(body.tier)
+  return v and v >= 0 and v % 1 == 0 and math.min(v, highestTier) or 0
+end
+
+-- The game alone judges what a tier allows. A newer game may send what this package cannot draw.
+local function look(body)
+  body = list(body)
+  local made = {}
+  for part, values in pairs(looks) do
+    made[part] = canBe[part][body[part]] and body[part] or values[1]
+  end
+  return made
+end
+
+on["Char.Flair"] = function(body)
+  if type(body) ~= "table" then
+    return
+  end
+  local sent, needed = list(body.parts), {}
+  for part, values in pairs(canBe) do
+    local tiers = list(sent[part])
+    needed[part] = {}
+    for value in pairs(values) do
+      needed[part][value] = tier(tiers[value])
+    end
+  end
+  publish("flair", {
+    tier = tierOf(body),
+    shown = flag(body.shown),
+    blocked = flag(body.blocked),
+    words = oneLine(body.words, longestWords),
+    choices = look(body.choices),
+    parts = needed,
+  })
 end
 
 local function player(body)
@@ -922,6 +1026,10 @@ local function player(body)
       staff = flag(body.coder),
       away = flag(body.afk),
       pk = flag(body.opt_in_pk),
+      tier = tierOf(body),
+      words = oneLine(body.words, longestWords),
+      tag = oneLine(body.clan_tag, longestTag),
+      flair = look(body.flair),
     }
   end
 end
@@ -936,14 +1044,31 @@ local function byStanding(a, b)
   return a.name < b.name
 end
 
+-- The answer as it is with the flair of a newer list, or nil when that is the same.
+local function withFlairOf(row, answer)
+  if row.tier ~= answer.tier or row.words ~= answer.words or row.tag ~= answer.tag
+    or not same(row.flair, answer.flair) then
+    local made = copy(answer)
+    made.tier, made.words, made.tag, made.flair = row.tier, row.words, row.tag, copy(row.flair)
+    return made
+  end
+end
+
 on["Game.Players.List"] = function(body)
-  local players, named, over = {}, {}, {}
+  local players, named, over, changed = {}, {}, {}, {}
   for _, row in ipairs(list(body)) do
     local one = player(row)
     players[#players + 1] = one
     if one then
-      named[lower(one.name)] = true
-      state.met[lower(one.name)] = true
+      local name = lower(one.name)
+      named[name] = true
+      state.met[name] = true
+      local answer = state.details[name]
+      local newer = answer and not answer.missing and withFlairOf(one, answer)
+      if newer then
+        state.details[name] = newer
+        changed[#changed + 1] = name
+      end
     end
   end
   -- The game names the same players here and in an answer, so the list ends an older answer that it contradicts.
@@ -957,8 +1082,10 @@ on["Game.Players.List"] = function(body)
   end
   table.sort(players, byStanding)
   tell("players", players)
-  for _, name in ipairs(over) do
-    bus.emit("player", name)
+  for _, names in ipairs({ over, changed }) do
+    for _, name in ipairs(names) do
+      bus.emit("player", name)
+    end
   end
 end
 
@@ -994,17 +1121,32 @@ local function details(body)
   return made
 end
 
--- Some requests are never answered, and would take a later "{}" meant for another.
+-- The game answers in order, so a request that ran out keeps its place: its answer may only be late. Some requests are
+-- never answered, so it is given up in the end.
 local function forgetUnanswered()
   local now = StickMUD.timers.now()
   for i = #state.pending, 1, -1 do
-    if now - state.pending[i].at > askAgainAfter then
+    local one = state.pending[i]
+    if now - one.at > giveUpAfter or one.doubtful and now - one.at > askAgainAfter then
       table.remove(state.pending, i)
     end
   end
 end
 
--- "{}" names nobody, so it answers the oldest request still open: the game replies in order.
+-- "{}" names nobody, so it answers the oldest request in the queue.
+local function nobody()
+  local now, oldest = StickMUD.timers.now(), table.remove(state.pending, 1)
+  if not oldest then
+    return
+  elseif now - oldest.at <= askAgainAfter then
+    return oldest.name
+  end
+  -- If it never had an answer, this "{}" was that of one still waiting, which then must not keep its place.
+  for _, one in ipairs(state.pending) do
+    one.doubtful = one.doubtful or now - one.at <= askAgainAfter
+  end
+end
+
 on["Game.Players.Info"] = function(body)
   if type(body) ~= "table" then
     return
@@ -1015,13 +1157,11 @@ on["Game.Players.Info"] = function(body)
     found = details(body)
     name = lower(name)
     state.met[name] = true
-    local at = position(state.pending, "name", name)
-    if at then
-      table.remove(state.pending, at)
+    for _ = 1, position(state.pending, "name", name) or 0 do
+      table.remove(state.pending, 1)
     end
   elseif next(body) == nil then
-    local oldest = table.remove(state.pending, 1)
-    name = oldest and oldest.name
+    name = nobody()
     found = name and { name = name, missing = true }
   end
   if found and not same(state.details[name], found) then
@@ -1039,10 +1179,17 @@ function state.player(name)
   local now = StickMUD.timers.now()
   if not state.notSignedIn() and now - (state.asked[name] or 0) >= askAgainAfter then
     state.asked[name] = now
+    forgetUnanswered()
     state.pending[#state.pending + 1] = { name = name, at = now }
     sendGMCP("Game.Players.Info " .. yajl.to_string(name))
   end
   return state.details[name]
+end
+
+-- Whether the game may still answer about this player.
+function state.waiting(name)
+  local at = state.asked[lower(name)]
+  return at ~= nil and StickMUD.timers.now() - at <= askAgainAfter
 end
 
 on["Group"] = function(body)
@@ -1448,7 +1595,7 @@ function state.start(wanted, unused)
     end
   end)
   listen("sysConnectionEvent", function()
-    state.signingIn, state.unsure = true, nil
+    state.signingIn, state.unsure, state.game = true, nil, {}
     publish("connected", true)
   end)
   listen("sysDisconnectionEvent", lost)

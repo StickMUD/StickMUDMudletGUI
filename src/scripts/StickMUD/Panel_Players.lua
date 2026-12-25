@@ -28,12 +28,15 @@ local function matches(player, filter)
   return true
 end
 
-local function row(player)
+function panel.row(player)
   local name, what = state.capital(player.name), standing(player)
   local function open()
     StickMUD.card.open(name)
   end
-  local marks, said = {}, name .. ", " .. what
+  local words, tag, heart = player.words, player.tag, player.tier > 0
+  local marks = {}
+  local said = name .. (tag and ", clan " .. tag or "") .. (heart and ", Supports StickMUD" or "")
+    .. (words and ", " .. words or "") .. ", " .. what
   if player.away then
     marks[1] = { text = "Away", tip = "Idle for more than five minutes", onClick = open, mark = true }
     said = said .. ", away"
@@ -42,8 +45,12 @@ local function row(player)
     marks[#marks + 1] = { text = "PK", tip = "Takes part in player killing", onClick = open, mark = true }
     said = said .. ", takes part in player killing"
   end
-  return { key = player.name, portrait = parts.portraitPath(player.race, player.gender), text = name, note = what,
-    actions = marks, name = said, onClick = open }
+  return { key = player.name, portrait = parts.portraitPath(player.race, player.gender), text = name,
+    note = words or what, pointed = words and what, actions = marks, name = said, onClick = open,
+    tip = (words or tag) and string.format("%s%s, %s%s", name, tag and " (" .. tag .. ")" or "", what,
+      words and ", “" .. words .. "”" or ""),
+    banner = parts.bannerPath(player.flair.banner), textToken = parts.nameToken(player.flair.name),
+    moves = StickMUD.card.moves(player.flair), framed = player.flair.frame ~= "none", tag = tag, heart = heart }
 end
 
 local function rows(filter)
@@ -51,7 +58,7 @@ local function rows(filter)
   for _, player in ipairs(state.players) do
     if matches(player, filter) then
       local list = player.staff and staff or others
-      list[#list + 1] = row(player)
+      list[#list + 1] = panel.row(player)
     end
   end
   if not staff[1] then
@@ -99,7 +106,7 @@ function panel:build(box)
       self.input:clear()
       apply(self, "")
     end })
-  self.list = parts.list(box, { rowHeight = 52 })
+  self.list = parts.list(box, { rowHeight = 52, steady = true })
 end
 
 function panel:draw()
@@ -113,5 +120,11 @@ end
 function panel:note()
   return state.told.players and #state.players .. " on" or nil
 end
+
+StickMUD.bus.on("settings", "players panel", function(key)
+  if key == "movement" then
+    panels.refresh("players")
+  end
+end)
 
 panels.register(panel)

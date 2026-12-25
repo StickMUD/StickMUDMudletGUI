@@ -330,8 +330,9 @@ t.test("sound: it names what is playing, without folder or ending", function()
   m.play({ type = "sound", name = "forest.mp3", key = "c" })
   m.advance(0)
   t.eq(first(), "Playing: forest, night birds.v2")
-  for _, one in ipairs({ { "ambience/forest.mp3", "a" }, { "night_birds.v2.wav", "b" }, { "forest.mp3", "c" } }) do
-    m.finish({ type = "sound", name = one[1], key = one[2] })
+  for _, one in ipairs({ { "ambience/forest.mp3", "a", "music" }, { "night_birds.v2.wav", "b", "sound" },
+    { "forest.mp3", "c", "sound" } }) do
+    m.finish({ type = one[3], name = one[1], key = one[2] })
   end
   m.advance(0)
   t.eq(first(), "Nothing is playing.")
@@ -426,6 +427,19 @@ t.test("settings: the layout's choices", function()
   t.eq(get("accent"), "auto")
 end)
 
+t.test("settings: Movement is on at first, is only about what this player sees, and is kept", function()
+  local m = window("settings")
+  t.eq(get("movement"), true)
+  t.ok(find(m, "settings", "Movement: On, chosen"))
+  t.has(all(m, "settings"), "This is only about what you see.")
+  press(m, "settings", "Movement: Off")
+  t.eq({ get("movement"), m.sent }, { false, {} })
+  t.ok(find(m, "settings", "Movement: Off, chosen"))
+  StickMUD.settings.flush()
+  StickMUD.settings.load()
+  t.eq(get("movement"), false)
+end)
+
 t.test("settings: a layout that the window has no room for says so", function()
   local m = window("settings", nil, { width = 1000, height = 700 })
   press(m, "settings", "Layout: Full")
@@ -517,21 +531,21 @@ end)
 t.test("settings: the reset asks first, and says what it changes and what not", function()
   local m = window("settings")
   local changes = { mode = "full", width = "wide", theme = "day", accent = "fire", hidden = { bag = true },
-    textSize = { chat = 18 }, matchGame = true }
+    textSize = { chat = 18 }, matchGame = true, movement = false }
   for key, value in pairs(changes) do
     StickMUD.settings.set(key, value)
   end
   m.advance(0)
   press(m, "settings", "Reset the layout")
-  t.eq(plain(m.widget("sm_popup_question").html), "Put the layout, panels, colors, text sizes and chat choices back to "
-    .. "how they came, and leave your channels and sounds as they are?")
+  t.eq(plain(m.widget("sm_popup_question").html), "Put the layout, panels, colors, movement, text sizes and chat "
+    .. "choices back to how they came, and leave your channels and sounds as they are?")
   m.click("sm_popup_no")
   t.eq(get("mode"), "full")
   press(m, "settings", "Reset the layout")
   m.click("sm_popup_yes")
   m.advance(0)
-  t.eq({ get("mode"), get("width"), get("theme"), get("accent"), get("hidden"), get("textSize"), get("matchGame") },
-    { "balanced", "normal", "auto", "auto", {}, {}, false })
+  t.eq({ get("mode"), get("width"), get("theme"), get("accent"), get("hidden"), get("textSize"), get("matchGame"),
+    get("movement") }, { "balanced", "normal", "auto", "auto", {}, {}, false, true })
   t.ok(StickMUD.panels.isVisible("settings"))
   t.ok(find(m, "settings", "Layout: Balanced, chosen"))
   t.eq(m.sent, {})
@@ -643,7 +657,9 @@ end)
 t.test("about: version, credits, licenses and links", function()
   local m = window("settings", "about")
   local said = all(m, "settings")
-  for _, part in ipairs({ "Version " .. StickMUD.app.version, "MIT License", "StickMUD Entertainment, LLC",
+  for _, part in ipairs({ "Version " .. StickMUD.app.version, "MIT License",
+    "The race portraits, the realm scenes, the frames, the banners and the moving pictures belong to StickMUD "
+      .. "Entertainment, LLC.",
     "The icons, with the mark and the signs of the five realms, are under the same license.", "Vollkorn",
     "Grenze Gotisch", "Commit Mono", "SIL Open Font License 1.1", "https://discord.gg/BduazjAKxR" }) do
     t.has(said, part)

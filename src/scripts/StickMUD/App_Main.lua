@@ -89,15 +89,15 @@ end
 local function start(afterReset)
   settings.load()
   StickMUD.cleanup134.run()
-  if phone.here() then
-    phone.start()
-    deleteOldFiles()
-    return
-  end
   -- Mudlet before 5.1 has none of the functions for screen readers. 134's files stay for the start in a newer one.
   if not Geyser.Label.setAccessibleRole then
     echo("main", "\nThis StickMUD GUI needs Mudlet 5.1 or newer, and this is Mudlet " .. getMudletVersion("string")
       .. ". You can get the newest one at https://www.mudlet.org/download\n")
+    return
+  end
+  if phone.here() then
+    phone.start()
+    deleteOldFiles()
     return
   end
   app.running = true

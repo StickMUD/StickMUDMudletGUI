@@ -11,27 +11,31 @@ local banners = {
   ["or"] = { fill = "#c39732", on = "#16181c" },
 }
 
+-- "heart" is the gold tint, as much darker or lighter as it takes to stand out at 3:1 from every tone of a banner.
 local modes = {
   day = {
     field = "#e7e9e6", raised = "#f2f3f1", sunk = "#d9dcd8", ink = "#191a1d", dim = "#4b4e55", line = "#bcc1bb",
     focus = "#191a1d", fire_tint = "#a32a16", water_tint = "#1b5590", earth_tint = "#33602b",
     -- The website's #456579 is 4.48:1 on sunk; this is the first step toward ink that reaches 4.5.
     wind_tint = "#456478",
-    spirit_tint = "#5e358c", or_tint = "#7a5810",
+    spirit_tint = "#5e358c", or_tint = "#7a5810", heart = "#49350a",
   },
   night = {
     field = "#14171c", raised = "#1b1f26", sunk = "#0e1014", ink = "#e9e7e0", dim = "#a7aaa8", line = "#363c46",
     focus = "#e9e7e0", fire_tint = "#f2755f", water_tint = "#73b4f0", earth_tint = "#8fc47d", wind_tint = "#c8d8e2",
     spirit_tint = "#bb97ec", or_tint = "#dfb250",
+    heart = "#e2ba62",
   },
 }
 
-for _, tokens in pairs(modes) do
+for mode, tokens in pairs(modes) do
   for realm, colors in pairs(banners) do
     tokens[realm .. "_fill"], tokens[realm .. "_on"] = colors.fill, colors.on
   end
   -- Portraits are black ink on paper by day and by night.
   tokens.paper, tokens.paper_ink = "#e6e4dc", "#191a1d"
+  -- By day the paper is so close to the page that only a line shows where it ends.
+  tokens.paper_line = mode == "day" and tokens.line or tokens.paper
 end
 
 -- What Mudlet itself gives the map, as long as the player has not chosen other colors.
@@ -78,6 +82,16 @@ end
 function theme.numbers(hex)
   local red, green, blue = hex:match("^#(%x%x)(%x%x)(%x%x)$")
   return tonumber(red, 16), tonumber(green, 16), tonumber(blue, 16)
+end
+
+-- The color halfway from one to another. That words in it can be read where they can in both is not so for any two
+-- colors. For those of a name and its light a test looks at it.
+function theme.between(hexA, hexB)
+  local a, b = { theme.numbers(hexA) }, { theme.numbers(hexB) }
+  for i = 1, 3 do
+    a[i] = math.floor((a[i] + b[i]) / 2 + 0.5)
+  end
+  return string.format("#%02x%02x%02x", unpack(a))
 end
 
 local function hexLuminance(hex)
@@ -178,20 +192,32 @@ local styles = {
   way_off = function() return label("transparent", c("dim"), "border: none; font-weight: normal;", "mono") end,
   block = function(token) return label(c(token), c("ink")) end,
   icon = function(path) return picture("transparent", path) end,
+  -- A picture without that many of its pixels at the top, the bottom and the left. "movie" is how far from the left and
+  -- from the bottom a moving picture lies on it.
+  picture_cut = function(detail)
+    local movie = detail.movie and string.format(
+      " padding: 0px 0px %dpx %dpx; qproperty-alignment: 'AlignLeft | AlignBottom';", detail.movie[2], detail.movie[1])
+    return label("transparent", c("ink"), string.format('border: 0px; border-image: url("%s") %d 0 %d %d stretch;%s',
+      detail.path, detail.top or 0, detail.bottom or 0, detail.left or 0, movie or ""))
+  end,
   -- The end of a pennant: the picture is what is left of the banner, the background what lies behind it.
   -- When it is a little wider than its picture, the gap must not be between the two.
   notch = function(detail)
     return picture(c(detail.surface), detail.path, "border: none; image-position: left center;")
   end,
-  -- By day the paper is so close to the page that only a line shows where the tile ends.
   portrait = function(path)
-    local border = c(theme.mode == "day" and "line" or "paper")
-    return picture(c("paper"), path, string.format("border: 1px solid %s;", border))
+    return picture(c("paper"), path, string.format("border: 1px solid %s;", c("paper_line")))
+  end,
+  portrait_framed = function(path)
+    return picture(c("paper"), path, string.format("border: 2px solid %s;", c("or_fill")))
   end,
   slot = function() return label(c("field"), c("ink"), framed("line", "left")) end,
   rail = function() return label(c("raised"), c("ink"), framed("line", "left")) end,
   strip = function() return label(c("raised"), c("ink"), framed("line", "top")) end,
   popup = function() return label(c("raised"), c("ink"), string.format("border: 1px solid %s;", c("dim"))) end,
+  popup_gold = function(edge)
+    return label(c("field"), c("ink"), string.format("border: %dpx double %s;", edge, c("or_fill")))
+  end,
   tab = function()
     return hover(label("transparent", c("dim"), "border: none; font-weight: normal;"),
       string.format("color: %s;", c("ink")))
@@ -206,6 +232,16 @@ local styles = {
     return hover(label("transparent", c("ink")), string.format("background-color: %s;", c("sunk")))
   end,
   chip = function() return boxed("transparent", c("ink"), "line") end,
+  chip_solid = function() return boxed(c("field"), c("ink"), "line") end,
+  chip_gold = function() return boxed(c("or_fill"), c("or_on"), "or_fill") end,
+  chip_off = function() return boxed(c("sunk"), c("dim"), "sunk") end,
+  -- What a player says, on a slip of paper.
+  words = function()
+    return label(c("paper"), c("paper_ink"), string.format("border: 1px solid %s; padding: 3px 10px 0px 10px;",
+      c("paper_line")))
+  end,
+  -- A few letters in a box so small that it leaves no room for a padding.
+  tag = function() return label(c("field"), c("ink"), string.format("border: 1px solid %s;", c("dim")), "mono") end,
   button = function()
     return hover(boxed(c("raised"), c("ink"), "line"), string.format("border-color: %s;", c("ink")))
   end,
@@ -216,8 +252,19 @@ local styles = {
     return hover(boxed("transparent", c("ink"), "line", "normal"), string.format("border-color: %s;", c("ink")))
   end,
   choice_on = function() return boxed(c("ink"), c("field"), "ink", "bold") end,
+  -- One of a few choices that show what they are, and the chosen one.
+  tile = function()
+    return hover(label(c("raised"), c("ink"), string.format("border: 1px solid %s;", c("line"))),
+      string.format("border-color: %s;", c("ink")))
+  end,
+  tile_on = function() return label(c("raised"), c("ink"), string.format("border: 2px solid %s;", c("ink"))) end,
   row = function() return row("transparent") end,
   row_link = function() return hover(row("transparent"), string.format("background-color: %s;", c("sunk"))) end,
+  -- With a banner on it. On "sunk" some colors of a name would be too faint there.
+  row_banner = function() return hover(row("transparent"), string.format("background-color: %s;", c("raised"))) end,
+  -- The two while the mouse is on something that lies over the row.
+  row_link_on = function() return row(c("sunk")) end,
+  row_banner_on = function() return row(c("raised")) end,
   tooltip = tooltip,
   -- For setProfileStyleSheet: only the scroll boxes and consoles whose names are ours, not the player's scroll bars.
   scroll = function()
@@ -273,9 +320,9 @@ local styles = {
   end,
 }
 
--- The detail is a color's token for "block", a picture's path for "icon", "portrait" and "mapper" (the arrow of its
--- list), and both for "notch": { path =, surface = }. For "input" it is { hint =, name =, size =, top = },
--- where top is the room above the text.
+-- The detail is a color's token for "block", a picture's path for "icon", "portrait", "portrait_framed" and "mapper"
+-- (the arrow of its list), and both for "notch": { path =, surface = }. For "input" it is { hint =, name =, size =,
+-- top = }, where top is the room above the text. For "popup_gold" it is how wide the edge is.
 function theme.css(kind, detail)
   local style = styles[kind] or unknown("style", kind)
   return style(detail)

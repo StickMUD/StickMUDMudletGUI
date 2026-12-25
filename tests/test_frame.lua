@@ -105,6 +105,22 @@ t.test("a panel that was put away before its turn does not draw", function()
   t.eq(#made.map.draws, before)
 end)
 
+t.test("a panel that is put away, or fails to draw, is told so", function()
+  local told = 0
+  local m, made = window({}, function(made)
+    made.map.topics = { "room" }
+    function made.map:away() told = told + 1 end
+  end)
+  StickMUD.panels.show("room")
+  t.eq(told, 1)
+  StickMUD.panels.show("map")
+  m.advance(0)
+  function made.map:draw() error("no map today") end
+  StickMUD.bus.emit("room")
+  m.advance(0)
+  t.eq(told, 2)
+end)
+
 t.test("what comes in one step is drawn once", function()
   local m = t.mudlet{}
   local topics = { topics = { "vitals", "room", "stats" } }
@@ -595,6 +611,26 @@ t.test("a drawer lies beside the rail, over the game, and has a button that clos
   t.ok(not visible(m, "sm_drawer"))
 end)
 
+t.test("Party has a rail icon only when no panel of its slot has one", function()
+  local m = window()
+  mode(m, "quiet")
+  StickMUD.panels.move("players", "sideBottom")
+  StickMUD.panels.move("events", "sideBottom")
+  t.ok(not visible(m, "sm_rail_party"), "Players and Events are on the rail")
+  StickMUD.panels.move("players", "secondBottom")
+  StickMUD.panels.move("events", "secondBottom")
+  t.ok(not visible(m, "sm_rail_party"))
+  StickMUD.panels.hide("players")
+  t.ok(not visible(m, "sm_rail_party"), "Events still opens its slot")
+  StickMUD.panels.hide("events")
+  t.ok(visible(m, "sm_rail_party"))
+  m.click("sm_rail_party")
+  m.advance(0)
+  t.eq({ StickMUD.drawer.id, visible(m, "sm_panel_party") }, { "party", true })
+  StickMUD.panels.show("events")
+  t.ok(not visible(m, "sm_rail_party"))
+end)
+
 t.test("a drawer closes when its panel gets a place of its own", function()
   local m = window()
   m.click("sm_rail_players")
@@ -761,13 +797,46 @@ t.test("sound that plays shows that sound is on", function()
   t.eq(sound.playing, {})
   m.raise("sysMediaStarted", "rain.mp3", "/media", "music", "weather", "")
   t.eq(sound.known, "on")
-  t.eq(sound.playing, { { key = "weather", name = "rain.mp3", type = "music" } })
+  t.eq(sound.playing, { { key = "weather", name = "rain.mp3", path = "/media", type = "music" } })
   m.raise("sysMediaStarted", "bell.wav", "/media", "sound", "", "")
   t.eq(#sound.playing, 2)
-  m.raise("sysMediaFinished", "rain.mp3", "/media", "music", "other", "")
+  m.raise("sysMediaFinished", "bell.wav", "/media", "sound", "other", "")
   t.eq(#sound.playing, 2)
   m.raise("sysMediaFinished", "rain.mp3", "/media", "music", "weather", "")
   t.eq(#sound.playing, 1)
+end)
+
+t.test("a paused sound does not play until it goes on", function()
+  local m = window()
+  m.raise("sysMediaStarted", "rain.mp3", "/media/rain.mp3", "music", "weather", "")
+  local page = StickMUD.sound
+  local drawn = 0
+  StickMUD.bus.on("sound", "test", function() drawn = drawn + 1 end)
+  m.raise("sysMediaPaused", "rain.mp3", "/media/rain.mp3", "music", "weather", "")
+  t.eq({ page.playing, drawn }, { {}, 1 })
+  m.raise("sysMediaStarted", "rain.mp3", "/media/rain.mp3", "music", "weather", "")
+  t.eq({ #page.playing, drawn }, { 1, 2 })
+end)
+
+t.test("sounds of one name in other folders or of other types are told apart", function()
+  local m = window()
+  local function says(event, path, kind)
+    m.raise(event, "hit.wav", path, kind, "", "")
+  end
+  says("sysMediaStarted", "/media/combat/hit.wav", "sound")
+  says("sysMediaStarted", "/media/spells/hit.wav", "sound")
+  says("sysMediaStarted", "/media/spells/hit.wav", "music")
+  t.eq(#StickMUD.sound.playing, 3)
+  says("sysMediaFinished", "/media/spells/hit.wav", "music")
+  says("sysMediaFinished", "/media/spells/hit.wav", "sound")
+  t.eq(StickMUD.sound.playing, { { key = "", name = "hit.wav", path = "/media/combat/hit.wav", type = "sound" } })
+end)
+
+t.test("music that was asked for again under another key ends under that key", function()
+  local m = window()
+  m.raise("sysMediaStarted", "rain.mp3", "/media/rain.mp3", "music", "a", "")
+  m.raise("sysMediaFinished", "rain.mp3", "/media/rain.mp3", "music", "b", "")
+  t.eq(StickMUD.sound.playing, {})
 end)
 
 t.test("what the speaker says offline is forgotten, because the game never heard it", function()
@@ -782,10 +851,10 @@ end)
 
 t.test("a sound is in the list once, and none is after a new start", function()
   local m = window()
-  m.raise("sysMediaStarted", "rain.mp3", "/media", "music", "weather", "")
-  m.raise("sysMediaStarted", "rain.mp3", "/media", "music", "weather", "")
+  m.raise("sysMediaStarted", "bell.wav", "/media", "sound", "weather", "")
+  m.raise("sysMediaStarted", "bell.wav", "/media", "sound", "weather", "")
   t.eq(#StickMUD.sound.playing, 1)
-  m.raise("sysMediaStarted", "rain.mp3", "/media", "music", "other", "")
+  m.raise("sysMediaStarted", "bell.wav", "/media", "sound", "other", "")
   t.eq(#StickMUD.sound.playing, 2)
   m.start()
   t.eq(StickMUD.sound.playing, {})
@@ -1616,6 +1685,57 @@ t.test("text in a frame is moved down a little, as it would sit too high", funct
   t.ok(not m.widget("sm_box_list_row2_text").style:find("padding: 3px", 1, true))
 end)
 
+t.test("a row that loses its note under the same key keeps nothing of it for the mouse", function()
+  local m = t.mudlet{ width = 1440, height = 900 }
+  local list = listOf(m, { rowHeight = 30, steady = true })
+  local function click() end
+  list.set({ { key = "a", text = "Rowena", note = "Hi", pointed = "88 elf mage", onClick = click } })
+  m.hover("sm_box_list_row1")
+  t.has(m.widget("sm_box_list_row1_text").text, "88 elf mage")
+  list.set({ { key = "a", text = "Players", heading = true } })
+  local text = m.widget("sm_box_list_row1_text").text
+  t.has(text, "Players")
+  m.hover()
+  t.eq(m.widget("sm_box_list_row1_text").text, text)
+end)
+
+t.test("a row that loses its note under the same key shows neither tag nor heart", function()
+  for _, after in ipairs({ { text = "Players", heading = true }, { html = "<b>Players</b>", note = "Hi" } }) do
+    local m = t.mudlet{ width = 1440, height = 900 }
+    local list = listOf(m, { rowHeight = 30 })
+    list.set({ { key = "a", text = "Rowena", note = "Hi", tag = "LAN", heart = true } })
+    t.eq({ m.widget("sm_box_list_row1_tag").visible, m.widget("sm_box_list_row1_heart").visible }, { true, true })
+    list.set({ t.copy(after, { key = "a" }) })
+    t.eq({ m.widget("sm_box_list_row1_tag").visible, m.widget("sm_box_list_row1_heart").visible }, { false, false })
+  end
+end)
+
+t.test("a row whose heart or button has the mouse is pointed at until the mouse leaves", function()
+  local function click() end
+  local action = { { text = "Go", onClick = click } }
+  local rests, on = "sm_box_list_row1", "QLabel{background-color: #"
+  for _, one in ipairs({
+    { part = "_action1", steady = true, item = { text = "A", actions = action } },
+    { part = "", steady = true, item = { text = "A" } },
+    { part = "_heart", item = { text = "A", note = "Hi", heart = true } },
+    { part = "_heart", steady = true, item = { text = "A", note = "Hi", heart = true } },
+  }) do
+    local m = t.mudlet{ width = 1440, height = 900 }
+    local list = listOf(m, { rowHeight = 30, steady = one.steady })
+    local function set(right)
+      list.set({ t.copy(one.item, { key = "a", right = right, onClick = click }) })
+    end
+    set("1")
+    local rest = m.widget(rests).style
+    m.hover(rests .. one.part)
+    t.has(m.widget(rests).style, on, "while the mouse is there")
+    set("2")
+    t.has(m.widget(rests).style, on, "drawn again")
+    m.hover()
+    t.eq(m.widget(rests).style, rest, "after it")
+  end
+end)
+
 t.test("long words are cut and long texts are broken to a width", function()
   t.mudlet{}
   local parts = StickMUD.parts
@@ -1626,6 +1746,14 @@ t.test("long words are cut and long texts are broken to a width", function()
   -- Never half of a letter that takes two bytes.
   for i = 1, 21 do
     t.ok(not parts.shorten("ÜÜÜÜÜÜÜÜÜÜ", i * 7, 14):find("\195…", 1, true), i)
+  end
+  -- Nor a part of what is drawn as one sign: an accent, a family, a heart in color, a thumb with a skin.
+  for _, sign in ipairs({ "e\204\129", "👩\226\128\141👧", "❤\239\184\143", "👍🏽" }) do
+    for i = 1, 60 do
+      local text = sign:rep(8)
+      local kept = parts.shorten(text, i * 7, 14):gsub("…$", "")
+      t.eq(kept, sign:rep(#kept / #sign), sign .. " in " .. i * 7)
+    end
   end
   local lines = parts.wrap("one two three four five six", 70, 14)
   t.has(lines, "<br>")
@@ -1746,7 +1874,7 @@ end)
 
 t.test("the version is written in one place", function()
   t.mudlet{}
-  t.eq(StickMUD.app.version, "135")
+  t.eq(StickMUD.app.version, "136")
 end)
 
 t.test("no global but one", function()

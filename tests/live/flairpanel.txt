@@ -1,0 +1,120 @@
+# "Your flair" and what Support says of the tiers: no flair in the game, nothing worn, things tried on above the
+# tier, what is worn with the commands for it while a scene is only tried on, words that cannot go, a tier that ends,
+# a block, the sixth tier, large text. The picture "choices" has all the choices on one page. For 1440x900, 1000x700
+# and 800x600, day and night. After "wear" sent.log has \flair words, \flair card fire and \flair name gold, and
+# nothing with "flair" in it before that.
+gmcp Char.Name {"name": "Rowena", "fullname": "Rowena"}
+fixture Char.Status
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "level": 88, "race": "elf", "gender": "female", "class": "Mage"}
+fixture Char.Vitals
+gmcp Game.Players.List [{"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "LAN"}, {"name": "bob", "level": 88, "race": "dwarf", "guild": "priest", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+do StickMUD.panels.open("support")
+wait 1
+unseen support What each tier adds
+shot support-today
+do assert(not StickMUD.panels.there("flair"), "there is a panel before the game told of flair")
+gmcp Char.Flair {"tier": 0, "tier_name": "", "shown": 0, "blocked": 0, "words": "", "choices": {"card": "gold", "name": "plain", "banner": "none", "frame": "none", "scene": "none", "movement": "off"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+wait 1
+see support What each tier adds
+shot support
+tidy support
+click sm_panel_support_form_page_flair
+wait 1
+shot nothing
+tidy flair
+see flair You're wearing this.
+click sm_panel_flair_form_page_scene_fire
+click sm_panel_flair_form_page_frame_laurel
+click sm_panel_flair_form_page_name_fire
+click sm_panel_flair_form_page_banner_fire
+click sm_panel_flair_form_page_card_earth
+wait 1
+shot trying
+tidy flair
+see flair With Well-renowned you get the name color, banner, frame and scene. You can wear the rest now.
+do local p = StickMUD.panels.defs.flair p.form:raiseAll() StickMUD.parts.place(p.form, 0, 0, p.w, p.h)
+wait 0.5
+shot choices
+do StickMUD.panels.refresh("flair")
+gmcp Char.Flair {"tier": 1, "tier_name": "Exceptional", "shown": 0, "blocked": 0, "words": "", "choices": {"card": "gold", "name": "plain", "banner": "none", "frame": "none", "scene": "none", "movement": "off"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+click sm_panel_flair_form_page_frame_none
+click sm_panel_flair_form_page_name_gold
+click sm_panel_flair_form_page_banner_none
+click sm_panel_flair_form_page_card_fire
+do liveFind("sm_panel_flair_form_page_words"):print("100% < you & \"friend\"")
+wait 1
+shot wear
+tidy flair
+see flair Wear this
+see flair The scene comes with Well-renowned. You can wear the rest now.
+click sm_panel_flair_end_wear14
+wait 1
+gmcp Char.Flair {"tier": 1, "tier_name": "Exceptional", "shown": 0, "blocked": 0, "words": "100% < you & \"friend\"", "choices": {"card": "fire", "name": "gold", "banner": "none", "frame": "none", "scene": "none", "movement": "off"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+wait 1
+shot partly
+tidy flair
+see flair The scene comes with Well-renowned. You're trying it on, and wearing the rest.
+click sm_panel_flair_form_page_scene_none
+wait 1
+shot worn
+tidy flair
+see flair Others see this once
+click sm_panel_flair_form_page_shown_switch_on
+wait 0.5
+gmcp Char.Flair {"tier": 1, "tier_name": "Exceptional", "shown": 1, "blocked": 0, "words": "100% < you & \"friend\"", "choices": {"card": "fire", "name": "gold", "banner": "none", "frame": "none", "scene": "none", "movement": "off"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+wait 1
+shot shown
+tidy flair
+see flair Others see your tier
+do liveFind("sm_panel_flair_form_page_words"):print("Hi;;quit")
+wait 1.5
+see flair because Mudlet splits a line there
+shot separator
+do liveFind("sm_panel_flair_form_page_words"):print(("x"):rep(40))
+wait 1.5
+see flair Yours are 40.
+shot toolong
+do liveFind("sm_panel_flair_form_page_words"):print("100% < you & \"friend\"")
+gmcp Char.Flair {"tier": 5, "tier_name": "Fabled", "shown": 1, "blocked": 0, "words": "Hunting wraiths in Eidolon", "choices": {"card": "gold", "name": "spirit", "banner": "spirit", "frame": "flames", "scene": "spirit", "movement": "on"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+wait 1
+shot fabled
+tidy flair
+gmcp Char.Flair {"tier": 1, "tier_name": "Exceptional", "shown": 1, "blocked": 0, "words": "Hunting wraiths in Eidolon", "choices": {"card": "gold", "name": "spirit", "banner": "spirit", "frame": "flames", "scene": "spirit", "movement": "on"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+wait 1
+shot ended
+tidy flair
+see flair This is kept for you.
+gmcp Char.Flair {"tier": 1, "tier_name": "Exceptional", "shown": 1, "blocked": 1, "words": "Hi", "choices": {"card": "gold", "name": "plain", "banner": "none", "frame": "none", "scene": "none", "movement": "off"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+wait 1
+shot blocked
+tidy flair
+see flair An admin has stopped you from setting words.
+gmcp Char.Flair {"tier": 6, "tier_name": "God-like", "shown": 1, "blocked": 0, "words": "Ask me about the old lighthouses", "choices": {"card": "gold", "name": "water", "banner": "water", "frame": "stars", "scene": "water", "movement": "on"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+wait 1
+shot godlike
+tidy flair
+do StickMUD.panels.open("support")
+wait 1
+see support Your tier is God-like.
+shot support-thanks
+tidy support
+do StickMUD.settings.set("textSize", { flair = 20, support = 20 })
+wait 1
+shot support-large
+tidy support
+do StickMUD.panels.open("flair")
+wait 1
+shot large
+tidy flair
+do StickMUD.settings.set("textSize", {})
+lua cardof.lua
+do return liveCard("Rowena")
+wait 0.5
+see card Your flair
+shot card
+do StickMUD.panels.open("sound")
+do return liveCard("Rowena")
+wait 0.5
+click sm_popup_flair
+wait 0.5
+do assert(not StickMUD.parts.popupAt(), "the card is still open") assert(StickMUD.panels.isVisible("flair"), "no panel")

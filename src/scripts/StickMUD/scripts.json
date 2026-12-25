@@ -187,6 +187,16 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Panel Flair Tiles"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Flair"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Panel Settings"
     },
     {

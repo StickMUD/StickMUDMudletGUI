@@ -52,8 +52,8 @@ local function show(id)
 end
 
 local function reset()
-  parts.confirm("Put the layout, panels, colors, text sizes and chat choices back to how they came, and leave your "
-    .. "channels and sounds as they are?", "Reset", settings.reset)
+  parts.confirm("Put the layout, panels, colors, movement, text sizes and chat choices back to how they came, and leave "
+    .. "your channels and sounds as they are?", "Reset", settings.reset)
 end
 
 local pages = {}
@@ -77,6 +77,12 @@ function pages.layout(form)
   form.gap(8)
   form.choice("accent", "Accent color", accents, settings.get("accent"), setter("accent"))
   form.words("accent_says", "Auto takes the color of the realm you are in, and gold everywhere else.", "dim")
+  form.gap(8)
+  form.switch("movement", "Movement", onOff, settings.get("movement") and "on" or "off", function(value)
+    settings.set("movement", value == "on")
+  end)
+  form.words("movement_says", "Some players' cards have pictures that move, and a light goes over their names. Off keeps "
+    .. "all of it still. This is only about what you see.", "dim")
   form.gap(8)
   form.switch("match", "Make the game window match", onOff, settings.get("matchGame") and "on" or "off", function(value)
     settings.set("matchGame", value == "on")
@@ -143,9 +149,9 @@ function pages.about(form)
   form.gap(6)
   form.words("icons", "The icons, with the mark and the signs of the five realms, are under the same license.")
   form.gap(6)
-  form.words("art", "The race portraits and the realm scenes belong to StickMUD Entertainment, LLC. They are not under "
-    .. "the MIT License. You may use them only as part of this package. For any other use, ask StickMUD Entertainment, "
-    .. "LLC first.")
+  form.words("art", "The race portraits, the realm scenes, the frames, the banners and the moving pictures belong to "
+    .. "StickMUD Entertainment, LLC. They are not under the MIT License. You may use them only as part of this package. "
+    .. "For any other use, ask StickMUD Entertainment, LLC first.")
   form.gap(6)
   form.words("fonts", "The fonts are under the SIL Open Font License 1.1, and their licenses are in the package's "
     .. "folder “fonts”:")

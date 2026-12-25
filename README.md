@@ -14,6 +14,7 @@ Panels, gauges, a map and chat tabs for playing [StickMUD](https://www.stickmud.
 - **Icons at the right edge:** a click opens a panel. The speaker turns the sound on and off, and a right-click on it
   shows more.
 - **A card for each player:** click a name to see who that is and to send a tell.
+- **Your flair:** choose how your own name and card look to others.
 
 ## Installing it
 
@@ -45,10 +46,58 @@ Change the layout with a click on the mark at the top right, in Settings, or by 
 `gui layout balanced` or `gui layout full`. The game's text always keeps room for 80 letters on a line beside the
 columns. When the window is too small for that, you get the next smaller layout until there is room again.
 
+## Talking in the Chat panel
+
+- **To answer a line**, click `reply` at its end. The start of your answer is then in the command line, and you write
+  the rest. Only a line you can answer has a `reply`, and it works for an hour.
+- **To say something new on a channel**, click its sign in a line, such as `{CHAT}`. Most channels have it at the start
+  of the line, and some after the name. You can click it only on a channel you can talk on.
+
+## The player card
+
+Click a player's name in the Chat, Room, Players or Party panel, and their card opens. It tells you their level, race,
+guild and clan and what they are known for, and you can send them a tell from it.
+
+How a card looks is up to its player. It can have a few words of their own and a color they chose. The card of a
+supporter can also have a frame, a scene and a heart. On your own card, "Your flair" lets you choose how yours looks.
+
+## Your flair
+
+Click your own name and press "Your flair". Or click the heart at the right edge of the window and press "Try it on".
+
+The color of your card and up to 32 characters of your own words are free for everyone. The rest comes with a tier of
+support for StickMUD, and each tier includes the ones before it:
+
+| Tier | What it adds |
+|---|---|
+| **Exceptional** | A gold name, and a heart beside it. |
+| **Phenomenal** | A banner on your row in the player list. |
+| **Extraordinary** | A frame around your portrait. |
+| **Well-renowned** | Four more colors for your name, and a scene on your card. |
+| **Fabled** | Movement on your card, and a light that goes over your name. |
+| **God-like** | A gold edge around your card, and a mark for your statue in the game. |
+
+- **You can try on everything first**, without a tier. Only you see it, and it looks as it would to others.
+- **No other player sees that you support StickMUD until you say so.** Turn on "Show that I support StickMUD" for that.
+  Until then other players see neither your tier nor anything that comes with it. Only StickMUD's staff can see it. Each
+  of your characters decides this for itself.
+- **Flair is only for looks.** It changes how you look to others and nothing else.
+- **When a tier ends**, others stop seeing what came with it. Your choices are kept for when it is back.
+
+To get a tier, support StickMUD on [Patreon](https://www.patreon.com/stickmud). Then the game has to know that it is
+you:
+
+- **With Discord:** link your Discord account on Patreon first, which gives you the supporter role on our Discord
+  server, and then type `link discord` in the game once. The game then goes by that role. It looks when you sign in, and
+  every 6 hours while you play.
+- **Without Discord:** ask an admin in the game. They can set your tier by hand.
+
 ## Making it yours
 
 - **Settings** has the layout, the width of the column, day or night, the accent color, and which panels show. The
   game's channels and sounds are there too.
+- **"Movement" in Settings** is for the pictures on players' cards that move, and the light that goes over their names.
+  Turn it off to keep all of it still. It only changes what you see yourself.
 - **Each panel's menu**, the three dots at its top right, moves the panel to another place, makes its text smaller or
   larger, or hides it.
 - **To start over**, press "Reset the layout" in Settings. Your channels and sounds stay as they are.
@@ -98,5 +147,6 @@ python3 tools/pack.py
 
 The code is under the [MIT License](LICENSE), and so are the icons, with the mark and the signs of the five realms.
 
-The race portraits and the realm scenes belong to StickMUD Entertainment, LLC, and are not under the MIT License. The
-fonts are under the SIL Open Font License 1.1. [CREDITS.md](CREDITS.md) has the details.
+The race portraits, the realm scenes, the frames, the banners and the moving pictures belong to StickMUD Entertainment,
+LLC, and are not under the MIT License. The fonts are under the SIL Open Font License 1.1. [CREDITS.md](CREDITS.md) has
+the details.

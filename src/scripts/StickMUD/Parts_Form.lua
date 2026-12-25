@@ -132,10 +132,17 @@ function parts.form(parent, id, box)
     y = y + high + between
   end
 
+  -- For what only one page has: draw(sheet, page, x, y, wide) puts it there and gives its height.
+  function form.own(draw)
+    y = y + draw(sheet, page, inset, y, across)
+  end
+
   function form.draw(textSize, fill)
     -- Buttons and switches keep the text size they were made with.
     if size ~= textSize then
       if page then
+        -- What is hidden gives the keyboard back, what is deleted takes it along.
+        page:hide()
         page:delete()
       end
       size, page = textSize, parts.scroll(form, "page", { 0, 0, "100%", "100%" })

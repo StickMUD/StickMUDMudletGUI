@@ -1,0 +1,114 @@
+# Movement on the card and in "Your flair": sparks from the volcano in the scene of fire, a frame of flames, both, and
+# none of it. Of each there are pictures half a second apart, to be laid side by side: "sparks1" to "sparks5" and so on.
+# In "still1" and "still2" nothing may differ. For 1440x900 and 1000x700, day and night. startMovie() says whether Mudlet
+# itself has a moving picture on the label, and its size there tells that "@2x" works: without it the frame would be 272
+# wide. It also starts a picture that is only held, so "the preview stands still" cannot tell of that: see "back1" and
+# "back2" for it. The other scenes and frames, the light over a name and the setting are in moving.txt.
+gmcp Char.Name {"name": "Tamsin", "fullname": "Tamsin"}
+fixture Char.Status
+gmcp Char.Status {"name": "Tamsin", "fullname": "Tamsin", "level": 60}
+fixture Char.Vitals
+do StickMUD.layout.setMode("full")
+do if not StickMUD.panels.isVisible("players") then StickMUD.panels.open("players") end
+lua cardof.lua
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+do return liveCard("Rowena")
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot sparks1
+wait 0.5
+shot sparks2
+wait 0.5
+shot sparks3
+wait 0.5
+shot sparks4
+wait 0.5
+shot sparks5
+do assert(startMovie("sm_popup_band"), "no sparks") local w, h = getLabelSizeHint("sm_popup_band") local below, left = liveFind("sm_popup_band").css:match("padding: 0px 0px (%d+)px (%d+)px") assert(w - left == 240 and h - below == 68, w .. " x " .. h)
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "card": "gold", "scene": "none", "frame": "flames", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "card": "gold", "scene": "none", "frame": "flames", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot flames1
+wait 0.5
+shot flames2
+wait 0.5
+shot flames3
+wait 0.5
+shot flames4
+wait 0.5
+shot flames5
+do assert(startMovie("sm_popup_frame"), "no flames") local w, h = getLabelSizeHint("sm_popup_frame") assert(w == 136 and h == 148, w .. " x " .. h)
+do assert(not startMovie("sm_popup_band"), "the sparks go on without the scene")
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "flames", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "flames", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot both1
+wait 0.5
+shot both2
+wait 0.5
+shot both3
+wait 0.5
+shot both4
+wait 0.5
+shot both5
+do assert(startMovie("sm_popup_band"), "no sparks") local w, h = getLabelSizeHint("sm_popup_band") local below, left = liveFind("sm_popup_band").css:match("padding: 0px 0px (%d+)px (%d+)px") assert(w - left == 240 and h - below == 68, w .. " x " .. h)
+do assert(startMovie("sm_popup_frame"), "no flames") local w, h = getLabelSizeHint("sm_popup_frame") assert(w == 136 and h == 148, w .. " x " .. h)
+# News while it moves: the sparks go on from where they are.
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "flames", "movement": "on"}, "words": "Off to the volcano", "clan_tag": "LAN"}]
+shot news1
+wait 0.2
+shot news2
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "flames", "movement": "off"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "flames", "movement": "off"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot still1
+wait 0.5
+shot still2
+do assert(not startMovie("sm_popup_band") and not startMovie("sm_popup_frame"), "something still moves")
+do StickMUD.settings.set("textSize", { players = 24 })
+do return liveCard("Rowena")
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "flames", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "flames", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot large1
+wait 0.5
+shot large2
+wait 0.5
+shot large3
+tidy card
+do StickMUD.settings.set("textSize", {})
+do StickMUD.card.close()
+do assert(not startMovie("sm_popup_band"), "it outlives the card")
+gmcp Char.Flair {"tier": 5, "tier_name": "Fabled", "shown": 1, "blocked": 0, "words": "Hunting wraiths in Eidolon", "choices": {"card": "gold", "name": "fire", "banner": "fire", "frame": "flames", "scene": "fire", "movement": "off"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+do StickMUD.panels.open("flair")
+wait 1
+shot preview-still
+click sm_panel_flair_form_page_movement_on
+wait 0.5
+shot preview1
+wait 0.5
+shot preview2
+wait 0.5
+shot preview3
+wait 0.5
+shot preview4
+wait 0.5
+shot preview5
+do assert(startMovie("sm_panel_flair_look_card_band") and startMovie("sm_panel_flair_look_card_frame"), "the preview stands still")
+tidy flair
+# Away and back: it goes on from where it was held.
+do StickMUD.panels.open("sound")
+wait 1
+do StickMUD.panels.open("flair")
+wait 0.5
+shot back1
+wait 0.5
+shot back2
+click sm_panel_flair_form_page_movement_off
+wait 0.5
+do assert(not startMovie("sm_panel_flair_look_card_band") and not startMovie("sm_panel_flair_look_card_frame"), "the preview still moves")
+shot preview-ended

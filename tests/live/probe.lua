@@ -85,6 +85,22 @@ function liveRow(panel, words, action)
   error("no row says " .. words .. (action and " with " .. action or ""))
 end
 
+-- For the word "point": counted from the corner of the title bar, which is 28 pixels high.
+function liveMiddle(panel, part, words)
+  local list = StickMUD.panels.defs[panel].list
+  for name, widget in pairs(list.windowList) do
+    local row = name:match("^(.*_row%d+)_text$")
+    if row and not widget.hidden and widget.html:gsub("<[^>]*>", ""):find(words, 1, true) then
+      local at = liveFind(part == "row" and row or row .. "_" .. part)
+      -- The list's own get_x() is 0, for what lies in it.
+      local x = list.container:get_x() + tonumber((list.x:gsub("px", "")))
+      local y = list.container:get_y() + tonumber((list.y:gsub("px", "")))
+      return { math.floor(x + at:get_x() + at:get_width() / 2), math.floor(y + at:get_y() + at:get_height() / 2) + 28 }
+    end
+  end
+  error("no row says " .. words)
+end
+
 local entities = { amp = "&", lt = "<", gt = ">", quot = '"', ["#39"] = "'", nbsp = " " }
 
 local function said(widget)

@@ -10,7 +10,7 @@ local idOfFirst = "d87cd4035032a30bb9ebe9d6001719135d0e920f"
 local fronts = {
   { "map", "chat", "character", "players" }, { "room", "chat", "effects", "party" }, { "bag", "chat", "skills", "events" },
 }
-local drawers = { "help", "settings", "sound", "support" }
+local drawers = { "help", "settings", "sound", "support", "flair" }
 
 local function receiveAll(m)
   m.receive("Char.Name", fixtures["Char.Name"])
@@ -20,6 +20,7 @@ local function receiveAll(m)
     end
   end
   m.receive("Char.Status", t.copy(fixtures["Char.Status"], { level = 88, title = "the Wary" }))
+  m.receive("Char.Flair", fixtures["Char.Flair"])
   m.receive("Room.Info", t.copy(fixtures["Room.Info"], { details = { "bank", "shop" } }))
   m.receive("Room.Players", { { name = "orin", fullname = "Orin is here" } })
   m.receive("Game.Players.List", { { name = "orin", level = 61, race = "dwarf", guild = "fighter", gender = "male" } })
@@ -83,16 +84,20 @@ local function clickThrough(options, prepare)
       local sent, asked = #m.sent, #m.gmcpSent
       printCmdLine(typed)
       local put = printCmdLine
-      printCmdLine = function(text)
-        all.line[text] = true
-        put(text)
+      printCmdLine = function(text, own)
+        -- With two, the first is the name of a line of ours.
+        all.line[own or text] = not own or nil
+        put(text, own)
       end
       clickAll(m, "^sm_chat_")
       for _, id in ipairs(front) do
         clickAll(m, "^sm_panel_" .. id)
       end
       for _, id in ipairs(drawers) do
-        StickMUD.panels.open(id)
+        -- A click in the one before may have opened it.
+        if not StickMUD.panels.isVisible(id) then
+          StickMUD.panels.open(id)
+        end
         m.advance(1.1)
         clickAll(m, "^sm_panel_" .. id)
       end
@@ -156,14 +161,17 @@ t.test("signed in, every button still sends its command", function()
   local commands = table.keys(all.sent)
   table.sort(commands)
   t.eq(commands, {
-    "\\area", "\\balance", "\\east", "\\equipment", "\\finger orin", "\\look at " .. idOfFirst, "\\media",
+    "\\area", "\\balance", "\\east", "\\equipment", "\\finger orin", "\\flair banner wind", "\\flair card wind",
+    "\\flair frame thorns", "\\flair name water", "\\flair scene wind", "\\flair show off",
+    "\\look at " .. idOfFirst, "\\media",
     "\\media ambience off", "\\media ambience on", "\\media mute combat", "\\media mute comm", "\\media mute event",
     "\\media mute fishing", "\\media mute status", "\\media mute ui", "\\media mute world", "\\media off", "\\media on",
     "\\media unmute combat", "\\media unmute comm", "\\media unmute event", "\\media unmute fishing",
     "\\media unmute status", "\\media unmute ui", "\\media unmute world", "\\party help", "\\party invite orin",
     "\\quests", "\\session status", "\\south", "\\where orin",
   })
-  t.eq(all.line, { ["newbie " .. typed] = true, ["title " .. typed] = true })
+  t.eq(all.line, { ["newbie " .. typed] = true, ["channel newbie reply Orin " .. typed] = true,
+    ["title " .. typed] = true })
 end)
 
 local function said(m)

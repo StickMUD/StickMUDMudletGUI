@@ -413,6 +413,18 @@ for _, system in ipairs({ "mac", "android" }) do
   end)
 end
 
+t.test("choices that still cannot be saved are kept when the settings are read again", function()
+  local settings, m = start({ [path] = { version = 1, mode = "quiet" } })
+  local save = table.save
+  table.save = function() return nil, "No space left on device" end
+  settings.set("mode", "full")
+  settings.load()
+  t.eq({ settings.get("mode"), settings.unsaved }, { "full", true })
+  table.save = save
+  settings.flush()
+  t.eq({ saved(m).mode, settings.unsaved }, { "full" })
+end)
+
 t.test("a new file that is whole but cannot take its name is not told to the player", function()
   local settings, m = start({ [path] = { version = 1 } })
   os.rename = function() return nil, "Permission denied" end

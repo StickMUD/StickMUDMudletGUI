@@ -16,6 +16,8 @@ local scrollBar = 16
 -- how many rows a console holds before Mudlet lets go of the oldest, and how many it takes then.
 local again, above, mostRows, batch = 200, 60, 2000, 100
 local settleTime = 0.3
+-- How long the game takes replies to a line.
+local replyTime = 3600
 
 local tabs = {
   { id = "all", title = "All", empty = "Nobody has said anything yet. What people say to you and on your channels shows"
@@ -169,7 +171,7 @@ local function closingFrom(text, from)
   return from - 1
 end
 
-local function canReply(line)
+local function canTalk(line)
   -- The command mort only calls for help, and takes no words.
   if not line.command or line.channel == "mort" then
     return false
@@ -180,6 +182,32 @@ local function canReply(line)
     end
   end
   return true
+end
+
+local noReplies = { broadcast = true, event = true, info = true, kingdom = true, mort = true, Party = true }
+
+-- The command that answers a line, or nil. A game that gives no ids finds the talker's last line by the name.
+local function replyTo(line, named)
+  local target = line.replyId
+  if not target and named and not line.game.givesIds and canTalk(line) and not noReplies[line.channel] then
+    target = line.who:match("^[A-Za-z]+$")
+  end
+  if target and line.channel:find("^[@&]?[A-Za-z0-9_-]+$") then
+    return "channel " .. line.channel .. " reply " .. target
+  end
+end
+
+local function commandPattern(command)
+  return "^" .. command:gsub("%p", "%%%0") .. " "
+end
+
+-- What a reply on this line's channel begins with, whichever line it answers.
+local function replyPattern(line)
+  return commandPattern("channel " .. line.channel .. " reply") .. "%S+ "
+end
+
+local function tooOld(line)
+  return StickMUD.timers.now() - line.time >= replyTime
 end
 
 -- Plain text only: nothing in it is read as a color or a link.
@@ -203,6 +231,40 @@ local function link(name, token, text, hint, onClick)
   echoLink(name, text, onClick, hint, true)
 end
 
+-- When the console is full Mudlet takes away the oldest rows, a batch at a time.
+local function rowsSince(name, before)
+  return (getLineCount(name) - before - 1) % batch + 1
+end
+
+-- Writes what comes before a name or after it. The channel's sign in it is a link when the player can talk there.
+local function writeSign(name, tint, text, line)
+  local from = text:find("%S")
+  if from and canTalk(line) then
+    local last = leadIn(text:sub(from))
+    last = last > 0 and from + last - 1 or text:find("%s*$") - 1
+    say(name, tint, text:sub(1, from - 1))
+    link(name, tint, text:sub(from, last), "Talk on " .. line.channel,
+      function() typing.lead(line.command, { replyPattern(line) }) end)
+    text = text:sub(last + 1)
+  end
+  say(name, tint, text)
+end
+
+local showBar
+
+local function lead(console, line, command)
+  if not tooOld(line) then
+    typing.lead(command, { replyPattern(line), line.command and commandPattern(line.command) })
+    return
+  end
+  local name, before = console.name, getLineCount(console.name)
+  say(name, "dim", "No reply: that line is over an hour old.")
+  echo(name, "\n")
+  -- It belongs to no line, but the place of a player who reads older ones is counted in rows.
+  console.rows[console.last] = console.rows[console.last] + rowsSince(name, before)
+  showBar(console)
+end
+
 -- Writes a line, and notes how many rows it fills.
 local function write(console, line, times)
   local name, text, before = console.name, line.text, getLineCount(console.name)
@@ -211,26 +273,32 @@ local function write(console, line, times)
     say(name, "dim", os.date("%H:%M ", line.time))
   end
   local first, last = findName(line)
-  if first then
-    say(name, tint, text:sub(1, first - 1))
+  local named = first ~= nil
+  if named then
+    local closed = closingFrom(text, last + 1)
+    local closing = text:sub(last + 1, closed)
+    -- Some channels have their sign after the name: "Genin Rina > Ninja >>".
+    local after = closing:find("%a") ~= nil
+    local writeBefore, writeAfter = after and say or writeSign, after and writeSign or say
+    writeBefore(name, tint, text:sub(1, first - 1), line)
     setBold(name, true)
     link(name, "ink", line.who, "About " .. line.who, function() StickMUD.card.open(line.who) end)
     setBold(name, false)
-    local closed = closingFrom(text, last + 1)
-    say(name, tint, text:sub(last + 1, closed))
+    writeAfter(name, tint, closing, line)
     last = closed
   else
     last = leadOf(line)
-    say(name, tint, text:sub(1, last))
+    writeSign(name, tint, text:sub(1, last), line)
   end
   say(name, "ink", text:sub(last + 1))
-  if canReply(line) then
+  local command = replyTo(line, named)
+  if command and not tooOld(line) then
     echo(name, "  ")
-    link(name, "dim", "reply", "Reply on " .. line.channel, function() typing.lead(line.command) end)
+    link(name, "dim", "reply", "Reply to " .. (named and line.who or "this line"),
+      function() lead(console, line, command) end)
   end
   echo(name, "\n")
-  -- When the console is full Mudlet takes away the oldest rows, a batch at a time.
-  console.rows[line] = (getLineCount(name) - before - 1) % batch + 1
+  console.rows[line] = rowsSince(name, before)
 end
 
 -- ---- The consoles ---------------------------------------------------------------------------------------------
@@ -313,7 +381,7 @@ local function settle(self, shape)
 end
 
 -- Mudlet shows a bar as high as the console while all rows fit. The wrap always leaves room for it.
-local function showBar(console)
+function showBar(console)
   local high = select(2, calcFontSize(console.name))
   -- It counts the empty row after the last line too.
   local needed = getLineCount(console.name) + 1 > math.floor(console:get_height() / high)
@@ -342,7 +410,8 @@ local function update(self, tab, lines)
   end
 
   local times = settings.get("chat").times
-  local look, shape = theme.mode .. tostring(times), columns .. " " .. size
+  -- The first line with an id ends the replies by name, also on the lines before it.
+  local look, shape = theme.mode .. tostring(times) .. tostring(state.idGames), columns .. " " .. size
   local last = indexOf(lines, console.last)
   local fits = console.shape == shape
   if not last or #lines - last > again or console.look ~= look

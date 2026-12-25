@@ -3,14 +3,14 @@ local t = require("harness")
 local fixtures = require("fixtures")
 
 local ids = { "map", "room", "bag", "chat", "character", "effects", "skills", "players", "party", "events", "help",
-  "settings", "sound", "support" }
+  "settings", "sound", "support", "flair" }
 
 -- ---- What is on screen --------------------------------------------------------------------------------------
 
 -- What hides all that lies under it.
 local solid = { commandline = true, miniconsole = true, mapper = true, scrollbox = true }
 -- Kinds of parts.style that are a picture, and the least width and height of one.
-local pictures = { icon = { 8, 8 }, notch = { 8, 20 }, portrait = { 24, 24 } }
+local pictures = { icon = { 8, 8 }, notch = { 6, 20 }, portrait = { 24, 24 } }
 -- Kinds that are a ground for others.
 local grounds = { raised = true, sunk = true, chip = true, badge = true, block = true, row = true }
 local marks = { badge = true, damaged = true, news = true, notch = true, sign = true }
@@ -87,6 +87,18 @@ local function said(one)
   return string.format("%s (%d, %d, %d by %d)", one.name, one.x, one.y, one.w, one.h)
 end
 
+-- A clan's tag and a heart stand behind the name in their row, and the line below that can be longer.
+local function besideName(sign, text)
+  local row = sign.name:match("^(.*)_heart$") or sign.name:match("^(.*)_tag$")
+  return row and text.name == row .. "_text"
+end
+
+-- The preview of a card has its parts over each other, as the card has: test_players.lua looks at those.
+local function overlaid(a, b)
+  local look = "^sm_panel_flair_look_card_"
+  return a.name:find(look) and b.name:find(look) or besideName(a, b) or besideName(b, a)
+end
+
 -- Whether one may lie on the other: within it, not as large if they are of a kind, and not where it would be hidden.
 local function mayLieOn(below, one)
   return holds(below, one) and not below.solid and not (below.css == one.css and holds(one, below))
@@ -135,7 +147,7 @@ local function faults(m)
     for i, a in ipairs(list) do
       for j = list == others and i + 1 or 1, #others do
         local b = others[j]
-        if a.window == b.window and a.group == b.group and a.name ~= b.name and meet(a, b) then
+        if a.window == b.window and a.group == b.group and a.name ~= b.name and meet(a, b) and not overlaid(a, b) then
           fn(a, b)
         end
       end
@@ -161,6 +173,13 @@ end
 local vitals = { hp = 312, maxhp = 400, sp = 205, maxsp = 260, fp = 18, maxfp = 190, nl = 1202,
   enemy = "A large troll", enemyhealth = "slightly hurt" }
 
+-- Some of them with a clan's tag and a heart in their row, and some of these with words.
+local people = {}
+for i, one in ipairs(fixtures.players60) do
+  people[i] = i % 2 == 0 and t.copy(one, { clan_tag = "LAN", tier = 1, words = i % 4 == 0 and "Off to sea" or nil })
+    or one
+end
+
 local function signIn(m)
   m.connect()
   m.receive("Char.Name", fixtures["Char.Name"])
@@ -170,7 +189,7 @@ local function signIn(m)
     end
   end
   m.receive("Group", fixtures["Group"])
-  m.receive("Game.Players.List", fixtures.players60)
+  m.receive("Game.Players.List", people)
   m.receive("Char.Items.List", fixtures.carried50)
   m.receive("Char.Items.List", fixtures.room50)
   for _, effect in ipairs(fixtures.effects20) do
@@ -219,8 +238,10 @@ local function tour(m, mode, look)
   end
   local function each(note)
     for _, id in ipairs(ids) do
-      show(id)
-      look(id .. note)
+      if panels.there(id) then
+        show(id)
+        look(id .. note)
+      end
     end
   end
 
@@ -300,6 +321,48 @@ for _, window in ipairs({ { 1440, 900, "full" }, { 1000, 700, "quiet" } }) do
     t.eq(wrong, {})
   end)
 end
+
+-- A screen reader gets only the row's own name where the label with the words is silent.
+t.test("a row whose words are silent has all of its second line in its own name", function()
+  local m = t.mudlet{ width = 1440, height = 900 }
+  local lists, make, found, wrong = {}, StickMUD.parts.list, {}, {}
+  StickMUD.parts.list = function(...)
+    local list = make(...)
+    local set = list.set
+    list.set = function(items)
+      lists[list.name] = items
+      return set(items)
+    end
+    return list
+  end
+  tour(m, "full", function(what)
+    for name, items in pairs(lists) do
+      local rows = {}
+      for _, one in ipairs(m.widgets()) do
+        if one.visible and one.name:find(name .. "_row", 1, true) == 1 and one.name:find("_row%d+$") then
+          rows[#rows + 1] = one
+        end
+      end
+      table.sort(rows, function(a, b) return a.y < b.y end)
+      t.ok(#rows == 0 or #rows == #items, what .. ": " .. name)
+      for i, row in ipairs(rows) do
+        local item, own = items[i], (row.accessibleName or ""):lower()
+        if (m.widget(row.name .. "_text").accessibleName or ""):find("^%s+$") then
+          found[name] = true
+          for _, line in ipairs({ item.text, item.note or "", item.pointed or "" }) do
+            if not own:find(line:lower(), 1, true) then
+              wrong[name .. ": " .. item.text] = line
+            end
+          end
+        end
+      end
+    end
+  end)
+  t.eq(wrong, {})
+  for _, id in ipairs({ "effects", "skills", "players" }) do
+    t.ok(found["sm_panel_" .. id .. "_list"], id .. " has no such row, so this test does not look at it")
+  end
+end)
 
 t.test("letters of the game that HTML has a use for are shown as they are", function()
   local m = t.mudlet{ width = 1440, height = 900 }

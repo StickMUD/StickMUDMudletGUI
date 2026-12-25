@@ -66,23 +66,33 @@ function typing.mayGo()
 end
 
 -- Puts a command in front of what the player has typed, unless it begins with it already. Not at a password prompt,
--- where Mudlet hides what is on the command line.
-function typing.lead(command)
+-- where Mudlet hides what is on the command line. older holds patterns of the commands that give way to this one.
+function typing.lead(command, older)
   if not typing.mayGo() then
     return
   end
   local typed, lead = typing.text(), command .. " "
+  local gone
   -- What an earlier click put there gives way, so a wrong one can be put right.
   if typing.put and typed:sub(1, #typing.put) == typing.put then
-    typed = typed:sub(#typing.put + 1)
+    gone = #typing.put
   elseif typed == command then
-    typed = ""
+    gone = #typed
+  end
+  for _, pattern in ipairs(older or {}) do
+    gone = gone or select(2, (typed .. " "):find(pattern))
   end
   if typed:sub(1, #lead) ~= lead then
-    typed = lead .. typed
+    typed = lead .. typed:sub((gone or 0) + 1)
   end
   typing.put = lead
   printCmdLine(typed)
+end
+
+-- The player's sign at which Mudlet would send this as more than one line, or nil.
+function typing.splits(line)
+  local separator = getCommandSeparator()
+  return separator ~= "" and line:find(separator, 1, true) and separator or nil
 end
 
 -- Sends a command of ours, or gives the reason why not. The backslash keeps the game from changing it by what the
@@ -94,8 +104,9 @@ function typing.send(command, show)
   if why then
     return "Not sent. " .. why
   end
-  local line, separator = "\\" .. command, getCommandSeparator()
-  if separator ~= "" and line:find(separator, 1, true) then
+  local line = "\\" .. command
+  local separator = typing.splits(line)
+  if separator then
     return string.format("Not sent. Mudlet splits a line at “%s”.", separator)
   end
   local mode = getConfig("showSentText", true)

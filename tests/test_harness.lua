@@ -1,5 +1,7 @@
 local t = require("harness")
 
+local root = arg[0]:match("^(.*)[/\\]tests[/\\][^/\\]*$") or "."
+
 t.test("scripts load in order and add one global", function()
   local before = t.globals()
   local m = t.mudlet{}
@@ -293,6 +295,48 @@ t.test("the mouse leaves one label before it enters the next", function()
   t.eq(got, { "in a table", "out a nil", "in b table", "out b nil" })
 end)
 
+t.test("a label that hides or shows under the resting mouse is left or entered at once", function()
+  local m = t.mudlet{}
+  local got, labels = {}, {}
+  local box = Geyser.ScrollBox:new({ name = "box", x = 100, y = 100, width = 200, height = 200 })
+  for i, name in ipairs({ "low", "high", "far", "through" }) do
+    local label = Geyser.Label:new({ name = name, x = i == 3 and 100 or 0, y = 0, width = 50, height = 50 }, box)
+    label:setOnEnter(function() got[#got + 1] = "in " .. name end)
+    label:setOnLeave(function() got[#got + 1] = "out " .. name end)
+    labels[name] = label
+  end
+  labels.through:enableClickthrough()
+  local function since()
+    local all = got
+    got = {}
+    return all
+  end
+  labels.high:hide()
+  t.eq(since(), {}, "the mouse is nowhere yet")
+  m.hover("low")
+  t.eq(since(), { "in low" })
+  labels.high:show()
+  t.eq(since(), { "out low", "in high" })
+  labels.high:show()
+  labels.far:hide()
+  labels.far:show()
+  labels.through:hide()
+  labels.through:show()
+  t.eq(since(), {}, "nothing changed under the mouse")
+  labels.high:move(100, 0)
+  labels.far:move(0, 0)
+  t.eq(since(), {}, "moves")
+  labels.high:hide()
+  t.eq(since(), { "out high", "in far" })
+  hideWindow("box")
+  t.eq(since(), { "out far" })
+  showWindow("box")
+  t.eq(since(), { "in far" })
+  m.hover()
+  labels.far:hide()
+  t.eq(since(), { "out far" })
+end)
+
 t.test("a console shows its text without the color tags and keeps each part and link", function()
   local m = t.mudlet{}
   local got
@@ -549,8 +593,30 @@ t.test("a function or method the stand-in lacks is an error that names it", func
   t.mudlet{}
   local _, problem = pcall(function() feedTriggers("x") end)
   t.has(problem, "feedTriggers")
-  _, problem = pcall(function() Geyser.Label:new({ name = "a" }):setMovie("x") end)
-  t.has(problem, "setMovie")
+  _, problem = pcall(function() Geyser.Label:new({ name = "a" }):setMovieFrame(1) end)
+  t.has(problem, "setMovieFrame")
+end)
+
+t.test("a label shows a moving picture until it gets words, and only one that is there", function()
+  local m = t.mudlet{}
+  local label = Geyser.Label:new({ name = "a" })
+  local path = getMudletHomeDir() .. "/StickMUD/art/movement/frame-flames@2x.gif"
+  t.eq({ label:setMovie("nowhere.gif") }, { nil, "no valid movie found at 'nowhere.gif'" })
+  t.eq((select(2, label:setMovie(StickMUD.parts.framePath("flames")))):match("^no valid movie"), "no valid movie")
+  t.eq({ label:setMovie(path), m.widget("a").movie }, { true, path })
+  label:setStyleSheet("QLabel{border: none;}")
+  label:hide()
+  t.eq({ m.widget("a").movie, m.widget("a").movies }, { path, 1 })
+  -- As in Mudlet 5.1.2: the text is empty already, so this changes nothing.
+  label:rawEcho("")
+  t.eq({ m.widget("a").movie, label:startMovie() }, { path, true })
+  label:pauseMovie()
+  t.eq(m.widget("a").moviePaused, true)
+  label:startMovie()
+  t.eq(m.widget("a").moviePaused, false)
+  label:rawEcho(" ")
+  t.eq({ m.widget("a").movie }, {})
+  t.eq({ label:startMovie() }, { nil, "no movie found at label 'a'" })
 end)
 
 t.test("an error in a handler, a timer or a listener fails the test", function()
@@ -623,7 +689,7 @@ t.test("the fixtures hold each message the panels read, and Mudlet takes them al
       m.receive(name, payload)
     end
   end
-  t.eq(#names, 54)
+  t.eq(#names, 55)
   t.eq(gmcp.Char.Vitals, { hp = 60, maxhp = 60, sp = 0, maxsp = 60, fp = 0, maxfp = 60, nl = 1202, enemy = "None", enemyhealth = "0" })
   t.eq(gmcp.Room.Info.exits, { east = 18, south = 20 })
   t.eq({ table.size(gmcp.Char.Status), table.size(gmcp.Char.StatusVars) }, { 63, 63 })
@@ -756,4 +822,43 @@ t.test("a sent command stays on the command line, and a link in a console can be
   m.link("a", "here")
   t.ok(pressed)
   t.ok(not pcall(m.link, "a", "there"))
+end)
+
+-- ---- The live scripts ---------------------------------------------------------------------------------------------
+
+t.test("a live script loads each helper before it calls it", function()
+  local folder, missing, calls = root .. "/tests/live/", {}, 0
+  local function learn(text, known)
+    for name in text:gmatch("function (live%w+)") do
+      known[name] = true
+    end
+  end
+  local listing = io.popen('ls "' .. folder .. '"')
+  for script in listing:read("*a"):gmatch("[%w_]+%.txt") do
+    -- The profile brings probe.lua along.
+    local known, number = {}, 0
+    learn(io.open(folder .. "probe.lua"):read("*a"), known)
+    for line in io.lines(folder .. script) do
+      number = number + 1
+      local loads = line:match("^lua (%S+)")
+      learn(loads and io.open(folder .. loads):read("*a") or line, known)
+      for name in line:gmatch("(live%w+)%(") do
+        calls = calls + 1
+        if not known[name] then
+          missing[#missing + 1] = string.format("%s:%d: %s", script, number, name)
+        end
+      end
+    end
+  end
+  listing:close()
+  t.eq(missing, {})
+  t.ok(calls > 50, "only " .. calls)
+end)
+
+t.test("a console that fills up with one line that has no end still counts its rows", function()
+  t.mudlet{}
+  Geyser.MiniConsole:new({ name = "a", x = 0, y = 0, width = 100, height = 100 })
+  setWindowWrap("a", 10)
+  setConsoleBufferSize("a", 100, 20)
+  echo("a", ("x"):rep(1001))
 end)

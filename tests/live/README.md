@@ -25,6 +25,12 @@ there was a Lua error, or when something a script looks for is not there. Only f
 | `effects.txt` | the Effects panel: none, each kind, an ability used again, a long cure, 40 that count down |
 | `skills.txt` | the Skills panel: the tree closed and open, gains, three real guild pages, one of them very long, 300 skills |
 | `players.txt` | the Players panel: before the first list, 14 players, the filter, 100 players and how long each refresh takes, large text |
+| `flair.txt` | flair as a whole, with invented players: none, each tier from 1 to 6, two with everything, and a supporter who does not show it. The list, each card, "Your flair", and the own row and card before and after the switch. Also for 1000x700, day and night |
+| `flairlist.txt` | the Players panel with every kind of flair, a row that is pointed at, large text, the same players without any, and how long a list of 60 with everything takes |
+| `cardflair.txt` | what players chose for their card: free parts, each scene and frame, the sixth tier, long words, large text, all of it taken back, and one's own card. Also for 1000x700 |
+| `flairpanel.txt` | "Your flair" and Support: a game without flair, things tried on above the tier, wearing them, words that cannot go, the switch, a tier that ends, a block, the sixth tier, large text. Also for 1000x700 and 800x600 |
+| `movement.txt` | sparks over a scene, a frame of flames, both and neither, on the card and in "Your flair", each in pictures half a second apart. Also for 1000x700 |
+| `moving.txt` | the other scenes and frames that move, the light over a name on the card and in the list, and the setting that stops all of it. Also for 1000x700 |
 | `card.txt` | the player card: before and after the game answers, everything on it, little on it, the own card, somebody gone, a creature, tells, one that is refused, one to somebody who left meanwhile, large text |
 | `party.txt` | the Party panel: none, a party, somebody far and weak, a member who leaves, large text |
 | `events.txt` | the Events panel: before the first message, none, two at once with a target and leaders, one that starts, one that is over, what is to come, a wrong clock, long names, large text, 50 leaders |
@@ -78,6 +84,9 @@ The stand-in game serves them at `http://127.0.0.1:4178/files/`.
 
 `LIVE_INI=toolBarVisibility=2` shows Mudlet's toolbar, which the three scripts for its Map button need. The word `press`
 clicks a point of the window, so those three are for 1440x900.
+
+The word `point` takes the mouse to a row of a list, or to the heart or a mark in it, also while the window is behind
+others. The real mouse stays where it is.
 
 With that mapper `map.txt` ends with 1. For a room without a number, as in the wilderness, the mapper itself raises
 errors (`mmp.centerRoominfo`, `mmp.speedwalking`), also after this package is uninstalled.

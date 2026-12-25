@@ -1,0 +1,180 @@
+# The scenes of water, earth, wind and spirit and the other four frames, each in pictures half a second apart: rings
+# around the boat, a flag on the tower, gusts beside the balloon, lights between the graves; leaves that sway, thorns
+# that grow and draw back, a glint, stars that shine up. Then with large text, the light over a name on the card and in
+# the list, and the setting Movement. In "off1" and "off2" nothing may differ, nor in "listoff1" and "listoff2". For
+# 1440x900 and 1000x700, day and night. The fire and the flames are in movement.txt.
+gmcp Char.Name {"name": "Tamsin", "fullname": "Tamsin"}
+fixture Char.Status
+gmcp Char.Status {"name": "Tamsin", "fullname": "Tamsin", "level": 60}
+fixture Char.Vitals
+do StickMUD.layout.setMode("full")
+do if not StickMUD.panels.isVisible("players") then StickMUD.panels.open("players") end
+lua cardof.lua
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "water", "scene": "water", "frame": "laurel", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "water", "scene": "water", "frame": "laurel", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+do return liveCard("Rowena")
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "water", "scene": "water", "frame": "laurel", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "water", "scene": "water", "frame": "laurel", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot water1
+wait 0.5
+shot water2
+wait 0.5
+shot water3
+wait 0.5
+shot water4
+do assert(startMovie("sm_popup_band"), "no water") local w, h = getLabelSizeHint("sm_popup_band") local below, left = liveFind("sm_popup_band").css:match("padding: 0px 0px (%d+)px (%d+)px") assert(w - left == 144 and h - below == 32, w .. " x " .. h)
+do assert(startMovie("sm_popup_frame"), "no frame that moves") local w, h = getLabelSizeHint("sm_popup_frame") assert(w == 136 and h == 148, w .. " x " .. h)
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "earth", "scene": "earth", "frame": "thorns", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "earth", "scene": "earth", "frame": "thorns", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot earth1
+wait 0.5
+shot earth2
+wait 0.5
+shot earth3
+wait 0.5
+shot earth4
+do assert(startMovie("sm_popup_band"), "no earth") local w, h = getLabelSizeHint("sm_popup_band") local below, left = liveFind("sm_popup_band").css:match("padding: 0px 0px (%d+)px (%d+)px") assert(w - left == 46 and h - below == 40, w .. " x " .. h)
+do assert(startMovie("sm_popup_frame"), "no frame that moves") local w, h = getLabelSizeHint("sm_popup_frame") assert(w == 136 and h == 148, w .. " x " .. h)
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "plain", "scene": "wind", "frame": "line", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "plain", "scene": "wind", "frame": "line", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot wind1
+wait 0.5
+shot wind2
+wait 0.5
+shot wind3
+wait 0.5
+shot wind4
+do assert(startMovie("sm_popup_band"), "no wind") local w, h = getLabelSizeHint("sm_popup_band") local below, left = liveFind("sm_popup_band").css:match("padding: 0px 0px (%d+)px (%d+)px") assert(w - left == 160 and h - below == 58, w .. " x " .. h)
+do assert(startMovie("sm_popup_frame"), "no frame that moves") local w, h = getLabelSizeHint("sm_popup_frame") assert(w == 136 and h == 148, w .. " x " .. h)
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "spirit", "scene": "spirit", "frame": "stars", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "spirit", "scene": "spirit", "frame": "stars", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot spirit1
+wait 0.5
+shot spirit2
+wait 0.5
+shot spirit3
+wait 0.5
+shot spirit4
+do assert(startMovie("sm_popup_band"), "no spirit") local w, h = getLabelSizeHint("sm_popup_band") local below, left = liveFind("sm_popup_band").css:match("padding: 0px 0px (%d+)px (%d+)px") assert(w - left == 150 and h - below == 56, w .. " x " .. h)
+do assert(startMovie("sm_popup_frame"), "no frame that moves") local w, h = getLabelSizeHint("sm_popup_frame") assert(w == 136 and h == 148, w .. " x " .. h)
+tidy card
+do StickMUD.settings.set("textSize", { players = 24 })
+do return liveCard("Rowena")
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "water", "scene": "water", "frame": "laurel", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "water", "scene": "water", "frame": "laurel", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot large-water1
+wait 0.5
+shot large-water2
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "earth", "scene": "earth", "frame": "thorns", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "earth", "scene": "earth", "frame": "thorns", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot large-earth1
+wait 0.5
+shot large-earth2
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "plain", "scene": "wind", "frame": "line", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "plain", "scene": "wind", "frame": "line", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot large-wind1
+wait 0.5
+shot large-wind2
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "spirit", "scene": "spirit", "frame": "stars", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "spirit", "scene": "spirit", "frame": "stars", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot large-spirit1
+wait 0.5
+shot large-spirit2
+do StickMUD.settings.set("textSize", {})
+do return liveCard("Rowena")
+# The light needs about a second for the name, and rests for more than one. A picture can miss it.
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "flames", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "fire", "scene": "fire", "frame": "flames", "banner": "none", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.2
+shot light1
+wait 0.2
+shot light2
+wait 0.2
+shot light3
+wait 0.2
+shot light4
+wait 0.2
+shot light5
+wait 0.2
+shot light6
+do assert(StickMUD.parts.gleamTimer, "no light goes over the name")
+# The setting stops all of it at once, and starts it again with nothing from the game.
+do StickMUD.settings.set("movement", false)
+wait 0.5
+shot off1
+wait 0.5
+shot off2
+do assert(not startMovie("sm_popup_band") and not startMovie("sm_popup_frame"), "a picture still moves")
+do assert(not StickMUD.parts.gleamTimer, "the light still goes")
+do StickMUD.settings.set("movement", true)
+wait 0.5
+shot on1
+wait 0.5
+shot on2
+do assert(startMovie("sm_popup_band") and startMovie("sm_popup_frame") and StickMUD.parts.gleamTimer, "it does not move again")
+do StickMUD.card.close()
+wait 0.3
+do assert(not StickMUD.parts.gleamTimer, "the light outlives the card")
+# In the list: only the row under the mouse, and there only the name.
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "water", "scene": "water", "frame": "laurel", "banner": "water", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN"}]
+gmcp Game.Players.Info {"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 5, "flair": {"name": "water", "scene": "water", "frame": "laurel", "banner": "water", "movement": "on"}, "words": "Hunting wraiths in Eidolon", "clan_tag": "LAN", "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baroness", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+shot list-still
+point players row Tamsin
+point players row Rowena
+wait 0.2
+shot list1
+wait 0.2
+shot list2
+wait 0.2
+shot list3
+wait 0.2
+shot list4
+do assert(StickMUD.parts.gleamTimer, "no light goes over the name in the list")
+do StickMUD.settings.set("movement", false)
+wait 0.5
+shot listoff1
+wait 0.5
+shot listoff2
+do assert(not StickMUD.parts.gleamTimer, "the light still goes in the list")
+do StickMUD.settings.set("movement", true)
+# The preview, and the setting beside it.
+gmcp Char.Flair {"tier": 5, "tier_name": "Fabled", "shown": 1, "blocked": 0, "words": "Hunting wraiths in Eidolon", "choices": {"card": "gold", "name": "gold", "banner": "spirit", "frame": "stars", "scene": "spirit", "movement": "on"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+do StickMUD.panels.open("flair")
+wait 0.5
+shot preview1
+wait 0.5
+shot preview2
+wait 0.5
+shot preview3
+do assert(startMovie("sm_panel_flair_look_card_band"), "no spirit") local w, h = getLabelSizeHint("sm_panel_flair_look_card_band") local below, left = liveFind("sm_panel_flair_look_card_band").css:match("padding: 0px 0px (%d+)px (%d+)px") assert(w - left == 150 and h - below == 56, w .. " x " .. h)
+do assert(startMovie("sm_panel_flair_look_card_frame"), "no frame that moves") local w, h = getLabelSizeHint("sm_panel_flair_look_card_frame") assert(w == 136 and h == 148, w .. " x " .. h)
+tidy flair
+do StickMUD.settings.set("movement", false)
+see flair Movement is off in Settings, so nothing moves for you.
+wait 0.5
+shot previewoff1
+wait 0.5
+shot previewoff2
+do assert(not startMovie("sm_panel_flair_look_card_band") and not startMovie("sm_panel_flair_look_card_frame") and not StickMUD.parts.gleamTimer, "the preview still moves")
+tidy flair
+do StickMUD.panels.open("settings")
+see settings This is only about what you see.
+wait 0.5
+shot settings-off
+tidy settings
+click sm_panel_settings_layout_page_movement_switch_on
+wait 0.5
+shot settings-on
+do assert(StickMUD.settings.get("movement") == true)
