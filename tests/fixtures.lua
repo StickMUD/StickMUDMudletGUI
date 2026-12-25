@@ -230,6 +230,25 @@ fixtures["Game.Players.Info"] = {
   exprate_hour = 0, opt_in_pk = 0, guild = "none", name = "mortaltwo",
 }
 
+fixtures["Char.Flair"] = {
+  tier = 5, tier_name = "Fabled", shown = 1, blocked = 0, words = "Ask me about ships",
+  choices = { card = "water", name = "gold", banner = "none", frame = "laurel", scene = "none", movement = "on" },
+  parts = {
+    card = { gold = 0, fire = 0, water = 0, earth = 0, wind = 0, spirit = 0 },
+    name = { plain = 0, gold = 1, fire = 4, water = 4, earth = 4, spirit = 4 },
+    banner = { none = 0, fire = 2, water = 2, earth = 2, wind = 2, spirit = 2 },
+    frame = { none = 0, line = 3, laurel = 3, thorns = 3, flames = 3, stars = 3 },
+    scene = { none = 0, fire = 4, water = 4, earth = 4, wind = 4, spirit = 4 },
+    movement = { off = 0, on = 5 },
+  },
+}
+
+-- What Game.Players.List and Game.Players.Info have besides, for a player who has chosen everything.
+fixtures.flair = {
+  tier = 5, words = "Ask me about ships", clan_tag = "EMBER",
+  flair = { card = "fire", name = "spirit", banner = "wind", frame = "stars", scene = "earth", movement = "on" },
+}
+
 fixtures["Game.Events.List"] = {
   { type = 4, has_session = 1, has_top = 0, name = "Solo Boss", id = "SOLOBOSS" },
   { type = 2, has_session = 1, has_top = 1, name = "Turkey Apocalypse", id = "TURKEYAPOC" },

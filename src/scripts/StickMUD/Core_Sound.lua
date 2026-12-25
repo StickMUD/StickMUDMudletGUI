@@ -17,28 +17,28 @@ function sound.toggle()
   StickMUD.typing.choose("media " .. turn)
 end
 
-local function at(name, key)
+-- Music asked for again keeps its player in Mudlet and takes the new key without an event, so its key tells nothing.
+local function at(path, kind, key)
   for i, one in ipairs(sound.playing) do
-    if one.name == name and one.key == key then
+    if one.path == path and one.type == kind and (kind == "music" or one.key == key) then
       return i
     end
   end
 end
 
-local function started(_, name, _, kind, key)
+local function started(_, name, path, kind, key)
   if kind ~= "sound" and kind ~= "music" then
     return
   end
-  -- Mudlet says it again when a paused sound goes on.
-  if not at(name, key) then
-    sound.playing[#sound.playing + 1] = { key = key, name = name, type = kind }
+  if not at(path, kind, key) then
+    sound.playing[#sound.playing + 1] = { key = key, name = name, path = path, type = kind }
   end
   sound.known = "on"
   bus.emit("sound")
 end
 
-local function finished(_, name, _, _, key)
-  local i = at(name, key)
+local function finished(_, _, path, kind, key)
+  local i = at(path, kind, key)
   if i then
     table.remove(sound.playing, i)
     bus.emit("sound")
@@ -70,7 +70,9 @@ end
 function sound.start()
   sound.stop()
   forget()
-  for event, fn in pairs({ sysMediaStarted = started, sysMediaFinished = finished, sysDataSendRequest = sent }) do
+  -- A paused sound is not playing, and Mudlet says it started again when it goes on.
+  for event, fn in pairs({ sysMediaStarted = started, sysMediaPaused = finished, sysMediaFinished = finished,
+    sysDataSendRequest = sent }) do
     sound.handlers[event] = registerAnonymousEventHandler(event, fn)
   end
   bus.on("connected", "sound", forget)

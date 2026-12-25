@@ -757,6 +757,18 @@ return function(world)
     resetLabelCursor(self.name)
   end
 
+  function Label:setMovie(path)
+    return setMovie(self.name, path)
+  end
+
+  function Label:startMovie()
+    return startMovie(self.name)
+  end
+
+  function Label:pauseMovie()
+    return pauseMovie(self.name)
+  end
+
   function Label:setBackgroundImage(path)
     return setBackgroundImage(self.name, path)
   end

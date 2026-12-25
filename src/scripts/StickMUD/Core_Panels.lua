@@ -104,6 +104,9 @@ local function draw(self, ...)
     if not done then
       own.problem:raise()
       parts.raisePopup()
+      if own.built and self.away then
+        call(self, "away")
+      end
     end
   end
 end
@@ -231,6 +234,9 @@ local function putAway(self)
     parts.shown(self.box, false)
     parts.endPopup(kept(self.id).menu)
     timers.stop("panel." .. self.id)
+    if self.away and kept(self.id).built then
+      call(self, "away")
+    end
   end
 end
 
@@ -424,7 +430,9 @@ function panels.arrange()
   end
   local wanted, opened = {}, drawer.id
   if opened and place(opened) then
-    drawer.id = nil
+    -- A guest that goes to its place leaves the drawer to what it had covered there.
+    local covered = isGuest(opened) and panels.under
+    drawer.id = covered and there(covered) and not place(covered) and covered or nil
     panels.show(opened)
   elseif opened and not there(opened) then
     drawer.id = nil
@@ -468,10 +476,12 @@ end
 -- Optional: options(self) -> menu items; available(self) -> boolean; tabs(self) -> list, front, with pickTab(self, id);
 -- note(self) -> a word for the tab row; badge, the number of new things, on its tab; news(self, topic, ...), for every
 -- event while the panel is hidden -> true when it has something new, which a badge tells by itself; guest, true for a
--- panel that comes and goes by itself. A panel's timer has the owner "panel." and its id, and ends when it is put away.
+-- panel that comes and goes by itself; away(self), when it is put away or fails to draw. A panel's timer has the owner
+-- "panel." and its id, and ends when it is put away.
 function panels.register(def)
   local old = panels.defs[def.id]
   if old and old.box then
+    parts.still()
     old.box:delete()
     panels.kept[def.id] = nil
   end
@@ -619,6 +629,7 @@ function panels.stop()
     killTimer(panels.timer)
     panels.timer = nil
   end
+  parts.still()
   panels.due, panels.hosts, panels.kept, panels.level = {}, {}, {}, 0
   panels.guest, panels.under = nil, nil
   for id, def in pairs(panels.defs) do

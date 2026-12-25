@@ -414,4 +414,11 @@ function panel:draw(topic, who)
   end
 end
 
+-- A new connection has none of the answers, so they are asked for again.
+StickMUD.bus.on("connected", "character page", function()
+  if not state.connected then
+    panel.askedFor = nil
+  end
+end)
+
 panels.register(panel)

@@ -330,7 +330,7 @@ t.test("a line holds its time, channel, talker, text and command", function()
   local calls = heard("chat")
   say(m, "auction", "mortalone", "a sword")
   t.eq(calls[1][2],
-    { time = 1700000000, channel = "auction", who = "Mortalone", text = "a sword", command = "auction" })
+    { time = 1700000000, channel = "auction", who = "Mortalone", text = "a sword", command = "auction", game = {} })
   say(m, "Tell", 0)
   say(m, "Party", "")
   t.eq(state.chat.tells[1].who, nil)
@@ -449,6 +449,8 @@ t.test("Game.Info is a moment each time it comes, and is not replayed by a clear
   t.eq(calls, { { "level" }, { "level" } })
 end)
 
+local plainLook = { card = "gold", name = "plain", banner = "none", frame = "none", scene = "none", movement = "off" }
+
 local function player(name, level, changes)
   return t.copy({ name = name, level = level, race = "elf", guild = "mage", gender = "female", coder = 0, afk = 0,
     opt_in_pk = 0, exprate_hour = 5 }, changes or {})
@@ -461,8 +463,8 @@ t.test("players are sorted by staff, level and name, and guild none is no guild"
     player("cody", 1, { coder = 100 }),
   })
   t.eq(column(state.players, "name"), { "cody", "bo", "amy", "zed" })
-  t.eq(state.players[3],
-    { name = "amy", race = "elf", level = 40, gender = "female", staff = false, away = true, pk = true })
+  t.eq(state.players[3], { name = "amy", race = "elf", level = 40, gender = "female", staff = false, away = true,
+    pk = true, tier = 0, flair = plainLook })
   t.eq(state.players[1].staff, true)
   local calls = heard("players")
   local same = {}
@@ -507,6 +509,7 @@ t.test("player details are kept and announced when they arrive", function()
     pk = false, alignment = "Neutral", age = "58s", clan = "c1", clanName = "Wolves", clanLeader = true,
     deity = "Ra", rankings = { { skill = "axe", rank = 1 }, { skill = "sword", rank = 2 } },
     sailing = { { route = "North", rank = 1, num = 3 } }, kingdoms = { "Chios" }, nobleTitle = "Baroness",
+    tier = 0, flair = plainLook,
   })
   m.receive("Game.Players.Info", reply)
   t.eq(#calls, 1)
@@ -563,15 +566,79 @@ t.test("an empty reply marks the player that was asked for as missing", function
   t.eq(state.player("amy").missing, true)
 end)
 
-t.test("a request never answered is forgotten, so a later empty reply names the right player", function()
+-- A state with a character signed in, and what asks for a player and gives the empty replies.
+local function asking()
   local m, state = begin()
   m.receive("Char.Name", fixtures["Char.Name"])
+  return m, state, function() m.receive("Game.Players.Info", {}) end
+end
+
+t.test("an empty reply after a request ran out may be its late one, and marks nobody", function()
+  local m, state, empty = asking()
+  state.player("alice")
+  m.advance(11)
+  state.player("bob")
+  m.advance(1)
+  local calls = heard("player")
+  empty()
+  t.eq({ #calls, state.details.bob }, { 0 })
+  empty()
+  t.eq(state.details.bob, { name = "bob", missing = true })
+end)
+
+t.test("two replies in order after one ran out mark the player who was asked for second", function()
+  local m, state, empty = asking()
+  state.player("alice")
+  m.advance(9)
+  state.player("bob")
+  m.advance(2)
+  empty()
+  empty()
+  t.eq({ state.details.alice, state.details.bob }, { [2] = { name = "bob", missing = true } })
+end)
+
+t.test("a request that never has an answer takes one empty reply and no more", function()
+  local m, state, empty = asking()
   state.player("silent")
   m.advance(11)
   state.player("bob")
-  m.receive("Game.Players.Info", {})
-  t.eq(state.player("bob"), { name = "bob", missing = true })
-  t.eq(state.player("silent"), nil)
+  empty()
+  t.eq({ state.details.silent, state.details.bob }, {})
+  m.advance(11)
+  state.player("cid")
+  empty()
+  t.eq(state.details.cid, { name = "cid", missing = true })
+end)
+
+t.test("a request never answered is given up after a minute, and takes no empty reply then", function()
+  local m, state, empty = asking()
+  state.player("silent")
+  m.advance(61)
+  state.player("bob")
+  empty()
+  t.eq(state.details.bob, { name = "bob", missing = true })
+end)
+
+t.test("a named answer ends the requests made before it", function()
+  local m, state, empty = asking()
+  state.player("silent")
+  m.advance(1)
+  state.player("bob")
+  m.receive("Game.Players.Info", { name = "bob", level = 1 })
+  state.player("cid")
+  empty()
+  t.eq({ state.details.silent, state.details.cid }, { [2] = { name = "cid", missing = true } })
+end)
+
+t.test("the requests that wait stay few when the game is silent, and none is left after a disconnect", function()
+  local m, state = asking()
+  for i = 1, 100 do
+    state.player("p" .. i)
+    m.advance(2)
+  end
+  t.ok(#state.pending <= 31, "waiting: " .. #state.pending)
+  m.disconnect()
+  t.eq(state.pending, {})
 end)
 
 t.test("a request forgotten while it waits takes no empty reply", function()
@@ -582,6 +649,253 @@ t.test("a request forgotten while it waits takes no empty reply", function()
   local calls = heard("player")
   m.receive("Game.Players.Info", {})
   t.eq(#calls, 0)
+end)
+
+-- ---- Flair ------------------------------------------------------------------------------------------------------
+
+-- What the list and an answer make of the same fields.
+local function received(changes)
+  local m, state = begin()
+  m.receive("Game.Players.List", { player("bob", 5, changes) })
+  m.receive("Game.Players.Info", player("bob", 5, changes))
+  return { state.players[1], state.details.bob }
+end
+
+t.test("a player in the list and on the card has the tier, words, tag and looks the game sent", function()
+  for _, bob in ipairs(received(fixtures.flair)) do
+    t.eq({ bob.tier, bob.words, bob.tag }, { 5, "Ask me about ships", "EMBER" })
+    t.eq(bob.flair, fixtures.flair.flair)
+  end
+  for _, bob in ipairs(received({ tier = "3", flair = { frame = "line" } })) do
+    t.eq(bob.tier, 3, "a number sent as text")
+    t.eq(bob.flair, t.copy(plainLook, { frame = "line" }))
+  end
+end)
+
+t.test("a player without flair has the defaults, and no words or tag", function()
+  for _, changes in ipairs({ {}, { tier = "", flair = "", words = "", clan_tag = "" }, { flair = {} } }) do
+    for _, bob in ipairs(received(changes)) do
+      t.eq({ bob.tier, bob.flair }, { 0, plainLook })
+      t.eq({ bob.words or false, bob.tag or false }, { false, false })
+    end
+  end
+end)
+
+t.test("flair the GUI does not know is the default, and raises nothing", function()
+  local null = newproxy()
+  for _, tier in ipairs({ -1, 2.5, 6.5, 1 / 0, "Fabled", "nan", true, {}, null }) do
+    for _, bob in ipairs(received({ tier = tier })) do
+      t.eq(bob.tier, 0, tostring(tier))
+    end
+  end
+  for _, tier in ipairs({ 6, 7, 12, "9" }) do
+    for _, bob in ipairs(received({ tier = tier })) do
+      t.eq(bob.tier, 6, "a tier of a newer game has all of those before it: " .. tier)
+    end
+  end
+  for _, flair in ipairs({ "gold", 4, true, { "fire", "water" }, null }) do
+    for _, bob in ipairs(received({ flair = flair })) do
+      t.eq(bob.flair, plainLook, tostring(flair))
+    end
+  end
+  for _, value in ipairs({ "plasma", "Fire", "", 1, true, {}, null }) do
+    for _, bob in ipairs(received({ flair = { card = value, frame = value, movement = value, name = "gold",
+      halo = "on" } })) do
+      t.eq(bob.flair, t.copy(plainLook, { name = "gold" }), tostring(value))
+    end
+  end
+  -- "wind" is a banner, but no color of a name.
+  for _, bob in ipairs(received({ flair = { name = "wind", banner = "wind" } })) do
+    t.eq(bob.flair, t.copy(plainLook, { banner = "wind" }))
+  end
+  -- Only the game judges what a tier allows.
+  for _, bob in ipairs(received({ tier = 0, flair = { scene = "fire", movement = "on" } })) do
+    t.eq(bob.flair, t.copy(plainLook, { scene = "fire", movement = "on" }))
+  end
+end)
+
+t.test("words and a tag are one line of plain text, not longer than the game allows", function()
+  local null = newproxy()
+  for _, wrong in ipairs({ 42, true, {}, null, "", "   ", "\n", "\27[31m" }) do
+    for _, bob in ipairs(received({ words = wrong, clan_tag = wrong })) do
+      t.eq({ bob.words or false, bob.tag or false }, { false, false }, tostring(wrong))
+    end
+  end
+  local accent = "\195\169"
+  for sent, kept in pairs({
+    ["1 < 2 & <b>bold</b>"] = "1 < 2 & <b>bold</b>",
+    ["one\r\ntwo\tthree\0four"] = "one two three four",
+    ["one\226\128\168two"] = "one two",
+    ["\27[1;31mred\27[0m"] = "red",
+    ["  spaces  "] = "spaces",
+    [("x"):rep(32)] = ("x"):rep(32),
+    [("x"):rep(500)] = ("x"):rep(32),
+    [accent:rep(32)] = accent:rep(32),
+    [accent:rep(33)] = accent:rep(32),
+    [("\240\159\144\137"):rep(33)] = ("\240\159\144\137"):rep(32),
+  }) do
+    for _, bob in ipairs(received({ words = sent })) do
+      t.eq(bob.words, kept)
+    end
+  end
+  for _, bob in ipairs(received({ clan_tag = "<A>\nTOOLONG" })) do
+    t.eq(bob.tag, "<A> T")
+  end
+end)
+
+t.test("words have no C1 control, no space where they are cut, and few bytes even when they are no UTF-8", function()
+  for _, case in ipairs({
+    { "one\194\133two\r\194\155three", "one two three" },
+    { "\194\169 \195\159", "\194\169 \195\159" },
+    { ("x"):rep(31) .. " yes", ("x"):rep(31) },
+    { ("\191"):rep(5000), nil },
+    { "x" .. ("\128"):rep(5000), "x\128\128\128" },
+    { ("\128"):rep(127) .. ("\195\169"):rep(40), ("\195\169"):rep(32) },
+  }) do
+    for _, bob in ipairs(received({ words = case[1] })) do
+      t.eq(bob.words, case[2])
+    end
+  end
+end)
+
+t.test("a change of flair alone is news for the list and for the card, and the same flair again is none", function()
+  local m, state = begin()
+  m.receive("Game.Players.List", { player("bob", 5) })
+  m.receive("Game.Players.Info", player("bob", 5))
+  local lists, cards = heard("players"), heard("player")
+  local sent = {}
+  for i, change in ipairs({ { tier = 5 }, { words = "Hello" }, { clan_tag = "EMBER" }, { flair = { card = "fire" } },
+    { flair = { card = "wind" } }, {} }) do
+    sent = next(change) and t.copy(sent, change) or {}
+    for _ = 1, 2 do
+      m.receive("Game.Players.List", { player("bob", 5, sent) })
+      m.receive("Game.Players.Info", player("bob", 5, sent))
+      t.eq({ #lists, #cards }, { i, i })
+    end
+  end
+  t.eq(state.players[1].flair, plainLook)
+end)
+
+t.test("the card's answer follows the flair in a newer list", function()
+  local shown = fixtures.flair
+  for case, now in pairs({
+    ["no longer shown"] = {},
+    ["a lower tier"] = t.copy(shown, { tier = 2 }),
+    ["other words"] = t.copy(shown, { words = "Hello" }),
+    ["another tag"] = t.copy(shown, { clan_tag = "WOLF" }),
+    ["another look"] = t.copy(shown, { flair = { card = "wind" } }),
+  }) do
+    local m, state = begin()
+    m.receive("Game.Players.List", { player("Bob", 5, shown), player("amy", 5, shown) })
+    m.receive("Game.Players.Info", player("Bob", 5, t.copy(shown, { deity = "Ra" })))
+    m.receive("Game.Players.Info", player("amy", 5, shown))
+    local before, calls = state.details.bob, heard("player")
+    m.receive("Game.Players.List", { player("Bob", 5, now), player("amy", 5, shown) })
+    t.eq(calls, { { "bob" } }, case)
+    local row, answer = state.players[1], state.details.bob
+    t.eq({ answer.tier, answer.words or false, answer.tag or false, answer.flair },
+      { row.tier, row.words or false, row.tag or false, row.flair }, case)
+    t.eq(answer.deity, "Ra", "the rest of the answer stays")
+    t.ok(answer.flair ~= row.flair and answer ~= before, "nothing is shared, and the old answer is replaced")
+    t.eq({ before.tier, before.words }, { 5, "Ask me about ships" }, "a panel may keep the old answer")
+    m.receive("Game.Players.List", { player("Bob", 5, now), player("amy", 5, shown) })
+    t.eq(#calls, 1, case)
+  end
+end)
+
+t.test("a list with the same flair, or from a game without any, is no news for the card", function()
+  for _, changes in ipairs({ fixtures.flair, {} }) do
+    local m, state = begin()
+    m.receive("Game.Players.Info", player("bob", 5, changes))
+    local calls, answer = heard("player"), state.details.bob
+    m.receive("Game.Players.List", { player("bob", 6, changes) })
+    m.receive("Game.Players.List", { player("bob", 7, changes) })
+    t.eq(#calls, 0)
+    t.ok(state.details.bob == answer)
+  end
+end)
+
+t.test("no two players share a table of flair, nor does one with the defaults", function()
+  local m, state = begin()
+  local rows = {}
+  for i, one in ipairs(fixtures.players60) do
+    rows[i] = t.copy(one, i > 2 and fixtures.flair or {})
+  end
+  m.receive("Game.Players.List", rows)
+  local seen = {}
+  for _, one in ipairs(state.players) do
+    t.ok(not seen[one.flair])
+    seen[one.flair] = true
+    one.flair.card = "spoiled"
+  end
+  m.receive("Game.Players.List", { player("bob", 5) })
+  t.eq(state.players[1].flair, plainLook)
+end)
+
+t.test("the player's own flair is there once the game sends it", function()
+  local m, state = begin()
+  local calls = heard("flair")
+  m.receive("Char.Status", fixtures["Char.Status"])
+  t.eq({ state.flair or false, #calls }, { false, 0 })
+  local sent = fixtures["Char.Flair"]
+  m.receive("Char.Flair", sent)
+  t.eq(state.flair, { tier = 5, shown = true, blocked = false, words = "Ask me about ships",
+    choices = sent.choices, parts = sent.parts })
+  m.receive("Char.Flair", sent)
+  t.eq(#calls, 1)
+  m.receive("Char.Flair", t.copy(sent, { shown = "0", blocked = "1" }))
+  t.eq({ state.flair.shown, state.flair.blocked, #calls }, { false, true, 2 })
+end)
+
+t.test("the player's own words are one line of plain text", function()
+  local m, state = begin()
+  local sent = "  one\n<two>\27[31m " .. ("x"):rep(40)
+  m.receive("Char.Flair", { words = sent })
+  t.eq(state.flair.words, "one <two> " .. ("x"):rep(22))
+end)
+
+t.test("the player's own flair with fields missing or unknown is whole", function()
+  local m, state = begin()
+  local nothing = { tier = 0, shown = false, blocked = false, choices = plainLook,
+    parts = { card = {}, name = {}, banner = {}, frame = {}, scene = {}, movement = {} } }
+  for _, wrong in ipairs({ "", 7, true, newproxy() }) do
+    m.receive("Char.Flair", wrong)
+    t.eq(state.flair, nil, tostring(wrong))
+  end
+  for _, wrong in ipairs({ {}, { tier = -1, tier_name = "", shown = "", blocked = {}, words = 3, choices = "gold",
+    parts = { "card" } }, { tier_name = {}, choices = { "fire" }, parts = "card" } }) do
+    m.receive("Char.Flair", wrong)
+    t.eq(state.flair, nothing)
+  end
+  m.receive("Char.Flair", { tier = 7, tier_name = "Mythical" })
+  t.eq(state.flair, t.copy(nothing, { tier = 6 }))
+  -- A tier that cannot be is no reason to show a value as free.
+  m.receive("Char.Flair", { choices = { card = "plasma", frame = "line" }, parts = { halo = { on = 1 },
+    frame = { none = "0", line = 3, plasma = 1, laurel = 9, stars = "x", thorns = -1 } } })
+  t.eq(state.flair.choices, t.copy(plainLook, { frame = "line" }))
+  t.eq(state.flair.parts, t.copy(nothing.parts, { frame = { none = 0, line = 3 } }))
+end)
+
+t.test("the player's own flair goes with the character", function()
+  for _, message in ipairs({ "Char.Name", "Char.Status" }) do
+    local m, state = begin()
+    named(m, message, "Copilot")
+    m.receive("Char.Flair", fixtures["Char.Flair"])
+    local calls = heard("flair")
+    named(m, message, "copilot")
+    t.eq({ state.flair and state.flair.tier, #calls }, { 5, 0 }, message)
+    named(m, message, "Other")
+    t.eq({ state.flair or false, #calls }, { false, 1 }, message)
+    m.receive("Char.Flair", fixtures["Char.Flair"])
+    m.disconnect()
+    t.eq({ state.flair or false, #calls }, { false, 3 }, message)
+    m.connect()
+    m.receive("Char.Flair", fixtures["Char.Flair"])
+    named(m, message, "Third")
+    t.eq(state.flair and state.flair.tier, 5, "flair that comes before the name is the new character's")
+    m.receive("Core.Goodbye", "bye")
+    t.eq(state.flair, nil, message)
+  end
 end)
 
 t.test("a group is a party, and an empty text is none", function()
@@ -944,7 +1258,7 @@ t.test("a body of a wrong type gives the empty result", function()
     "Comm.Channel.List", "Comm.Channel.Players", "Comm.Channel.Text", "Game.Info", "Game.Players.List",
     "Game.Players.Info", "Group", "Game.Events.Active", "Game.Events.Upcoming", "Game.Events.Start",
     "Game.Events.End", "Game.Events.Target", "Char.Events.Session", "Char.Training.List", "Char.Session.Training",
-    "Char.Help.List", "Char.Guild.Help.List", "Char.Guild.Help.Info",
+    "Char.Help.List", "Char.Guild.Help.List", "Char.Guild.Help.Info", "Char.Flair",
   }
   local odd = { 7, "text", { 1, true, "x" }, { id = {}, name = 5, monitor = "x", members = "x", target = 3 } }
   for _, body in ipairs(odd) do

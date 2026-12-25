@@ -7,14 +7,14 @@ local version = 1
 
 -- "slots" comes before "front", which is checked against it.
 local keys = {
-  "mode", "width", "theme", "accent", "matchGame", "gameColors", "slots", "front", "hidden", "textSize", "chat",
-  "watched", "own",
+  "mode", "width", "theme", "accent", "movement", "matchGame", "gameColors", "slots", "front", "hidden", "textSize",
+  "chat", "watched", "own",
 }
 
 local slotNames = { "sideTop", "sideBottom", "secondTop", "secondBottom" }
 
 local defaults = {
-  mode = "balanced", width = "normal", theme = "auto", accent = "auto", matchGame = false,
+  mode = "balanced", width = "normal", theme = "auto", accent = "auto", movement = true, matchGame = false,
   slots = {
     sideTop = { "map", "watch", "room", "bag" }, sideBottom = { "chat" },
     secondTop = { "character", "effects", "skills" }, secondBottom = { "players", "party", "events" },
@@ -23,8 +23,8 @@ local defaults = {
   hidden = {}, textSize = {}, chat = { times = false, tab = "all" }, watched = {},
 }
 
--- help, sound, support and settings open as drawers: panels that no slot holds.
-local panels = { help = true, sound = true, support = true, settings = true }
+-- These open as drawers: panels that no slot holds.
+local panels = { help = true, sound = true, support = true, flair = true, settings = true }
 local slotted = {}
 for _, ids in pairs(defaults.slots) do
   for _, id in ipairs(ids) do
@@ -146,6 +146,7 @@ function clean.matchGame(value)
     return value, true
   end
 end
+clean.movement = clean.matchGame
 
 function clean.gameColors(value)
   if value == nil then
@@ -447,6 +448,10 @@ end
 function settings.load()
   -- A second start loads again, and a waiting change must reach the file before it is read.
   settings.flush()
+  -- What could not be written is newer than the file.
+  if settings.unsaved then
+    return
+  end
   settings.values = copy(defaults)
   settings.locked = unreadable()
   if settings.locked then

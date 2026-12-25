@@ -47,6 +47,12 @@ local function hear(m, channel, talker, text)
   m.advance(0)
 end
 
+-- The same from a game that says how to answer a line.
+local function hearId(m, id, channel, talker, text)
+  m.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = text, reply_id = id })
+  m.advance(0)
+end
+
 local function chatted(m, count)
   for i = 1, count do
     say(m, "chat", "jord", "{CHAT} Jord: number " .. i .. ".")
@@ -412,10 +418,10 @@ t.test("a name is the speaker's, not a piece of the channel's or of what is said
   local m = window()
   hear(m, "druid", "dru", "{Druid} Keeper Dru: hello")
   t.eq(piece(m, "Dru").command ~= nil, true)
-  t.eq(piece(m, "{Druid} Keeper ").command, nil)
+  t.eq(piece(m, " Keeper ").command, nil)
   hear(m, "chat", "zyr", "{CHAT} Someone: is Zyr here?")
   t.eq(piece(m, "Zyr"), nil)
-  t.has(said(m), "{CHAT} Someone: is Zyr here?  reply\n")
+  t.has(said(m), "{CHAT} Someone: is Zyr here?\n")
 end)
 
 -- How the game writes each channel, from its own source. "|" stands where a color or a link begins or ends: the lead,
@@ -496,8 +502,9 @@ t.test("every channel as the game writes it: the lead's color, the name, the wor
     local got = { "", "", "", "" }
     for i, echo in ipairs(m.widget("sm_chat_all").echoes) do
       if i > before and echo.plain ~= "reply" and echo.plain ~= "  " and echo.plain ~= "\n" then
-        local at = echo.command and 2 or hasColor(echo, "ink") and 4 or got[2] ~= "" and 3 or 1
-        t.ok(at == 2 or at == 4 or hasColor(echo, tint), plain)
+        local ink = hasColor(echo, "ink")
+        local at = ink and (echo.command and 2 or 4) or got[2] ~= "" and 3 or 1
+        t.ok(ink or hasColor(echo, tint), plain)
         got[at] = got[at] .. echo.plain
       end
     end
@@ -539,7 +546,8 @@ end)
 t.test("the hint of a link is plain words", function()
   local m = window()
   hear(m, "&owls", "mira", "/*owls*/ Mira: four")
-  t.eq({ piece(m, "Mira").hint, piece(m, "reply").hint }, { "About Mira", "Reply on &owls" })
+  t.eq({ piece(m, "/*owls*/").hint, piece(m, "Mira").hint, piece(m, "reply").hint },
+    { "Talk on &owls", "About Mira", "Reply to Mira" })
 end)
 
 t.test("each kind of line has its color, the name and the words are ink", function()
@@ -553,8 +561,8 @@ t.test("each kind of line has its color, the name and the words are ink", functi
   hear(m, "Tell", 0, "Rowena tells you: six")
   hear(m, "Local", 0, "Silas says: seven")
   for words, token in pairs({
-    ["{CHAT} "] = "or_tint", ["[Newbie "] = "or_tint", ["{Druid} "] = "spirit_tint", ["/*owls*/ "] = "earth_tint",
-    ["[Party: "] = "earth_tint", ["Orin"] = "ink", ["Rowena tells you:"] = "water_tint", ["Silas says: seven"] = "ink",
+    ["{CHAT}"] = "or_tint", ["[Newbie"] = "or_tint", ["{Druid}"] = "spirit_tint", ["/*owls*/"] = "earth_tint",
+    ["[Party:"] = "earth_tint", ["Orin"] = "ink", ["Rowena tells you:"] = "water_tint", ["Silas says: seven"] = "ink",
     [": one"] = "ink", [" two"] = "ink", [" six"] = "ink", ["Jord"] = "ink", ["reply"] = "dim",
   }) do
     local echo = piece(m, words) or error("nothing says '" .. words .. "'")
@@ -580,25 +588,259 @@ end)
 
 -- ---- Reply ----------------------------------------------------------------------------------------------------
 
-t.test("reply puts the channel's command on the command line", function()
+local function reply(m)
+  m.link("sm_chat_all", "reply")
+  return getCmdLine()
+end
+
+local function offersReply(m)
+  return said(m):match("([^\n]*)\n$"):find("  reply$") ~= nil
+end
+
+t.test("reply puts the command that answers the line on the command line", function()
+  local m = window()
+  hearId(m, "3f9a1c", "chat", "zyr", "{CHAT} Zyr: need a reunite")
+  hearId(m, "77b0de", "chat", "zyr", "{CHAT} Zyr: anyone?")
+  t.eq(reply(m), "channel chat reply 77b0de ")
+  t.eq(m.sent, {})
+  t.eq(piece(m, "reply").hint, "Reply to Zyr")
+  for _, echo in ipairs(m.widget("sm_chat_all").echoes) do
+    if echo.plain == "reply" then
+      echo.command()
+      break
+    end
+  end
+  t.eq(getCmdLine(), "channel chat reply 3f9a1c ", "each link answers its own line")
+end)
+
+t.test("a line whose talker it does not name is answered by its id, and the link names nobody", function()
+  local m = window()
+  hearId(m, "3f9a1c", "chat", "zyr", "{CHAT} Someone: is Zyr here?")
+  t.eq(piece(m, "reply").hint, "Reply to this line")
+  t.eq(reply(m), "channel chat reply 3f9a1c ")
+end)
+
+t.test("a private channel's line can be answered too once the game says how", function()
+  local m = window()
+  hear(m, "@pals", "zyr", "@pals@ Zyr hello")
+  t.ok(not offersReply(m), "no command for the channel is known")
+  hearId(m, "3f9a1c", "@pals", "zyr", "@pals@ Zyr hello")
+  t.eq(reply(m), "channel @pals reply 3f9a1c ")
+end)
+
+t.test("a game that sends no ids is asked for the talker's last line", function()
   local m = window()
   hear(m, "chat", "jord", "{CHAT} Jord: hello")
-  m.link("sm_chat_all", "reply")
+  t.eq(reply(m), "channel chat reply Jord ")
+  t.eq(piece(m, "reply").hint, "Reply to Jord")
+  hear(m, "chat", "", "{CHAT} Jord smiles.")
+  t.ok(not offersReply(m), "a social has no talker")
+  hear(m, "chat", "Santa Claus", "{CHAT} Santa Claus: ho ho")
+  t.ok(not offersReply(m), "a name of two words would be read as a name and a message")
+  m.receive("Comm.Channel.List", channels("chat", "kingdom"))
+  hear(m, "kingdom", "jord", "Duke Jord: hello")
+  t.ok(not offersReply(m), "the channel takes no replies")
+end)
+
+t.test("once a line had an id, a line without one cannot be answered", function()
+  local m = window()
+  hear(m, "chat", "tamarindo", "{CHAT} Tamarindo: before any id")
+  t.ok(offersReply(m))
+  hearId(m, "3f9a1c", "chat", "zyr", "{CHAT} Zyr: hello")
+  t.eq(said(m), "{CHAT} Tamarindo: before any id\n{CHAT} Zyr: hello  reply\n", "the older line is put right too")
+  hear(m, "chat", "tamarindo", "{CHAT} Tamarindo: mine")
+  t.ok(not offersReply(m))
+end)
+
+t.test("what a game can do is learned anew on each connection, and holds for the lines it sent", function()
+  local m = window()
+  hear(m, "chat", "tamarindo", "{CHAT} Tamarindo: mine")
+  hearId(m, "3f9a1c", "chat", "zyr", "{CHAT} Zyr: hello")
+  local cleared = m.calls.clearWindow
+  m.disconnect()
+  m.connect()
+  login(m)
+  hear(m, "chat", "jord", "{CHAT} Jord: an older game")
+  t.eq(m.calls.clearWindow, cleared, "nothing is written again for a reconnect")
+  t.eq(reply(m), "channel chat reply Jord ")
+  times(true)
+  times(false)
+  StickMUD.theme.set{ mode = "day" }
+  m.advance(1)
+  t.eq(said(m), "{CHAT} Tamarindo: mine\n{CHAT} Zyr: hello  reply\n{CHAT} Jord: an older game  reply\n")
+end)
+
+t.test("an id that is more than letters and digits is as good as none", function()
+  local m = window()
+  for _, id in ipairs({ "3f9a1c;quit", "3f 9a", "", "3f9a1c\nquit", "é1", 7, {} }) do
+    hearId(m, id, "chat", "zyr", "{CHAT} Zyr: hello")
+    printCmdLine("")
+    t.eq(reply(m), "channel chat reply Zyr ", tostring(id))
+  end
+  hearId(m, "3f9a1c", "@pals;quit", "zyr", "@pals;quit@ Zyr hello")
+  t.ok(not offersReply(m), "a channel's name goes into the command as well")
+end)
+
+-- ---- An hour later --------------------------------------------------------------------------------------------
+
+local late = "No reply: that line is over an hour old.\n"
+
+t.test("the game takes replies for an hour, so an older line that is written again has none", function()
+  local m = window()
+  hearId(m, "3f9a1c", "chat", "zyr", "{CHAT} Zyr: one")
+  m.advance(1800)
+  hearId(m, "77b0de", "chat", "zyr", "{CHAT} Zyr: two")
+  m.advance(1799)
+  StickMUD.theme.set{ mode = "day" }
+  m.advance(0)
+  t.eq(said(m), "{CHAT} Zyr: one  reply\n{CHAT} Zyr: two  reply\n")
+  m.advance(1)
+  StickMUD.theme.set{ mode = "night" }
+  m.advance(0)
+  t.eq(said(m), "{CHAT} Zyr: one\n{CHAT} Zyr: two  reply\n")
+end)
+
+t.test("reply on a line that got too old says so in the chat, and leaves the command line alone", function()
+  for _, id in ipairs({ "3f9a1c", false }) do
+    local m = window()
+    hearId(m, id or nil, "chat", "zyr", "{CHAT} Zyr: hello")
+    m.advance(3600)
+    printCmdLine("say hi")
+    t.eq(reply(m), "say hi")
+    t.eq(said(m), "{CHAT} Zyr: hello  reply\n" .. late)
+    t.eq(rgb(piece(m, late:sub(1, -2))), color("dim"))
+    t.eq(#StickMUD.state.chat.all, 1, "it is no line of the chat")
+    t.eq(m.sent, {})
+  end
+end)
+
+t.test("the note about an old line does not shift the place of a player who reads older ones", function()
+  local m = window()
+  chatted(m, 100)
+  m.advance(3600)
+  for _ = 1, 5 do
+    m.link("sm_chat_all", "reply")
+  end
+  scrollTo("sm_chat_all", 40)
+  StickMUD.theme.set{ mode = "day" }
+  m.advance(0)
+  t.eq(getScroll("sm_chat_all"), 40)
+end)
+
+t.test("notes about an old line that fill the panel bring the scroll bar", function()
+  local m = window()
+  chatted(m, 1)
+  m.advance(3600)
+  t.eq(m.widget("sm_chat_all").scrollBar, false)
+  for _ = 1, math.floor(m.widget("sm_chat_all").h / select(2, calcFontSize("sm_chat_all"))) do
+    m.link("sm_chat_all", "reply")
+  end
+  t.eq(m.widget("sm_chat_all").scrollBar, true)
+end)
+
+-- ---- The channel's sign ---------------------------------------------------------------------------------------
+
+t.test("the sign of the channel puts its command on the command line", function()
+  local m = window()
+  hear(m, "chat", "jord", "{CHAT} Jord: hello")
+  m.link("sm_chat_all", "{CHAT}")
   t.eq(getCmdLine(), "chat ")
   t.eq(m.sent, {})
+  t.eq(piece(m, "{CHAT}").hint, "Talk on chat")
+  printCmdLine("hello yourself")
+  m.link("sm_chat_all", "{CHAT}")
+  t.eq(getCmdLine(), "chat hello yourself")
 end)
+
+t.test("the sign is a link wherever the game writes it, also on a line that names nobody", function()
+  local m = window()
+  m.receive("Comm.Channel.List", channels("chat", "newbie", "ninja", "ninjakanbu", "necrocouncil", "fighter", "healer"))
+  m.receive("Group", fixtures["Group"])
+  for _, row in ipairs({
+    { "chat", "", "{CHAT} Jord smiles.", "{CHAT}", "chat " },
+    { "newbie", "tam", "[Newbie Tam] hi", "[Newbie", "newbie " },
+    { "ninja", "rina", "Genin Rina > Ninja >> hi", "> Ninja >>", "ninja " },
+    { "ninja", "rina", "Ninja >> Genin Rina waves.", "Ninja >>", "ninja " },
+    { "ninjakanbu", "rina", "Rina <K> hi", "<K>", "ninjakanbu " },
+    { "necrocouncil", "rina", "Rina [Council] waves.", "[Council]", "necrocouncil " },
+    { "fighter", "rina", "Fighter ==Captain Rina waves.", "Fighter ==", "fighter " },
+    { "healer", "rina", "@H-Rina: hi", "@H-", "healer " },
+    { "&owls", "mira", "/*owls*/ Mira: hi", "/*owls*/", "&owls " },
+    { "Party", "", "[Party: Mira] ready?", "[Party:", "party say " },
+  }) do
+    local channel, talker, text, sign, command = unpack(row)
+    hear(m, channel, talker, text)
+    m.link("sm_chat_all", sign)
+    t.eq(getCmdLine(), command, text)
+  end
+end)
+
+t.test("a channel that the player cannot talk on has no link in its sign", function()
+  local m = window()
+  m.receive("Comm.Channel.List", channels("chat", "mort"))
+  for _, row in ipairs({
+    { "info", "jord", "[Info]: Jord enters StickMUD." }, { "mort", "jord", "[M O R T !] Jord: is mortally wounded" },
+    { "Tell", 0, "Rowena tells you: hi" }, { "Local", 0, "Silas says: hi" }, { "@pals", "zyr", "@pals@ Zyr hello" },
+  }) do
+    local channel, talker, text = unpack(row)
+    hear(m, channel, talker, text)
+    for _, echo in ipairs(m.widget("sm_chat_all").echoes) do
+      t.ok(not (echo.hint or ""):find("^Talk"), text)
+    end
+  end
+end)
+
+t.test("the sign and reply take each other's place on the command line", function()
+  local m = window()
+  hearId(m, "3f9a1c", "chat", "zyr", "{CHAT} Zyr: hello")
+  m.link("sm_chat_all", "{CHAT}")
+  printCmdLine("chat chat is fun")
+  t.eq(reply(m), "channel chat reply 3f9a1c chat is fun")
+  printCmdLine("channel chat reply 3f9a1c on my way")
+  m.link("sm_chat_all", "{CHAT}")
+  t.eq(getCmdLine(), "chat on my way")
+end)
+
+-- Such as one that was called back with the arrow keys and then changed.
+t.test("a reply on the same channel that the player began with gives way to the one that is clicked", function()
+  local m = window()
+  hearId(m, "bbbbbb", "chat", "zyr", "{CHAT} Zyr: hello")
+  for typed, words in pairs({
+    ["channel chat reply aaaaaa hi"] = "hi", ["channel chat reply zyr hi there"] = "hi there",
+    ["channel chat reply aaaaaa "] = "", ["channel chat reply aaaaaa"] = "",
+    ["channel chat reply aaaaaa chat is fun"] = "chat is fun",
+    ["channel chat reply bbbbbb hi"] = "hi",
+    ["channel newbie reply aaaaaa hi"] = "channel newbie reply aaaaaa hi",
+    ["channel chat replying is fun"] = "channel chat replying is fun",
+  }) do
+    for word, lead in pairs({ reply = "channel chat reply bbbbbb ", ["{CHAT}"] = "chat " }) do
+      m.enter("main", "score")
+      printCmdLine(typed)
+      m.link("sm_chat_all", word)
+      t.eq(getCmdLine(), lead .. words, typed)
+      m.link("sm_chat_all", word)
+      t.eq(getCmdLine(), lead .. words, typed .. ", clicked twice")
+    end
+  end
+  hearId(m, "bbbbbb", "&night-owls", "mira", "/*night-owls*/ Mira: hello")
+  m.enter("main", "score")
+  printCmdLine("channel &night-owls reply aaaaaa hi")
+  t.eq(reply(m), "channel &night-owls reply bbbbbb hi")
+end)
+
+-- ---- What the player has typed --------------------------------------------------------------------------------
 
 t.test("reply keeps what the player has typed", function()
   local m = window()
   hear(m, "chat", "jord", "{CHAT} Jord: hello")
   for typed, after in pairs({
-    ["hello yourself"] = "chat hello yourself", ["chat hello"] = "chat hello", ["chat"] = "chat ",
-    ["chatter"] = "chat chatter", ["chat "] = "chat ",
+    ["hello yourself"] = "hello yourself", ["chat hello"] = "hello", ["chat"] = "",
+    ["chatter"] = "chatter", ["chat "] = "", ["channel chat reply Jord hello"] = "hello",
   }) do
     m.enter("main", "score")
     printCmdLine(typed)
     m.link("sm_chat_all", "reply")
-    t.eq(getCmdLine(), after)
+    t.eq(getCmdLine(), "channel chat reply Jord " .. after)
   end
 end)
 
@@ -606,10 +848,10 @@ t.test("reply on another channel takes the place of the command it put there bef
   local m = window()
   hear(m, "chat", "jord", "{CHAT} Jord: hello")
   m.link("sm_chat_all", "reply")
-  printCmdLine("chat the shop is east")
+  printCmdLine("channel chat reply Jord the shop is east")
   hear(m, "newbie", "tam", "[Newbie Tam] how do I sell?")
   m.link("sm_chat_all", "reply")
-  t.eq(getCmdLine(), "newbie the shop is east")
+  t.eq(getCmdLine(), "channel newbie reply Tam the shop is east")
 end)
 
 -- Mudlet leaves a command that was sent on the line, selected, so that the next letter replaces it.
@@ -619,37 +861,37 @@ t.test("a command that was sent already is not taken for typed text", function()
   for _, text in ipairs({ "north", "chat good evening", "north;;east" }) do
     m.enter("main", text)
     t.eq(getCmdLine(), text)
-    m.link("sm_chat_all", "reply")
+    m.link("sm_chat_all", "{CHAT}")
     t.eq(getCmdLine(), "chat ", text)
   end
   m.enter("main", "north")
   printCmdLine("say north")
-  m.link("sm_chat_all", "reply")
+  m.link("sm_chat_all", "{CHAT}")
   t.eq(getCmdLine(), "chat say north")
 end)
 
 t.test("words that were not sent stay, also when they end with or are the last command", function()
   local m = window()
   hear(m, "chat", "jord", "{CHAT} Jord: hello")
-  local function reply()
-    m.link("sm_chat_all", "reply")
+  local function talk()
+    m.link("sm_chat_all", "{CHAT}")
     return getCmdLine()
   end
   m.enter("main", "east")
   printCmdLine("say wait for me;;east")
-  t.eq(reply(), "chat say wait for me;;east")
+  t.eq(talk(), "chat say wait for me;;east")
 
   m.enter("main", "hello")
   m.advance(1)
   printCmdLine("hel")
   m.advance(1)
   printCmdLine("hello")
-  t.eq(reply(), "chat hello", "it was typed again")
+  t.eq(talk(), "chat hello", "it was typed again")
 
   m.enter("main", "east")
   printCmdLine("east;;say wait for me")
   send("east")
-  t.eq(reply(), "chat east;;say wait for me", "a script sent something meanwhile")
+  t.eq(talk(), "chat east;;say wait for me", "a script sent something meanwhile")
 end)
 
 t.test("a line that an alias took is sent too, a script's command is not the player's", function()
@@ -657,12 +899,12 @@ t.test("a line that an alias took is sent too, a script's command is not the pla
   hear(m, "chat", "jord", "{CHAT} Jord: hello")
   tempAlias("^kk$", function() send("kill orc") send("wield axe") end)
   m.enter("main", "kk")
-  m.link("sm_chat_all", "reply")
+  m.link("sm_chat_all", "{CHAT}")
   t.eq(getCmdLine(), "chat ")
   m.enter("main", "north")
   printCmdLine("score")
   send("score")
-  m.link("sm_chat_all", "reply")
+  m.link("sm_chat_all", "{CHAT}")
   t.eq(getCmdLine(), "chat score")
   m.enter("main", "kk")
   m.advance(1)
@@ -670,7 +912,7 @@ t.test("a line that an alias took is sent too, a script's command is not the pla
   m.advance(1)
   printCmdLine("kk")
   send("score")
-  m.link("sm_chat_all", "reply")
+  m.link("sm_chat_all", "{CHAT}")
   t.eq(getCmdLine(), "chat kk", "typed again, and only a script sent something")
 end)
 
@@ -701,8 +943,8 @@ t.test("the shared timer watches a sent line until it changes or the GUI stops",
   t.ok(not watched())
 end)
 
-local function reply(m)
-  m.link("sm_chat_all", "reply")
+local function talk(m)
+  m.link("sm_chat_all", "{CHAT}")
   return getCmdLine()
 end
 
@@ -720,55 +962,53 @@ t.test("an alias that is typed and sent twice is sent both times", function()
   printCmdLine("k")
   m.advance(1)
   m.enter("main", "kk")
-  t.eq(reply(m), "chat ")
+  t.eq(talk(m), "chat ")
 end)
 
 t.test("several lines sent at once are sent", function()
   local m = withAlias()
   m.enter("main", "north\nsay hello;;east\nkk")
-  t.eq(reply(m), "chat ")
+  t.eq(talk(m), "chat ")
   m.enter("main", "east")
   printCmdLine("east\nsay wait for me")
   send("east")
-  t.eq(reply(m), "chat east\nsay wait for me", "only the first line was")
+  t.eq(talk(m), "chat east\nsay wait for me", "only the first line was")
 end)
 
--- The next line begins by chance with the word that a reply had put on the one before.
+-- The next line begins by chance with the word that a link had put on the one before.
 for name, line in pairs({ ["an alias sent twice"] = "kk", ["several lines"] = "north\nsay hello;;east" }) do
-  t.test("what reply put there is forgotten after " .. name, function()
+  t.test("what a link put there is forgotten after " .. name, function()
     local m = withAlias()
     m.enter("main", "kk")
     StickMUD.typing.lead("newbie")
     m.enter("main", line)
     printCmdLine("newbie channel, anyone?")
-    t.eq(reply(m), "chat newbie channel, anyone?")
+    t.eq(talk(m), "chat newbie channel, anyone?")
   end)
 end
 
-t.test("what reply put there is forgotten once the line was sent", function()
+t.test("what a link put there is forgotten once the line was sent", function()
   local m = window()
   hear(m, "chat", "jord", "{CHAT} Jord: hello")
   hear(m, "newbie", "tam", "[Newbie Tam] how do I sell?")
-  m.link("sm_chat_all", "reply")
+  m.link("sm_chat_all", "[Newbie")
   m.enter("main", "newbie sell all")
   printCmdLine("newbie is a word")
-  m.link("sm_chat_all", "reply")
+  m.link("sm_chat_all", "[Newbie")
   t.eq(getCmdLine(), "newbie is a word")
   hear(m, "chat", "jord", "{CHAT} Jord: again")
   m.enter("main", "say hello")
   printCmdLine("newbie channel, anyone?")
-  m.link("sm_chat_all", "reply")
+  m.link("sm_chat_all", "{CHAT}")
   t.eq(getCmdLine(), "chat newbie channel, anyone?")
 end)
 
-t.test("a clan line and a party line are replied to with the game's commands", function()
+t.test("a clan line can be answered, a party line cannot", function()
   local m = window()
   hear(m, "&owls", "mira", "/*owls*/ Mira: the vault is open")
-  m.link("sm_chat_all", "reply")
-  t.eq(getCmdLine(), "&owls ")
+  t.eq(reply(m), "channel &owls reply Mira ")
   hear(m, "Party", "", "[Party: Mira] ready?")
-  m.link("sm_chat_all", "reply")
-  t.eq(getCmdLine(), "party say ")
+  t.ok(not offersReply(m))
 end)
 
 t.test("there is no reply to a channel that only talks to the player", function()

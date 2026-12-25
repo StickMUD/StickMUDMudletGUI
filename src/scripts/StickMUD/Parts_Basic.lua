@@ -30,6 +30,29 @@ function parts.scenePath(realm)
   return resources .. "art/scenes/" .. realm .. ".jpg"
 end
 
+-- The banner a player chose for the row in the list, as it looks now. None for "none".
+function parts.bannerPath(realm)
+  return realm ~= "none" and string.format("%sart/banners/%s-%s.png", resources, realm, theme.mode) or nil
+end
+
+-- The frame a player chose for the portrait. None for "none".
+function parts.framePath(name)
+  return name ~= "none" and resources .. "art/frames/" .. name .. ".png" or nil
+end
+
+-- For the kind "scene" what moves over the still scene, for "frame" the whole frame. None for "none".
+function parts.movingPath(kind, name)
+  return name ~= "none" and string.format("%sart/movement/%s-%s@2x.gif", resources, kind, name) or nil
+end
+
+local nameTokens = { gold = "or_tint", fire = "fire_tint", water = "water_tint", earth = "earth_tint",
+  spirit = "spirit_tint" }
+
+-- The color a player chose for the name, or nil for a plain one.
+function parts.nameToken(name)
+  return nameTokens[name]
+end
+
 local drawn = {}
 
 -- A copy of an icon in the theme's color. With a list of tokens, each black in the file takes the next one.
@@ -105,10 +128,38 @@ function parts.width(html, size, kind)
   return widths[key][1], widths[key][2]
 end
 
+local joiner = "\226\128\141"
+-- Accents, the forms of an emoji and the colors of a skin: each belongs to the letter before it.
+local marks = { { 0x300, 0x36F }, { 0x1AB0, 0x1AFF }, { 0x1DC0, 0x1DFF }, { 0x20D0, 0x20FF }, { 0xFE00, 0xFE0F },
+  { 0xFE20, 0xFE2F }, { 0x1F3FB, 0x1F3FF }, { 0xE0100, 0xE01EF } }
+
+local function isMark(letter)
+  local first, code = letter:byte(), 0
+  if first < 0xCC then
+    return false
+  end
+  code = first % (first < 0xE0 and 32 or first < 0xF0 and 16 or 8)
+  for i = 2, #letter do
+    code = code * 64 + letter:byte(i) % 64
+  end
+  for _, range in ipairs(marks) do
+    if code >= range[1] and code <= range[2] then
+      return true
+    end
+  end
+  return false
+end
+
+-- What is drawn as one sign counts as one letter.
 local function lettersOf(text)
-  local letters = {}
+  local letters, joined = {}, false
   for letter in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-    letters[#letters + 1] = letter
+    if letters[1] and (joined or letter == joiner or isMark(letter)) then
+      letters[#letters] = letters[#letters] .. letter
+    else
+      letters[#letters + 1] = letter
+    end
+    joined = letter == joiner
   end
   return letters
 end
@@ -321,6 +372,34 @@ function parts.place(widget, x, y, w, h)
   end
 end
 
+-- Plays a moving picture on a label without words, over and over, or ends it with nil. Returns whether one plays. It is
+-- as large as "@2x" in its name makes it: scaled by Mudlet its first step would keep the old size, and jump each time.
+function parts.movie(label, path)
+  if path ~= label.movie then
+    if not (path and label:setMovie(path)) then
+      path = nil
+      if label.movie then
+        -- Only another text ends it, and beside a moving picture the text is empty already.
+        label:rawEcho(" ")
+        label:rawEcho("")
+      end
+    end
+    label.movie, label.resting = path, false
+  elseif label.resting then
+    label:startMovie()
+    label.resting = false
+  end
+  return path ~= nil
+end
+
+-- Holds a moving picture until parts.movie asks for it again. Hiding its label does not stop it.
+function parts.restMovie(label)
+  if label and label.movie and not label.resting then
+    label:pauseMovie()
+    label.resting = true
+  end
+end
+
 -- Shows or hides any part, with all it holds.
 function parts.shown(widget, on)
   if on and widget.hidden then
@@ -335,6 +414,71 @@ function parts.write(label, html, size, align)
   if html ~= label.html then
     label.html = html
     label:rawEcho(html)
+  end
+end
+
+parts.gleaming = parts.gleaming or {}
+
+local gleaming, noJoiner = parts.gleaming, "\226\128\140"
+-- How many tenths of a second the light stays away before it comes again.
+local rest = 16
+
+-- The text with the light on its letter number "at", and half of it on those beside that one.
+local function gleamOf(one)
+  local base = theme.color(one.token or "ink")
+  local light = theme.color(one.token == "or_tint" and "ink" or "or_tint")
+  local half, runs, last = theme.between(base, light), {}, nil
+  for i, letter in ipairs(one.letters) do
+    local far = math.abs(i - one.at)
+    local color = far == 0 and light or far == 1 and half or base
+    if color ~= last then
+      runs[#runs + 1] = string.format('%s<span style="color: %s;">', last and "</span>" or "", color)
+      last = color
+    end
+    -- Where the color changes Qt sets the letters a little wider. With this between all of them no letter moves.
+    runs[#runs + 1] = parts.escape(letter) .. noJoiner
+  end
+  return table.concat(runs) .. (last and "</span>" or "")
+end
+
+local function gleamDue()
+  for label, one in pairs(gleaming) do
+    if label.hidden or label.auto_hidden then
+      gleaming[label] = nil
+    else
+      one.at = one.at < #one.letters + rest and one.at + 1 or 0
+      parts.write(label, one.around(gleamOf(one)), one.size)
+    end
+  end
+  if not next(gleaming) and parts.gleamTimer then
+    killTimer(parts.gleamTimer)
+    parts.gleamTimer = nil
+  end
+end
+
+-- Lets a light go over plain text on a label, letter by letter, again and again until parts.still(label), or until the
+-- label is hidden. token is the color of the text, or nil for ink, and around(html) gives all that the label shows.
+function parts.gleam(label, text, token, size, around)
+  local one = gleaming[label]
+  if not (one and one.text == text) then
+    one = { text = text, letters = lettersOf(text), at = 0 }
+    gleaming[label] = one
+  end
+  one.token, one.size, one.around = token, size, around
+  parts.write(label, around(gleamOf(one)), size)
+  parts.gleamTimer = parts.gleamTimer or tempTimer(0.1, gleamDue, true)
+end
+
+-- Without a label it ends the light on all of them.
+function parts.still(label)
+  for other in pairs(gleaming) do
+    if not label or other == label then
+      gleaming[other] = nil
+    end
+  end
+  if not next(gleaming) and parts.gleamTimer then
+    killTimer(parts.gleamTimer)
+    parts.gleamTimer = nil
   end
 end
 
@@ -427,11 +571,12 @@ end
 function parts.portrait(parent, box, id)
   local portrait = parts.label(parent, id or "portrait", box, "page")
   passClicks(portrait)
-  function portrait.set(path)
+  function portrait.set(path, framed)
+    local kind = framed and "portrait_framed" or "portrait"
     if path == parts.iconPath("person") then
-      parts.style(portrait, "portrait", function() return parts.tinted("person", "paper_ink") end, "2px")
+      parts.style(portrait, kind, function() return parts.tinted("person", "paper_ink") end, "2px")
     else
-      parts.style(portrait, "portrait", path)
+      parts.style(portrait, kind, path)
     end
   end
   return portrait
@@ -457,15 +602,21 @@ function parts.sheet(box)
     return label
   end
 
-  -- A square of one color, which lets clicks through.
-  function sheet.block(id, token, x, y, w, h)
-    local block = sheet.take(id, function()
-      local new = parts.label(box, id, { x, y, w, h }, "block", token)
+  -- A label without text, which lets clicks through. Returns it.
+  function sheet.picture(id, kind, detail, x, y, w, h)
+    local picture = sheet.take(id, function()
+      local new = parts.label(box, id, { x, y, w, h }, kind, detail)
       new:enableClickthrough()
       return new
     end)
-    parts.style(block, "block", token)
-    parts.place(block, x, y, w, h)
+    parts.style(picture, kind, detail)
+    parts.place(picture, x, y, w, h)
+    return picture
+  end
+
+  -- A square of one color.
+  function sheet.block(id, token, x, y, w, h)
+    return sheet.picture(id, "block", token, x, y, w, h)
   end
 
   function sheet.finish()

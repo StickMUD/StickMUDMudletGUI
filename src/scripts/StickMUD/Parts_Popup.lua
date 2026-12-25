@@ -114,8 +114,8 @@ end
 
 -- The anchor is { x, y, w, h } in the window, or nil for the middle. build(box, popup) fills it. options: side, true to
 -- stand beside the anchor; moved(), after the window changed.
--- popup.place(anchor, w, h, free) gives it a new place and size, and popup.closed says that it is gone. With side, free
--- is a part of the window that a click still reaches.
+-- popup.place(anchor, w, h, free, edge) gives it a new place and size, and popup.closed says that it is gone. With
+-- side, free is a part of the window that a click still reaches. With edge its line is gold and that wide.
 function parts.popup(anchor, w, h, build, options)
   options = options or {}
   parts.closePopup()
@@ -132,7 +132,7 @@ function parts.popup(anchor, w, h, build, options)
   local card = parts.label(whole, "card", { 0, 0, w, h }, "popup")
   popup.box = parts.container("sm_popup", whole, { 0, 0, w - 2, h - 2 })
 
-  function popup.place(to, wide, high, free)
+  function popup.place(to, wide, high, free, edge)
     local areas = around(free)
     for i, label in ipairs(outside) do
       parts.shown(label, areas[i] ~= nil)
@@ -143,8 +143,10 @@ function parts.popup(anchor, w, h, build, options)
     local x, y = near(to, wide, high, options.side)
     local at = popup.at
     popup.at = { x = x, y = y, w = wide, h = high }
+    parts.style(card, edge and "popup_gold" or "popup", edge)
     parts.place(card, x, y, wide, high)
-    parts.place(popup.box, x + 1, y + 1, wide - 2, high - 2)
+    local line = edge or 1
+    parts.place(popup.box, x + line, y + line, wide - 2 * line, high - 2 * line)
     if at then
       bus.emit("popup")
     end

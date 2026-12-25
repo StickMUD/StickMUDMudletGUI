@@ -593,7 +593,9 @@ function t.mudlet(options)
       text = widget.message or widget.text, html = widget.kind == "label" and widget.text or nil,
       echoes = widget.echoes, style = widget.style, tooltip = widget.tooltip, accessibleName = widget.accessibleName,
       accessibleRole = widget.accessibleRole, liveRegion = widget.liveRegion, background = widget.background,
-      image = widget.image, tint = widget.tint, cursor = widget.cursor, font = widget.font, fontSize = widget.fontSize,
+      image = widget.image, movie = widget.movie, movies = widget.movies,
+      moviePaused = widget.moviePaused, tint = widget.tint, cursor = widget.cursor, font = widget.font,
+      fontSize = widget.fontSize,
       wrap = widget.wrap, indent = widget.indent, bgColor = widget.bgColor, scrollBar = widget.scrollBar,
       clickthrough = widget.clickthrough, forgets = widget.forgets,
       content = widget.kind == "scrollbox" and content(widget) or nil,
@@ -777,9 +779,7 @@ function t.mudlet(options)
     error("m.link: '" .. name .. "' has no link '" .. words .. "'", 2)
   end
 
-  -- Moves the mouse onto a label, off the one it was on. With no name it leaves the widgets.
-  function m.hover(name)
-    local widget = name and target("hover", name)
+  local function enter(widget)
     local old = world.hovered
     if old == widget then
       return
@@ -788,8 +788,44 @@ function t.mudlet(options)
     if old and world.widgets[old.name] == old and old.callbacks.leave then
       guarded(old.callbacks.leave)
     end
-    if widget and widget.callbacks.enter and find(name) == widget then
+    if widget and widget.callbacks.enter and world.widgets[widget.name] == widget then
       guarded(widget.callbacks.enter, mouse(widget))
+    end
+  end
+
+  -- Moves the mouse onto the middle of a label, off the one it was on. With no name it leaves the widgets.
+  function m.hover(name)
+    local widget = name and target("hover", name)
+    local at = widget and mouse(widget)
+    world.pointer = at and { x = at.globalX, y = at.globalY }
+    enter(widget)
+  end
+
+  -- The highest widget in a window that takes the mouse at this place, and whether it is or lies in the one asked for.
+  local function under(window, x, y, asked)
+    local found
+    for _, other in pairs(world.widgets) do
+      if other.window == window and other.shown and other.z and not other.clickthrough and x >= other.x
+        and y >= other.y and x < other.x + other.w and y < other.y + other.h and not (found and found.z > other.z) then
+        found = other
+      end
+    end
+    if not found or found.kind ~= "scrollbox" then
+      return found, found == asked
+    end
+    local inside, is = under(found.name, x - found.x, y - found.y, asked)
+    return inside or found, is or found == asked
+  end
+
+  -- When a widget hides or shows under the resting mouse, Qt sends leave and enter within that call
+  -- (QApplicationPrivate::sendSyntheticEnterLeave). When one moves, nothing comes until the mouse moves too.
+  function world.settle(widget)
+    if not world.pointer then
+      return
+    end
+    local now, here = under("main", world.pointer.x, world.pointer.y, widget)
+    if widget.shown and here or world.hovered and not look(world.hovered).visible then
+      enter(now)
     end
   end
 

@@ -4,7 +4,7 @@ local rail = StickMUD.rail
 local bus, layout, panels, parts, settings, sound = StickMUD.bus, StickMUD.layout, StickMUD.panels, StickMUD.parts,
   StickMUD.settings, StickMUD.sound
 
-local above = { "map", "room", "chat", "character", "effects", "bag", "players", "skills", "events" }
+local above = { "map", "room", "chat", "character", "effects", "bag", "players", "party", "skills", "events" }
 local below = { "sound", "help", "support", "settings" }
 
 local markHeight, boxWidth, boxHeight, gap, side = 40, 36, 35, 3, 21
@@ -55,6 +55,20 @@ local function drawSpeaker(spot)
   parts.tip(spot, (off and "Turn sound on." or "Turn sound off.") .. more)
 end
 
+-- Party is a tab beside other panels. It needs an icon only with Players and Events hidden, and no other icon there.
+local function partyNeedsIcon()
+  if not (panels.isHidden("players") and panels.isHidden("events")) then
+    return false
+  end
+  local slot = panels.slotOf("party")
+  for _, other in ipairs(slot and panels.inSlot(slot) or {}) do
+    if other ~= "party" and (table.contains(above, other) or table.contains(below, other)) then
+      return false
+    end
+  end
+  return true
+end
+
 local function drawIcon(id, spot)
   local def = panels.defs[id]
   local shown, fresh = panels.isVisible(id), panels.isNew(id)
@@ -85,7 +99,7 @@ function rail.draw()
   local function wanted(ids)
     local list = {}
     for _, id in ipairs(ids) do
-      if id == "sound" or panels.there(id) and not panels.isHidden(id) then
+      if id == "sound" or panels.there(id) and not panels.isHidden(id) and (id ~= "party" or partyNeedsIcon()) then
         list[#list + 1] = id
         if not rail.spots[id] then
           local spot = makeIcon(id, id == "sound" and "sound" or panels.defs[id].icon, "dim")

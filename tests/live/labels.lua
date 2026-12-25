@@ -1,6 +1,6 @@
 -- What the labels of some panels and of the open popup show, from the top: place, room, words. livePlace names one
--- panel or the strip to look at in place of those. "wrong" names what a picture would show as cut or as lying over
--- something else, by the size Mudlet itself gives for each text.
+-- panel, the strip or the card to look at in place of those. "wrong" names what a picture would show as cut or as lying
+-- over something else, by the size Mudlet itself gives for each text.
 local shown, wrong = {}, {}
 
 -- What is in a scroll box counts from the box and may be out of sight, so each box is a list of its own.
@@ -31,7 +31,8 @@ end
 
 local function report(id, inside, boxes)
   local labels = gather(inside, {}, boxes)
-  table.sort(labels, function(a, b) return a.y < b.y or a.y == b.y and a.x < b.x end)
+  -- By where the words stand, which the early break below counts on.
+  table.sort(labels, function(a, b) return a.top < b.top or a.top == b.top and a.left < b.left end)
   for i, one in ipairs(labels) do
     if one.wide > one.w + 1 or one.high > one.h + 2 then
       wrong[#wrong + 1] = string.format("%s is cut: %d x %d in %d x %d", one.name, one.wide, one.high, one.w, one.h)
@@ -40,7 +41,9 @@ local function report(id, inside, boxes)
       local other = labels[j]
       if other.top >= one.top + one.high then
         break
-      elseif one.left + one.wide > other.left + 1 and other.left + other.wide > one.left + 1
+      -- A clan tag stands behind the name, and the line below that can be longer.
+      elseif other.name ~= one.name:gsub("_text$", "_tag") and one.left + one.wide > other.left + 1
+        and other.left + other.wide > one.left + 1
         and one.top + one.high > other.top + 3 and #wrong < 20 then
         wrong[#wrong + 1] = one.name .. " lies over " .. other.name
       end
@@ -57,12 +60,12 @@ if livePlace == "strip" then
   places[1] = { "strip", StickMUD.strip.box }
 end
 for _, id in ipairs(livePlace and { livePlace } or { "character", "effects", "skills", "players", "party", "events",
-  "help", "sound", "support", "settings" }) do
+  "help", "sound", "support", "flair", "settings" }) do
   if StickMUD.panels.defs[id] and StickMUD.panels.isVisible(id) then
     places[#places + 1] = { id, StickMUD.panels.defs[id].box }
   end
 end
-if StickMUD.parts.popupAt() and not livePlace then
+if StickMUD.parts.popupAt() and (not livePlace or livePlace == "card") then
   places[#places + 1] = { "popup", Geyser.windowList.sm_over.windowList.sm_popup }
 end
 if StickMUD.phone.box then

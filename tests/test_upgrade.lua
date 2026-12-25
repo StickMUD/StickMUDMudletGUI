@@ -314,6 +314,19 @@ t.test("a Mudlet older than 5.1 gets an empty window and is told why, and 134's 
   t.eq(m.takeErrors(), {})
 end)
 
+t.test("a phone with a Mudlet older than 5.1 is told so, and gets no vitals bar", function()
+  local m = t.mudlet{ os = "android", width = 400, height = 760 }
+  for _, name in ipairs({ "setAccessibleName", "setAccessibleRole", "setLiveRegion" }) do
+    Geyser.Label[name] = nil
+  end
+  getMudletVersion = function() return "5.0.2" end
+  offer(m)
+  t.eq(m.takeErrors(), {})
+  t.eq(named(m, "^sm_"), {})
+  t.eq(m.borders(), { top = 0, right = 0, bottom = 0, left = 0 })
+  t.eq(count(m.main().text, "This StickMUD GUI needs Mudlet 5.1 or newer, and this is Mudlet 5.0.2."), 1)
+end)
+
 t.test("without 134 the clean-up touches nothing", function()
   local m = t.mudlet{}
   local updates = 0

@@ -28,6 +28,11 @@ comment.
     read <place>            prints all that can be read there
     press <x> <y>           clicks that point of the window with the mouse, counted from the corner of its title bar.
                             The real mouse stays where it is.
+    point <panel> <part> <words>
+                            takes the mouse from where this word last left it to the row with these words in the panel's
+                            list: to the middle of its row, heart or action1. The first time it only sets out. Not with
+                            Mudlet's toolbar, nor in a list that was scrolled. An action is clicked as the mouse leaves
+                            it, so send another list first.
     type <words>            types into that Mudlet with the keyboard; \\n is Enter
     shot <name>             takes a picture of the window: <name>.png in the --out folder. None while the screen is
                             locked.
@@ -113,6 +118,7 @@ class Game:
         self.options = options
         self.log = open(options.out / "sent.log", "w", encoding="utf-8")
         self.failed = False
+        self.pointed = None
         self.work = work
         self.runs = 0
         self.answers = {}
@@ -357,6 +363,12 @@ class Game:
             self.show_lua(file)
         elif word == "press":
             subprocess.run(["swift", str(HERE / "press.swift"), self.pid(), *rest.split()], check=True)
+        elif word == "point":
+            panel, part, words = rest.split(" ", 2)
+            place = self.ask(f"return liveMiddle({json.dumps(panel)}, {json.dumps(part)}, {json.dumps(words)})")
+            there = map(str, [*(self.pointed or place), *place])
+            subprocess.run(["swift", str(HERE / "press.swift"), self.pid(), *there], check=True)
+            self.pointed = place
         elif word == "type":
             subprocess.run(["swift", str(HERE / "type.swift"), self.pid(), rest.replace("\\n", "\n")], check=True)
         elif word == "shot":

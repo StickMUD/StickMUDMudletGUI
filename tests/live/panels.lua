@@ -1,6 +1,6 @@
--- That all 15 panels are there, and every icon of the rail with its picture.
+-- That all 16 panels are there, and every icon of the rail with its picture.
 local wanted = { "map", "watch", "room", "bag", "chat", "character", "effects", "skills", "players", "party", "events",
-  "help", "sound", "support", "settings" }
+  "help", "sound", "support", "flair", "settings" }
 for _, id in ipairs(wanted) do
   assert(StickMUD.panels.defs[id], "there is no panel " .. id)
 end

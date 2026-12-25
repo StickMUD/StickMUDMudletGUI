@@ -3,18 +3,19 @@ local t = require("harness")
 local root = arg[0]:match("^(.*)[/\\]tests[/\\][^/\\]*$") or "."
 
 local icons = [[
-  mark map room chat character effects bag players skills events sound sound_off help heart gear
+  mark map room chat character effects bag players skills events sound sound_off help heart heart_full
+  gear
   fire water earth wind spirit gold
   guild shop pub post bank trainer quest
   amulet armour belt boots bracers cloak girdle gloves helmet leggings mask necklace ring ring2 shield shoulders
   dead poisoned confused hallucinating frog drunk hunger thirst draincon drainint draindex drainstr disguise invis
   sit rest brave
   g_bard g_druid g_fighter g_healer g_mage g_necromancer g_ninja g_priest g_psionicist g_thief
-  noble clan_leader ranking god
+  noble clan_leader ranking god statue
   level rank grave boom monster snowflake egg clover flag parcel
   play pause stop volume close menu more left right down check search person creature
 ]]
-local shapes = "tab_notch button_notch bad soon"
+local shapes = "tab_notch button_notch words_tip bad soon"
 
 -- As the game's race.h spells them.
 local races = {
@@ -111,7 +112,7 @@ t.test("every icon has a drawing Qt can show, in the one color a tint replaces",
     checkDrawing(name, read(StickMUD.parts.iconPath(name)))
     wanted[#wanted + 1] = name
   end
-  t.eq(#wanted, 103)
+  t.eq(#wanted, 106)
   local there = {}
   for _, path in ipairs(lines('ls "' .. root .. '/src/resources/icons"')) do
     there[#there + 1] = path:match("^(.*)%.svg$") or path
@@ -193,6 +194,152 @@ t.test("each realm has a scene", function()
   for _, realm in ipairs({ "fire", "water", "earth", "wind", "spirit" }) do
     t.eq(jpgSize(read(StickMUD.parts.scenePath(realm)))[1], 860, realm)
   end
+end)
+
+-- What the flair parts "frame" and "banner" can be, without "none".
+local function looks(part)
+  local values = {}
+  local list = read(root .. "/src/scripts/StickMUD/Core_State.lua"):match("\n  " .. part .. " = { \"none\", (.-) }")
+  for value in list:gmatch('"([^"]+)"') do
+    values[#values + 1] = value
+  end
+  return values
+end
+
+t.test("every frame and every banner a player can choose has its pictures, and no others are there", function()
+  local folder = root .. "/src/resources/art/"
+  local there, wanted = { frames = {}, banners = {} }, { frames = {}, banners = {} }
+  for name, files in pairs(there) do
+    for _, file in ipairs(lines('ls "' .. folder .. name .. '"')) do
+      files[file] = true
+    end
+  end
+  for _, frame in ipairs(looks("frame")) do
+    wanted.frames[frame .. ".png"] = true
+    local header = pngPart(read(folder .. "frames/" .. frame .. ".png"), "IHDR")
+    -- The portrait's 208 by 232 and 32 around it, in colors with transparency.
+    t.eq({ number(header, 1, 4), number(header, 5, 4), header:byte(10) }, { 272, 296, 6 }, frame)
+  end
+  for _, realm in ipairs(looks("banner")) do
+    for _, mode in ipairs({ "day", "night" }) do
+      local name = realm .. "-" .. mode
+      wanted.banners[name .. ".png"] = true
+      t.eq(pngSize(read(folder .. "banners/" .. name .. ".png")), { 480, 102 }, name)
+    end
+  end
+  t.eq(there, wanted)
+end)
+
+t.test("every moving picture is one that the card can play, repeats, and is twice as large as it is shown", function()
+  t.mudlet()
+  local folder, there, wanted = root .. "/src/resources/art/movement/", {}, {}
+  local script = read(root .. "/tools/flair_art.py")
+  for _, file in ipairs(lines('ls "' .. folder .. '"')) do
+    there[file] = true
+  end
+  for _, kind in ipairs({ "scene", "frame" }) do
+    for _, name in ipairs(looks(kind)) do
+      local path = StickMUD.parts.movingPath(kind, name)
+      if path then
+        local wide, high = 136, 148
+        if kind == "scene" then
+          -- Where a scene's own point lies in the picture is in the script, and how far that is from its edges in the card.
+          local place = { script:match('\n    "' .. name .. '": %(%((%d+), (%d+)%), %((%d+), (%d+)%)%)') }
+          t.eq(#place, 4, name .. " has no place in the script")
+          wide, high = tonumber(place[1]), tonumber(place[2])
+          local origin = StickMUD.card.origins[name]
+          t.ok(origin, name .. " has no origin on the card")
+          t.eq({ origin[3], origin[4] }, { tonumber(place[3]), high - place[4] }, name .. " lies elsewhere on the card")
+        end
+        local file = path:match("/StickMUD/art/movement/(.*)$")
+        local bytes = read(folder .. file)
+        wanted[file] = true
+        -- Without it in the name Mudlet would show the picture twice as large.
+        t.has(file, "@2x.gif")
+        t.eq({ bytes:byte(7) + 256 * bytes:byte(8), bytes:byte(9) + 256 * bytes:byte(10) },
+          { 2 * wide, 2 * high }, file)
+        t.has(bytes, "NETSCAPE2.0\3\1\0\0")
+      end
+    end
+  end
+  t.eq(there, wanted)
+  t.ok(next(wanted), "there is none")
+end)
+
+t.test("words in ink can be read on every tone of a banner", function()
+  t.mudlet()
+  local theme = StickMUD.theme
+  for _, realm in ipairs(looks("banner")) do
+    for _, mode in ipairs({ "day", "night" }) do
+      local picture = read(root .. "/src/resources/art/banners/" .. realm .. "-" .. mode .. ".png")
+      local colors, alphas = pngPart(picture, "PLTE"), pngPart(picture, "tRNS")
+      t.eq(#colors, 3 * #alphas)
+      t.eq(alphas:byte(1), 0, "the ground shows where nothing is drawn")
+      for _, token in ipairs({ "field", "raised" }) do
+        local ground = { theme.numbers(theme.color(token, mode)) }
+        for i = 1, #alphas do
+          local mixed = {}
+          for part = 1, 3 do
+            local color, alpha = colors:byte(3 * i - 3 + part), alphas:byte(i) / 255
+            mixed[part] = math.floor(color * alpha + ground[part] * (1 - alpha) + 0.5)
+          end
+          local contrast = theme.contrast(string.format("#%02x%02x%02x", unpack(mixed)), theme.color("ink", mode))
+          t.ok(contrast >= 4.5, string.format("%s by %s, %s: %.2f", realm, mode, token, contrast))
+        end
+      end
+    end
+  end
+end)
+
+-- The script can look at single pixels: at a frame's opening and edges, and at the part of a banner below the words.
+t.test("the frames leave the portrait free, the banners all words readable, and all stay small", function()
+  local answer = table.concat(lines('python3 -B "' .. root .. '/tools/flair_art.py" --check 2>&1'), "\n")
+  t.ok(answer:find("^25 pictures, %d+ bytes, as they should be$"), answer)
+end)
+
+-- This draws them all once more, which takes some seconds.
+t.test("the frames, the banners and what moves are what the script makes of the scenes and the theme now", function()
+  local answer = table.concat(lines('python3 -B "' .. root .. '/tools/flair_art.py" --same 2>&1'), "\n")
+  t.ok(answer:find("^25 pictures, %d+ bytes, as they should be$"), answer)
+end)
+
+t.test("a moving picture that begins with a code it cannot have is a broken one, and no error", function()
+  local answers = lines(string.format([==[python3 -B -c '
+import sys
+sys.path.insert(0, sys.argv[1] + "/tools")
+import flair_art as art
+for data in (b"\xf0\x03", b"\x10"):
+    try:
+        art.unpacked(data, 4)
+    except ValueError as problem:
+        print(problem)
+' "%s" 2>&1]==], root))
+  t.eq(answers, { "a code before its time", "a step without its end" })
+end)
+
+t.test("without a whole scene the script says so in one line, ends with 1 and writes nothing", function()
+  local answers = lines(string.format([==[python3 -B -c '
+import subprocess, sys, tempfile
+from pathlib import Path
+root = Path(sys.argv[1])
+fire = (root / "src/resources/art/scenes/fire.jpg").read_bytes()
+run = "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import flair_art as art; " \
+    "art.ART = Path(sys.argv.pop()); sys.argv.pop(); art.main()"
+for data in (None, b"", b"GIF89a", fire[:300], fire[:-2000], fire[:-1], fire[:2] + fire[200:]):
+    with tempfile.TemporaryDirectory() as folder:
+        scene = Path(folder, "scenes", "fire.jpg")
+        scene.parent.mkdir()
+        if data is not None:
+            scene.write_bytes(data)
+        done = subprocess.run([sys.executable, "-B", "-c", run, root / "tools", folder], capture_output=True, text=True)
+        said = (done.stdout + done.stderr).replace(folder, "").strip()
+        print(done.returncode, len(list(Path(folder).iterdir())), said)
+' "%s" 2>&1]==], root))
+  t.eq(answers[1], "1 1 /scenes/fire.jpg cannot be read: No such file or directory")
+  for i = 2, 7 do
+    t.eq(answers[i], "1 1 /scenes/fire.jpg is not a whole JPEG of the kind that this script reads")
+  end
+  t.eq(#answers, 7)
 end)
 
 t.test("the fonts carry the names the theme asks for, and their licenses", function()
@@ -296,6 +443,30 @@ t.test("the art says whose it is", function()
   local notice = read(root .. "/src/resources/art/NOTICE.md")
   t.eq(notice:match("^[^\n]*"), "# The pictures in this folder")
   t.has(notice, "belong to StickMUD Entertainment, LLC")
+  for _, name in ipairs({ "frames/*.png", "banners/*.png", "movement/*.gif", "tools/flair_art.py" }) do
+    t.has(notice, name)
+  end
+end)
+
+t.test("README and CREDITS name every kind of picture, and CREDITS what draws them", function()
+  for _, name in ipairs({ "README.md", "CREDITS.md" }) do
+    local text = read(root .. "/" .. name):gsub("%s+", " ")
+    t.has(text, "The race portraits, the realm scenes, the frames, the banners and the moving pictures")
+    t.has(text, "belong to StickMUD Entertainment, LLC")
+  end
+  t.has(read(root .. "/CREDITS.md"), "tools/flair_art.py")
+end)
+
+t.test("the README says of each tier what the Support panel says", function()
+  t.mudlet{}
+  local text = read(root .. "/README.md")
+  for _, tier in ipairs(StickMUD.support.tiers) do
+    t.has(text, string.format("| **%s** | %s |", tier.name, tier.adds))
+  end
+  t.has(text, StickMUD.support.address)
+  t.ok(not text:lower():find("donat", 1, true))
+  t.has(text:gsub("%s+", " "), "**Flair is only for looks.** It changes how you look to others and nothing else.")
+  t.ok(not text:lower():find("advantage", 1, true), "what a tier does in the game is not for the package to judge")
 end)
 
 t.test("each text on the licenses has all the icons under MIT, and the pictures and fonts not", function()

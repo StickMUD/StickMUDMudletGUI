@@ -220,6 +220,24 @@ t.test("title, alignment, clan, kingdom and quest points each have a row", funct
   t.eq(said(m, "kingdom_value"), "Tristeza, Baroness")
 end)
 
+t.test("the character's own details are asked for again after a new connection", function()
+  for _, wait in ipairs({ 5, 200 }) do
+    local m = window("character")
+    m.advance(wait)
+    m.disconnect()
+    m.connect()
+    local before = #m.gmcpSent
+    m.receive("Char.Name", fixtures["Char.Name"])
+    m.receive("Char.Status", status())
+    m.advance(1)
+    local asked = 0
+    for i = before + 1, #m.gmcpSent do
+      asked = asked + (m.gmcpSent[i] == 'Game.Players.Info "rowena"' and 1 or 0)
+    end
+    t.eq(asked, 1, "after " .. wait .. " s")
+  end
+end)
+
 t.test("the character's own details are asked for once, not with each new status", function()
   local m = window("character")
   local function asked()
@@ -744,6 +762,22 @@ t.test("a running ability without an end says so in a word, and one that ends so
   t.eq(shown(m, "effects"), { "Abilities", "Stillpoint | active", "Ironmind (ends soon) | 9s" })
 end)
 
+t.test("the name of an affliction's row says what cures it, and leaves the time to its own label", function()
+  local m = window("effects", { class = "psionicist" })
+  m.receive("Char.Afflictions.List", { { id = id(1), name = "deaf", cure = "Rest cures it.", time = 58 },
+    { id = id(2), name = "kistrike", time = 95 } })
+  ability(m, "ironmind", 3, 9)
+  m.receive("Char.Abilities.Update", { name = "ironmind", monitor = { warn = 1, id = id(3) } })
+  m.advance(0)
+  local deaf = find(m, "effects", "Deaf Rest cures it.").name
+  t.eq(m.widget(deaf).accessibleName, "Deaf, Rest cures it.")
+  t.eq(m.widget(find(m, "effects", "Kistrike No known cure").name).accessibleName, "Kistrike, No known cure")
+  t.eq(m.widget(find(m, "effects", "Ironmind (ends soon)").name).accessibleName, "Ironmind, ends soon")
+  m.advance(3)
+  t.eq({ m.widget(deaf).accessibleName, words(m, deaf .. "_right"), m.widget(deaf .. "_right").accessibleName },
+    { "Deaf, Rest cures it.", "55s" })
+end)
+
 t.test("a time that is over is not shown, and never counts below zero", function()
   local m = window("effects", { class = "psionicist" })
   ability(m, "ironmind", 2, 3)
@@ -1121,11 +1155,16 @@ t.test("300 trained skills with every branch open: a new list of the same change
     m.advance(0)
   end
   t.eq(#rows(m, "skills"), 1 + 6 + 30 + 300)
+  local first
+  for _, row in ipairs(rows(m, "skills")) do
+    first = first or row.text:find("10.00%", 1, true) and row.name
+  end
   local before = m.changes()
   many[1].percent = "11.00%"
   m.receive("Char.Training.List", many)
   m.advance(0)
   t.ok(m.changes() - before <= 4, "one row: its text measured and written, and what a screen reader says")
+  t.has(words(m, first .. "_text"), "11.00%")
 end)
 
 -- ---- A page of Markdown -------------------------------------------------------------------------------------------

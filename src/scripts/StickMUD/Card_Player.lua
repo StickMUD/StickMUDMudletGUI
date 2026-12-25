@@ -7,6 +7,22 @@ local lower, capital = state.lower, state.capital
 
 local width, inset, bandHeight, side, scrollBar = 366, 18, 52, 30, 12
 local portraitWidth, portraitHeight = 104, 116
+-- A frame's picture is wider than the portrait by this at each side, and the usual gap below that is less.
+local frameEdge, gap = 16, 10
+-- A scene's greatest height, and how much lower the portrait then stands.
+local sceneHeight, sceneDrop = 132, 46
+-- The size of its picture, and which part shows of what is too high for the band: 0 is the top, 1 the bottom.
+local pictureWidth, pictureHeight = 860, 422
+local sights = { fire = 0.15, water = 0.5, earth = 0.1, wind = 0.1, spirit = 0.4 }
+-- A point of each scene, and how much of the picture that moves there is left of it and below it on the card. The scene
+-- grows with the card and that picture does not: tools/flair_art.py draws it for this point. Then how far down the scene
+-- has to be in sight for it.
+card.origins = {
+  fire = { 503, 72, 150, 40, 0 }, water = { 525, 331, 72, 18, 377 }, earth = { 620, 112, 6, 4, 0 },
+  wind = { 640, 110, 84, 24, 0 }, spirit = { 591, 229, 68, 14, 270 },
+}
+local goldEdge = 7
+local plain = { card = "gold", name = "plain", frame = "none", scene = "none" }
 -- The game takes 20,480 bytes in a line. Nobody reads that much in one go.
 local longestTell = 1000
 
@@ -30,7 +46,8 @@ local function listed(key)
 end
 
 -- The player as the list has them, or an answer about somebody it does not have yet. The list goes by a record of its
--- own for level, race and guild, so for these an answer is right.
+-- own for level, race and guild, so for these an answer is right. The state takes over a newer list's flair into the
+-- answer.
 local function present(key)
   local row, told = listed(key), state.details[key]
   if told and told.missing then
@@ -39,10 +56,11 @@ local function present(key)
     return row or told
   end
   return { gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level, race = told.race,
-    guild = told.guild }
+    guild = told.guild, tier = told.tier, words = told.words, tag = told.tag, flair = told.flair }
 end
 
-local function together(names)
+-- "a, b and c".
+function card.together(names)
   if #names < 2 then
     return names[1]
   end
@@ -66,7 +84,8 @@ local function who(self)
   elseif state.met[self.key] then
     return name .. " is not here any more."
   elseif state.asked[self.key] and not state.details[self.key] then
-    return "Asking the game about " .. name .. "."
+    return state.waiting(self.key) and "Asking the game about " .. name .. "."
+      or "The game has not answered about " .. name .. "."
   elseif state.told.players or state.details[self.key] then
     return "No player called " .. name .. " is signed in."
   end
@@ -89,15 +108,26 @@ local function ranks(details)
   return words
 end
 
-local function marks(details)
-  local kingdoms, ranked, clan = details.kingdoms, ranks(details), details.clanName or details.clan
-  return {
-    { "noble", "noble", details.nobleTitle and kingdoms[1] and details.nobleTitle .. " of " .. together(kingdoms)
-      or details.nobleTitle },
-    { "leader", "clan_leader", details.clanLeader and clan and "Leads " .. clan or nil },
-    { "ranking", "ranking", ranked[1] and table.concat(ranked, ", ") or nil },
-    { "deity", "god", details.deity and "Follows " .. capital(details.deity) or nil },
-  }
+-- What the player has earned, and in gold how they support the game: { id, icon, tip, style, color of the icon }.
+local function marks(player, details)
+  local made = {}
+  local function add(id, icon, tip, gold)
+    if tip then
+      made[#made + 1] = { id, icon, tip, gold and "chip_gold" or "chip", gold and "or_on" or "ink" }
+    end
+  end
+  if details then
+    local kingdoms, ranked, clan = details.kingdoms, ranks(details), details.clanName or details.clan
+    add("noble", "noble", details.nobleTitle and kingdoms[1] and details.nobleTitle .. " of " .. card.together(kingdoms)
+      or details.nobleTitle)
+    add("leader", "clan_leader", details.clanLeader and clan and "Leads " .. clan)
+    add("ranking", "ranking", ranked[1] and table.concat(ranked, ", "))
+    add("deity", "god", details.deity and "Follows " .. capital(details.deity))
+  end
+  local tier = player and player.tier or 0
+  add("support", "heart_full", tier >= 1 and "Supports StickMUD", true)
+  add("statue", "statue", tier >= 6 and "Has a statue in the game", true)
+  return made
 end
 
 -- What stands in the rows: { id, word, a name, more words, the command that shows it, a tip }. The command is left out
@@ -178,8 +208,8 @@ end
 
 local function actions(self, wide)
   local made, key = {}, self.key
-  local function add(id, text, tip, command)
-    made[#made + 1] = { id = id, text = text, tip = tip, command = command }
+  local function add(id, text, tip, command, press)
+    made[#made + 1] = { id = id, text = text, tip = tip, command = command, press = press or StickMUD.typing.press }
   end
   if self.player and self.valid and not self.own then
     local cost = price(self.player)
@@ -191,6 +221,15 @@ local function actions(self, wide)
     if mayInvite(key) then
       add("invite", "Invite", "Ask " .. self.name .. " to join your party", "party invite " .. key)
     end
+  end
+  if self.own and state.flair and panels.there("flair") then
+    add("flair", "Your flair", "Choose how others see you", nil, function()
+      card.close()
+      -- What is open already would close.
+      if not panels.isVisible("flair") then
+        panels.open("flair")
+      end
+    end)
   end
   if self.valid and (self.player or state.met[key]) then
     add("more", "More", "See all that the game tells about " .. self.name, "finger " .. key)
@@ -229,9 +268,9 @@ local function drawPresence(self, x, y, away)
   end
 end
 
-local function drawSigns(self, x, y)
-  local size = self.size - 1
-  local high = math.floor(size * 1.75)
+-- Returns how high they are, 0 for none.
+local function drawSigns(self, x, y, high, kind)
+  local size, any = self.size - 1, false
   for _, sign in ipairs({
     { "staff", self.player.staff, "Staff", "Helps to run the game" },
     { "away", self.player.away, "Away", "Idle for more than five minutes" },
@@ -239,56 +278,207 @@ local function drawSigns(self, x, y)
   }) do
     if sign[2] then
       local wide = parts.width(sign[3], size) + 16
-      parts.tip(self.sheet.label(sign[1], "chip", x, y, wide, high, sign[3], size, "center"), sign[4],
+      parts.tip(self.sheet.label(sign[1], kind, x, y, wide, high, sign[3], size, "center"), sign[4],
         sign[3] .. ". " .. sign[4])
-      x = x + wide + 6
+      x, any = x + wide + 6, true
     end
+  end
+  return any and high or 0
+end
+
+-- The part of a scene that a place of this size shows, for the style "picture_cut".
+function card.scene(name, wide, high)
+  local shown = math.min(math.floor(pictureWidth * high / wide + 0.5), pictureHeight)
+  local cut = pictureHeight - shown
+  local top = math.max(math.floor(cut * sights[name] + 0.5), card.origins[name][5] - shown)
+  return { path = parts.scenePath(name), top = top, bottom = cut - top }
+end
+
+-- The player chose it, and whoever looks at it lets it.
+function card.moves(flair)
+  return flair.movement == "on" and settings.get("movement")
+end
+
+-- The moving picture of the player's "scene" or "frame", or nil.
+local function moving(flair, kind)
+  return card.moves(flair) and parts.movingPath(kind, flair[kind]) or nil
+end
+
+-- The color the player chose, or a scene.
+local function drawBand(self, flair, wide, high)
+  local movie = moving(flair, "scene")
+  if flair.scene == "none" then
+    self.band = self.sheet.block("band", (flair.card == "gold" and "or" or flair.card) .. "_fill", 0, 0, wide, high)
+  else
+    local shown = card.scene(flair.scene, wide, high)
+    if movie then
+      local x, y, left, below = unpack(card.origins[flair.scene])
+      local scale = wide / pictureWidth
+      shown.movie = { math.max(math.floor(x * scale - left + 0.5), 0),
+        math.max(math.floor(high - (y - shown.top) * scale - below + 0.5), 0) }
+    end
+    self.band = self.sheet.picture("band", "picture_cut", shown, 0, 0, wide, high)
+  end
+  parts.movie(self.band, movie)
+end
+
+local function drawPortrait(self, flair, x, y, wide, high)
+  local player = self.player
+  local portrait = self.sheet.take("portrait", function()
+    -- A look can change while the card is open, and what is made last lies on top. So all are made here, in order.
+    local function add(id)
+      local new = parts.label(self.box, id, { 0, 0, 10, 10 }, "text")
+      new:enableClickthrough()
+      return new
+    end
+    self.bandLine, self.mat = add("band_line"), add("mat")
+    local new = parts.portrait(self.box, { x, y, portraitWidth, portraitHeight })
+    self.frame = add("frame")
+    return new
+  end)
+  parts.place(portrait, x, y, portraitWidth, portraitHeight)
+  portrait.set(parts.portraitPath(player and player.race, player and player.gender))
+  local scene, frame = flair.scene ~= "none", parts.framePath(flair.frame)
+  parts.shown(self.bandLine, scene)
+  parts.shown(self.mat, scene and not frame)
+  parts.shown(self.frame, frame ~= nil)
+  if scene then
+    parts.style(self.bandLine, "block", "line")
+    parts.place(self.bandLine, 0, high - 1, wide, 1)
+    -- The scenes are ink on paper too, and without this the portrait would have no edge on them.
+    parts.style(self.mat, "block", "field")
+    parts.place(self.mat, x - 4, y - 4, portraitWidth + 8, portraitHeight + 8)
+  end
+  local burns = parts.movie(self.frame, moving(flair, "frame"))
+  if frame then
+    parts.style(self.frame, burns and "text" or "icon", not burns and frame or nil)
+    parts.place(self.frame, x - frameEdge, y - frameEdge, portraitWidth + 2 * frameEdge, portraitHeight + 2 * frameEdge)
   end
 end
 
-local function drawHead(self, wide)
-  local sheet, player, size = self.sheet, self.player, self.size
-  sheet.block("band", "or_fill", 0, 0, wide, bandHeight)
-  local x, y = inset + 6, bandHeight - 24
-  local portrait = sheet.take("portrait", function()
-    return parts.portrait(self.box, { x, y, portraitWidth, portraitHeight })
-  end)
-  portrait.set(parts.portraitPath(player and player.race, player and player.gender))
-  if player then
-    drawPresence(self, x + portraitWidth - 14, y + portraitHeight - 14, player.away)
-    drawSigns(self, x + portraitWidth + 18, bandHeight + 14)
+-- On a slip of paper with its tip toward the portrait, in as many lines as fit above the end. Large words are written
+-- smaller before they are cut.
+local function drawWords(self, x, y, wide, bottom)
+  local words, size, room = self.player.words, self.size, wide - 22
+  local html, lines, most
+  local function write(some)
+    html, lines = parts.wrap({ { text = some, style = "i" } }, room, size)
+    most = math.max(math.floor((bottom - y - 8) / (size * 1.45)), 1)
+    -- One letter can be wider than a line: accents and joined emoji are not cut apart.
+    return lines <= most and parts.width(html, size) <= room
   end
-  y = y + portraitHeight + 10
+  while not write(words) and size > 14 do
+    size = size - 1
+  end
+  local shown, limit = words, most * room
+  while not write(shown) and shown ~= "…" do
+    shown = parts.shorten(words, limit, size)
+    limit = limit - size
+  end
+  local label = self.sheet.label("words", "words", x, y, parts.width(html, size) + 22,
+    math.ceil(lines * size * 1.45) + 8, html, size)
+  parts.tip(label, shown ~= words and words or nil, self.name .. "'s words: " .. words)
+  parts.place(self.sheet.take("words_tip", function()
+    return parts.icon("words_tip", self.box, { 0, 0, 10, 10 }, { "paper_line", "paper" }, "words_tip")
+  end), x - 7, y + 8, 8, 12)
+end
+
+-- A scene is as high as it can be with this end of the head at the lowest.
+local function drawHead(self, wide, lowest)
+  local sheet, player, size = self.sheet, self.player, self.size
+  local flair = player and player.flair or plain
+  local scene, below = flair.scene ~= "none", flair.frame ~= "none" and frameEdge or gap
 
   -- A long name is written smaller before it is cut.
-  local room, big = wide - 2 * inset, math.floor(size * 2.55)
+  local whole, big = wide - 2 * inset, math.floor(size * 2.55)
+  local tag = player and player.tag and "<b>" .. parts.escape(player.tag) .. "</b>"
+  local tagWide = tag and parts.width(tag, size - 2, "mono") + 12
+  local room = tag and whole - tagWide - gap or whole
   while big > size * 1.3 and parts.width(parts.escape(self.name), big, "heading") > room do
     big = big - 1
   end
   local shown = parts.shorten(self.name, room, big, "heading")
-  local high = select(2, parts.width("Rowena", big, "heading"))
-  parts.tip(sheet.label("name", "heading", inset, y, room, high, parts.escape(shown), big),
-    shown ~= self.name and self.name or nil, self.name)
-  y = y + high
-  local html, lines = parts.wrap(who(self), room, size)
-  high = math.ceil(lines * size * 1.45)
-  sheet.label("who", "dim", inset, y, room, high, html, size)
-  return y + high + 12
-end
+  local nameHigh = select(2, parts.width("Rowena", big, "heading"))
+  local html, lines = parts.wrap(who(self), whole, size)
+  local whoHigh = math.ceil(lines * size * 1.45)
 
-local function drawMarks(self, details, y)
-  local x = inset
-  for _, mark in ipairs(marks(details)) do
-    local id, icon, tip = "mark_" .. mark[1], mark[2], mark[3]
-    if tip then
-      parts.tip(self.sheet.label(id, "chip", x, y, side, side), tip)
-      parts.place(self.sheet.take(id .. "_icon", function()
-        return parts.icon(icon, self.box, { 0, 0, 10, 10 }, "ink", id .. "_icon")
-      end), x + 5, y + 5, side - 10, side - 10)
-      x = x + side + 8
+  local x, y = inset + 6, bandHeight - 24
+  local after = portraitHeight + below + nameHigh + whoHigh + 12
+  local drop = scene and math.max(math.min(lowest - y - after, sceneDrop), 0) or 0
+  local high = bandHeight + math.floor(drop * (sceneHeight - bandHeight) / sceneDrop + 0.5)
+  y = y + drop
+  drawBand(self, flair, wide, high)
+  drawPortrait(self, flair, x, y, wide, high)
+  local nameAt = y + portraitHeight + below
+  if player then
+    drawPresence(self, x + portraitWidth - 14, y + portraitHeight - 14, player.away)
+    -- Beside the portrait, clear of a frame, and in line with the words.
+    local right, chip = x + portraitWidth + 8 + below, math.floor((size - 1) * 1.75)
+    local top = high + (player.words and 9 or 14)
+    -- With a ground of their own the signs can stand on a scene, and leave the words the room below it.
+    local signs = drawSigns(self, right, scene and high - chip - 8 or top, chip, scene and "chip_solid" or "chip")
+    if player.words then
+      drawWords(self, right, not scene and signs > 0 and top + signs + 6 or top, wide - inset - right, nameAt - 2)
     end
   end
-  return x > inset and y + side + 14 or y
+
+  local token, name = parts.nameToken(flair.name), parts.escape(shown)
+  local nameWide = tag and parts.width(name, big, "heading") or room
+  if token then
+    name = string.format('<span style="color: %s;">%s</span>', StickMUD.theme.color(token), name)
+  end
+  self.nameLabel = sheet.label("name", "heading", inset, nameAt, nameWide, nameHigh, name, big)
+  parts.tip(self.nameLabel, shown ~= self.name and self.name or nil, self.name)
+  if card.moves(flair) then
+    parts.gleam(self.nameLabel, shown, token, big, function(html) return html end)
+  else
+    parts.still(self.nameLabel)
+  end
+  if tag then
+    local tall = math.floor((size - 1) * 1.4)
+    local label = sheet.label("tag", "tag", inset + nameWide + gap, nameAt + math.floor((nameHigh - tall) / 2), tagWide,
+      tall, tag, size - 2, "center")
+    parts.tip(label, nil, "Clan " .. player.tag)
+  end
+  sheet.label("who", "dim", inset, nameAt + nameHigh, whole, whoHigh, html, size)
+  return y + after
+end
+
+local function drawMarks(self, list, y)
+  for i, mark in ipairs(list) do
+    local id, icon, tip, kind, token = "mark_" .. mark[1], unpack(mark, 2, 5)
+    local x = inset + (i - 1) * (side + 8)
+    parts.tip(self.sheet.label(id, kind, x, y, side, side), tip)
+    parts.place(self.sheet.take(id .. "_icon", function()
+      return parts.icon(icon, self.box, { 0, 0, 10, 10 }, token, id .. "_icon")
+    end), x + 5, y + 5, side - 10, side - 10)
+  end
+end
+
+-- The top of a card with its marks, for a look at what a player tries on. Returns how high it is. self is as the head
+-- needs it: box, sheet, size, name, key, valid and player, who can be made up.
+function card.preview(self, wide, lowest)
+  local details = state.details[self.key]
+  local list = marks(self.player, details and not details.missing and details or nil)
+  local signsHigh = list[1] and side + 14 or 0
+  local y = drawHead(self, wide, lowest - signsHigh)
+  drawMarks(self, list, y)
+  self.sheet.finish()
+  return y + signsHigh
+end
+
+-- Holds what moves on a preview, and ends the light over its name, until it is drawn again.
+function card.rest(self)
+  if self.nameLabel then
+    parts.still(self.nameLabel)
+  end
+  parts.restMovie(self.band)
+  parts.restMovie(self.frame)
+end
+
+-- How wide the gold line around a card is at this tier, or nil.
+function card.edge(tier)
+  return tier >= 6 and goldEdge or nil
 end
 
 -- Breaks what stands in the rows into lines, and says how high all of them are.
@@ -373,7 +563,7 @@ local function drawActions(self, list, y, wide, high)
     parts.tip(label, one.tip)
     parts.click(label, function(which)
       if which == "LeftButton" then
-        StickMUD.typing.press(one.command)
+        one.press(one.command)
       end
     end)
     if i > 1 then
@@ -398,24 +588,27 @@ end
 local function draw(self)
   self.size = settings.get("textSize").players or 14
   self.own = self.key == lower(state.status.name or "")
-  local whole = math.min(width + math.max(self.size - 14, 0) * 12, Geyser:get_width())
-  local wide = whole - 2
+  local edge = self.player and card.edge(self.player.tier)
+  local edges = 2 * (edge or 1)
+  local whole = math.min(width - 2 + edges + math.max(self.size - 14, 0) * 12, Geyser:get_width())
+  local wide = whole - edges
   local details = self.player and state.details[self.key]
-  local list = details and facts(details) or {}
-
-  local y = drawHead(self, wide)
-  if details then
-    y = drawMarks(self, details, y)
-  end
+  local list, signs = details and facts(details) or {}, marks(self.player, details)
   -- The box stays once it is there. Without it the rest of a tell would go to the game as a command.
   local writes = self.input or self.player and self.valid and not self.own and not tellWords[self.key]
   local buttons = actions(self, wide)
   local above = list[1] and 14 or 0
   local tellHigh = writes and above + drawTell(self, nil, wide) or 0
   local buttonsHigh = buttons[1] and math.floor(self.size * 1.4) + 18 or 0
-  local room = layout.r.strip.y - 2 - y - 1 - tellHigh - buttonsHigh
-  -- The rows scroll when the window has no room for all of them.
+  local signsHigh = signs[1] and side + 14 or 0
+  local lowest = layout.r.strip.y - edges - 1 - signsHigh - tellHigh - buttonsHigh
   local factsHigh = arrange(self, list, wide)
+
+  local y = drawHead(self, wide, lowest - factsHigh)
+  drawMarks(self, signs, y)
+  local room = lowest - y
+  y = y + signsHigh
+  -- The rows scroll when the window has no room for all of them.
   if factsHigh > room then
     factsHigh = math.max(room, 0)
     arrange(self, list, wide - scrollBar)
@@ -437,12 +630,12 @@ local function draw(self)
   y = y + buttonsHigh
   self.sheet.finish()
   local to, free = anchor()
-  self.popup.place(to, whole, y + 2, free)
+  self.popup.place(to, whole, y + edges, free, edge)
 end
 
 -- ---- Opening and closing ----------------------------------------------------------------------------------------
 
-local topics = { "status", "people", "party", "theme", "settings" }
+local topics = { "status", "people", "party", "theme", "settings", "flair" }
 
 function card.close()
   parts.endPopup(card.popup)
@@ -480,6 +673,15 @@ function card.open(name)
   end
   self.player = present(key)
   draw(self)
+  -- Nothing tells of an answer that does not come.
+  if self.valid and state.waiting(key) then
+    StickMUD.timers.every("card", function()
+      if not state.waiting(key) then
+        StickMUD.timers.stop("card")
+        self.soon()
+      end
+    end)
+  end
 
   for _, topic in ipairs(topics) do
     bus.on(topic, "card", self.soon)
@@ -517,6 +719,8 @@ function card.open(name)
   end)
   bus.on("popup", "card", function()
     if popup.closed then
+      parts.still(self.nameLabel)
+      StickMUD.timers.stop("card")
       bus.off("card")
     end
   end)
