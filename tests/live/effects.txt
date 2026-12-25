@@ -1,0 +1,53 @@
+# Effects: nothing known, none, one of each kind, an ability again, one that somebody else used, a long cure, 40 that count down, large text. For 1440x900 and 1000x700.
+text The obvious exits are north, east, south, west.
+do StickMUD.layout.setMode("full")
+do if not StickMUD.panels.isVisible("effects") then StickMUD.panels.open("effects") end
+wait 1
+shot unknown
+lua labels.lua
+gmcp Char.Name {"name": "Rowena", "fullname": "Rowena"}
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "elf", "gender": "female", "level": 88, "class": "psionicist", "title": "the Weaver of Storms", "align": "Good", "xp": 6199852045, "nl": 205000000, "qp": 412, "gold": 1204, "bank": 35000, "session_rooms": 124, "session_login": "Thu Dec 24 10:00:00 2026", "amulet": "No", "armour": "Yes", "belt": "Yes", "boots": "Damaged", "bracers": "Yes", "cloak": "Yes", "girdle": "Yes", "gloves": "Yes", "helmet": "Yes", "leggings": "Yes", "mask": "No", "necklace": "Yes", "ring": "Yes", "ring2": "No", "shield": "Yes", "shoulders": "Yes", "dead": "No", "brave": "No", "drunk": "No", "hunger": "No", "thirst": "No", "disguise": "No", "sit": "No", "rest": "No", "frog": "No", "invis": "No", "hallucinating": "No", "poisoned": "No", "confused": "No", "draincon": "No", "drainint": "No", "draindex": "No", "drainstr": "No", "incentive_eligible": "No"}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 205000000, "enemy": "None", "enemyhealth": "0"}
+gmcp Char.Defenses.List []
+wait 1
+shot none
+lua labels.lua
+gmcp Char.Afflictions.List [{"cure": "A priest's elixir of hearing cures it.", "desc": "You cannot hear.", "id": "000000000000000000000000000000000000a001", "name": "deaf", "time": 658, "type": "condition"}, {"desc": "kistrike (strength)", "id": "000000000000000000000000000000000000a002", "name": "kistrike", "time": 95, "type": "effect"}]
+gmcp Char.Abilities.Add {"name": "ironmind", "monitor": {"id": "000000000000000000000000000000000000a003", "expires": 120, "warn": 0}}
+gmcp Char.Abilities.Add {"name": "stillpoint", "monitor": {"id": "000000000000000000000000000000000000a004", "expires": -1, "warn": 0}}
+gmcp Char.Abilities.Add {"name": "trance", "monitor": {"id": "000000000000000000000000000000000000a005", "expires": 30, "warn": 0}}
+gmcp Char.Abilities.Update {"name": "trance", "monitor": {"id": "000000000000000000000000000000000000a005", "warn": 1}}
+gmcp Char.Buffs.Add {"desc": "You act twice each round.", "id": "000000000000000000000000000000000000a006", "name": "hasted", "time": 62, "type": "condition"}
+gmcp Char.Defenses.Add {"desc": "Phalanx", "id": "000000000000000000000000000000000000a007", "name": "phalanx"}
+gmcp Char.Cooldowns.Add {"name": "crystalshaping", "cooldown": {"id": "000000000000000000000000000000000000a008", "duration": 4, "remaining": 4}}
+gmcp Char.Resistances.List [{"desc": "very competent", "name": "resist_fire"}, {"desc": "above average", "name": "resist_physical"}, {"desc": "extremely poor", "name": "resist_cold"}]
+wait 1
+shot all
+lua labels.lua
+gmcp Char.Abilities.Remove {"name": "ironmind", "monitor": {"id": "000000000000000000000000000000000000a003"}}
+wait 4
+wait 1
+shot again
+lua labels.lua
+do return liveRow("effects", "Ironmind")
+gmcp Char.Training.List [{"skill": "psionic.clairsentience.mindsight", "name": "Mindsight", "rank": "Non-existent", "percent": "0.00%", "active": "Yes"}]
+gmcp Char.Abilities.Add {"name": "mindsight", "monitor": {"id": "000000000000000000000000000000000000a00b", "expires": 60, "warn": 0}}
+gmcp Char.Abilities.Remove {"name": "mindsight", "monitor": {"id": "000000000000000000000000000000000000a00b"}}
+wait 1
+shot others
+lua labels.lua
+wait 1
+gmcp Char.Afflictions.Add {"cure": "Drink the water of the spring below the old monastery on Mount Skye at dawn, or ask a healer of the tenth circle to lift it.", "desc": "The curse of the drowned.", "id": "000000000000000000000000000000000000a009", "name": "curse of the drowned", "time": 4000, "type": "effect"}
+wait 1
+shot longcure
+lua labels.lua
+do StickMUD.settings.set("textSize", { effects = 20 })
+wait 1
+shot large
+lua labels.lua
+do StickMUD.settings.set("textSize", {})
+gmcp Char.Buffs.List [{"id": "000000000000000000000000000000000000a064", "name": "buff 0", "desc": "One of many.", "time": 50, "type": "effect"}, {"id": "000000000000000000000000000000000000a065", "name": "buff 1", "desc": "One of many.", "time": 57, "type": "effect"}, {"id": "000000000000000000000000000000000000a066", "name": "buff 2", "desc": "One of many.", "time": 64, "type": "effect"}, {"id": "000000000000000000000000000000000000a067", "name": "buff 3", "desc": "One of many.", "time": 71, "type": "effect"}, {"id": "000000000000000000000000000000000000a068", "name": "buff 4", "desc": "One of many.", "time": 78, "type": "effect"}, {"id": "000000000000000000000000000000000000a069", "name": "buff 5", "desc": "One of many.", "time": 85, "type": "effect"}, {"id": "000000000000000000000000000000000000a06a", "name": "buff 6", "desc": "One of many.", "time": 92, "type": "effect"}, {"id": "000000000000000000000000000000000000a06b", "name": "buff 7", "desc": "One of many.", "time": 99, "type": "effect"}, {"id": "000000000000000000000000000000000000a06c", "name": "buff 8", "desc": "One of many.", "time": 106, "type": "effect"}, {"id": "000000000000000000000000000000000000a06d", "name": "buff 9", "desc": "One of many.", "time": 113, "type": "effect"}, {"id": "000000000000000000000000000000000000a06e", "name": "buff 10", "desc": "One of many.", "time": 120, "type": "effect"}, {"id": "000000000000000000000000000000000000a06f", "name": "buff 11", "desc": "One of many.", "time": 127, "type": "effect"}, {"id": "000000000000000000000000000000000000a070", "name": "buff 12", "desc": "One of many.", "time": 134, "type": "effect"}, {"id": "000000000000000000000000000000000000a071", "name": "buff 13", "desc": "One of many.", "time": 141, "type": "effect"}, {"id": "000000000000000000000000000000000000a072", "name": "buff 14", "desc": "One of many.", "time": 148, "type": "effect"}, {"id": "000000000000000000000000000000000000a073", "name": "buff 15", "desc": "One of many.", "time": 155, "type": "effect"}, {"id": "000000000000000000000000000000000000a074", "name": "buff 16", "desc": "One of many.", "time": 162, "type": "effect"}, {"id": "000000000000000000000000000000000000a075", "name": "buff 17", "desc": "One of many.", "time": 169, "type": "effect"}, {"id": "000000000000000000000000000000000000a076", "name": "buff 18", "desc": "One of many.", "time": 176, "type": "effect"}, {"id": "000000000000000000000000000000000000a077", "name": "buff 19", "desc": "One of many.", "time": 183, "type": "effect"}, {"id": "000000000000000000000000000000000000a078", "name": "buff 20", "desc": "One of many.", "time": 190, "type": "effect"}, {"id": "000000000000000000000000000000000000a079", "name": "buff 21", "desc": "One of many.", "time": 197, "type": "effect"}, {"id": "000000000000000000000000000000000000a07a", "name": "buff 22", "desc": "One of many.", "time": 204, "type": "effect"}, {"id": "000000000000000000000000000000000000a07b", "name": "buff 23", "desc": "One of many.", "time": 211, "type": "effect"}, {"id": "000000000000000000000000000000000000a07c", "name": "buff 24", "desc": "One of many.", "time": 218, "type": "effect"}, {"id": "000000000000000000000000000000000000a07d", "name": "buff 25", "desc": "One of many.", "time": 225, "type": "effect"}, {"id": "000000000000000000000000000000000000a07e", "name": "buff 26", "desc": "One of many.", "time": 232, "type": "effect"}, {"id": "000000000000000000000000000000000000a07f", "name": "buff 27", "desc": "One of many.", "time": 239, "type": "effect"}, {"id": "000000000000000000000000000000000000a080", "name": "buff 28", "desc": "One of many.", "time": 246, "type": "effect"}, {"id": "000000000000000000000000000000000000a081", "name": "buff 29", "desc": "One of many.", "time": 253, "type": "effect"}, {"id": "000000000000000000000000000000000000a082", "name": "buff 30", "desc": "One of many.", "time": 260, "type": "effect"}, {"id": "000000000000000000000000000000000000a083", "name": "buff 31", "desc": "One of many.", "time": 267, "type": "effect"}, {"id": "000000000000000000000000000000000000a084", "name": "buff 32", "desc": "One of many.", "time": 274, "type": "effect"}, {"id": "000000000000000000000000000000000000a085", "name": "buff 33", "desc": "One of many.", "time": 281, "type": "effect"}, {"id": "000000000000000000000000000000000000a086", "name": "buff 34", "desc": "One of many.", "time": 288, "type": "effect"}, {"id": "000000000000000000000000000000000000a087", "name": "buff 35", "desc": "One of many.", "time": 295, "type": "effect"}, {"id": "000000000000000000000000000000000000a088", "name": "buff 36", "desc": "One of many.", "time": 302, "type": "effect"}, {"id": "000000000000000000000000000000000000a089", "name": "buff 37", "desc": "One of many.", "time": 309, "type": "effect"}, {"id": "000000000000000000000000000000000000a08a", "name": "buff 38", "desc": "One of many.", "time": 316, "type": "effect"}, {"id": "000000000000000000000000000000000000a08b", "name": "buff 39", "desc": "One of many.", "time": 323, "type": "effect"}]
+wait 1
+shot forty
+lua labels.lua
+lua speed.lua

@@ -1,0 +1,44 @@
+# A video of the game takes the map's place and gives it back. LIVE_FILES has to hold clip5.mp4 (5 seconds) and
+# clip20.mp4 (20 seconds), H.264 and AAC, and bell.wav.
+do uninstallPackage("generic_mapper")
+gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
+gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja"}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+lua rooms.lua
+gmcp Room.Info {"num": 111, "name": "Myth Street", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+lua events.lua
+wait 1
+gmcp Client.Media.Play {"name": "clip5.mp4", "type": "video", "tag": "ambience", "volume": 40, "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
+wait 2
+shot playing
+do return mediaLog()
+wait 5
+shot after
+do return mediaLog()
+gmcp Client.Media.Play {"name": "clip20.mp4", "type": "video", "tag": "ambience", "volume": 40, "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
+wait 1
+gmcp Client.Media.Play {"name": "bell.wav", "type": "sound", "key": "bell", "url": "http://127.0.0.1:4178/files/"}
+gmcp Game.Info {"event": "level"}
+wait 1
+shot moment
+do return mediaLog()
+click sm_sideTop_menu
+wait 1
+shot menu
+do StickMUD.parts.closePopup()
+click sm_sideTop_tab_room
+wait 1
+shot othertab
+do StickMUD.panels.open("watch"); StickMUD.settings.set("theme", "day")
+wait 1
+shot day
+click sm_panel_watch_back
+wait 1
+shot back
+do return mediaLog()
+do StickMUD.settings.set("theme", "night"); StickMUD.app.setMode("quiet"); StickMUD.panels.open("watch")
+wait 1
+shot drawer
+wait 13
+do return mediaLog()
+shot end

@@ -1,0 +1,6 @@
+# Proves the rig: the package installs itself and its scripts run.
+text You are standing in the City of Tristeza.
+gmcp Char.Vitals {"hp": 60, "maxhp": 60, "sp": 0, "maxsp": 60, "fp": 0, "maxfp": 60, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+wait 1
+lua hello.lua
+shot hello

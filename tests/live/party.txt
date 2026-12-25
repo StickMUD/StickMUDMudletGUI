@@ -1,0 +1,38 @@
+# Party: none, two, six with low points and some elsewhere, large text, and one that ends. For 1440x900 and 1000x700.
+text The obvious exits are north, east, south, west.
+gmcp Char.Name {"name": "Rowena", "fullname": "Rowena"}
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "elf", "gender": "female", "level": 60, "class": "mage", "title": "the Weaver of Storms", "align": "Good", "xp": 900000000, "nl": 2050000, "qp": 412, "gold": 1204, "bank": 35000, "session_rooms": 124, "dead": "No", "hunger": "No", "incentive_eligible": "No"}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 2050000, "enemy": "None", "enemyhealth": "0"}
+gmcp Char.Stats {"con": 18, "int": 21, "dex": 15, "str": 12}
+gmcp Char.MaxStats {"maxcon": 18, "maxint": 21, "maxdex": 15, "maxstr": 12}
+gmcp Game.Players.Info {"name": "rowena", "level": 60, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "alignment": "good", "age": "58d 4h"}
+gmcp Game.Players.List [{"name": "tamarindo", "level": 1, "race": "human", "guild": "none", "gender": "male", "coder": 400, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "copilot", "level": 1, "race": "human", "guild": "none", "gender": "male", "coder": 400, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "rowena", "level": 60, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 812000}, {"name": "bob", "level": 88, "race": "half-elf", "guild": "druid", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 1200345}, {"name": "orin", "level": 61, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 1, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "mira", "level": 47, "race": "tiefling", "guild": "healer", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "jord", "level": 40, "race": "half-orc", "guild": "necromancer", "gender": "male", "coder": 0, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "rina", "level": 29, "race": "human", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "tam", "level": 3, "race": "hobbit", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "veda", "level": 54, "race": "aasimar", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "ulf", "level": 23, "race": "giant", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "silvana", "level": 123, "race": "dark elf", "guild": "necromancer", "gender": "female", "coder": 0, "afk": 1, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "bramblefoot", "level": 212, "race": "deep gnome", "guild": "psionicist", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 1, "exprate_hour": 0}, {"name": "ky", "level": 5, "race": "gnome", "guild": "thief", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+gmcp Group ""
+do StickMUD.layout.setMode("full")
+do if not StickMUD.panels.isVisible("party") then StickMUD.panels.open("party") end
+wait 1
+shot none
+lua labels.lua
+click sm_panel_party_page_help
+gmcp Group {"count": 2, "leader": "bob", "groupname": "", "exp": 0, "members": [{"name": "bob", "info": {"lvl": 88, "here": "Yes", "hp": 1312, "maxhp": 1400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190}}, {"name": "rowena", "info": {"lvl": 60, "here": "Yes", "hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190}}]}
+wait 1
+shot two
+lua labels.lua
+gmcp Group {"count": 6, "leader": "bob", "groupname": "The Dawn Patrol & Friends", "exp": 0, "members": [{"name": "bob", "info": {"lvl": 88, "here": "Yes", "hp": 1312, "maxhp": 1400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190}}, {"name": "rowena", "info": {"lvl": 60, "here": "Yes", "hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190}}, {"name": "mira", "info": {"lvl": 47, "here": "No", "hp": 20, "maxhp": 300, "sp": 250, "maxsp": 250, "fp": 0, "maxfp": 180}}, {"name": "bramblefoot", "info": {"lvl": 212, "here": "Yes", "hp": 2310, "maxhp": 2400, "sp": 10, "maxsp": 1980, "fp": 1200, "maxfp": 1300}}, {"name": "tam", "info": {"lvl": 3, "here": "Yes", "hp": 60, "maxhp": 60, "sp": 0, "maxsp": 60, "fp": 60, "maxfp": 60}}, {"name": "silvana", "info": {"lvl": 123, "here": "No", "hp": 900, "maxhp": 1000, "sp": 900, "maxsp": 1000, "fp": 400, "maxfp": 1000}}]}
+wait 1
+shot six
+lua labels.lua
+click sm_panel_party_page_m3
+wait 1
+shot member
+lua labels.lua
+do StickMUD.card.close()
+do StickMUD.settings.set("textSize", { party = 20 })
+wait 1
+shot large
+lua labels.lua
+do StickMUD.settings.set("textSize", {})
+gmcp Group ""
+wait 1
+shot over
+lua labels.lua

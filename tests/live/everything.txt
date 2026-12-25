@@ -1,0 +1,239 @@
+# Every example of a message in fixtures.lua, and that what it says is in its panel: each row of the first table in the
+# design's section 6. Only the sound of Client.Media.Play is another one. Needs clip5.mp4 and bell.wav in LIVE_FILES. For
+# 1440x900 and 1280x720.
+do StickMUD.layout.setMode("full") return StickMUD.layout.r.mode
+lua panels.lua
+lua events.lua
+see strip Waiting for the game
+see character Who you are shows here.
+see effects What affects you shows here.
+see players Who is signed in shows here.
+see events What is going on shows here.
+see room Who and what is in the room with you shows here.
+
+# Char.Name, Status, StatusVars, Stats, MaxStats: Character, the portrait, and conditions
+fixture Char.Name
+see character Copilot
+fixture Char.StatusVars
+fixture Char.Status
+fixture Char.Stats
+fixture Char.MaxStats
+see character Level 1 human adventurer
+see character the Newborn
+see character Str | Dex | Con | Int | 1/1 | 1/1 | 1/1 | 1/1
+see character Rooms walked | 1
+do assert(liveFind("sm_panel_character_page_portrait").css:find("human-male.png", 1, true), "not a human man")
+gmcp Char.Status {"name": "Copilot", "fullname": "Admin Copilot", "race": "dark elf", "gender": "female", "level": 36, "class": "mage", "poisoned": "Yes", "hunger": "Yes", "boots": "Damaged", "belt": "Yes", "qp": 1412, "gold": 1204, "bank": 35000, "title": "the Newborn", "align": "Neutral", "incentive_eligible": "Yes", "incentive_active": "Yes", "incentive_time_remaining": 3600, "incentive_base_progress": 40}
+see character Level 36 dark elf mage
+inview character Level 36
+see character Conditions | Poisoned | Hungry
+see character 1,412
+see character Daily incentive | 40% | Reward
+shot character
+
+# Char.Vitals: the strip
+fixture Char.Vitals
+see strip 60 / 60
+do assert(StickMUD.strip.face.css:find("dark-elf-female.png", 1, true), "not a dark elf woman")
+gmcp Char.Vitals {"hp": 45, "maxhp": 60, "sp": 30, "maxsp": 60, "fp": 60, "maxfp": 60, "nl": 1202, "enemy": "Wraith", "enemyhealth": "0"}
+see strip Wraith
+do assert(StickMUD.strip.enemy.windowList.sm_strip_enemy_track.hidden, "a bar for an enemy whose health nobody knows")
+gmcp Char.Vitals {"hp": 45, "maxhp": 60, "sp": 30, "maxsp": 60, "fp": 60, "maxfp": 60, "nl": 1202, "enemy": "Wraith", "enemyhealth": "in bad shape"}
+see strip in bad shape
+do assert(not StickMUD.strip.enemy.windowList.sm_strip_enemy_track.hidden, "no bar for a known enemy")
+
+# Char.Abilities, Cooldowns, Defenses, Afflictions, Buffs, Resistances: Effects and the strip
+fixture Char.Abilities.Add
+see effects Abilities | Ironmind
+see strip ironmind
+fixture Char.Abilities.Update
+see effects Ironmind (ends soon)
+fixture Char.Defenses.List
+fixture Char.Defenses.Add
+do assert(#StickMUD.state.effects == 1, "the defense and the ability have one id and should be one effect")
+fixture Char.Abilities.Remove
+see effects Defenses | Ironmind
+fixture Char.Defenses.Remove
+unseen effects Ironmind
+fixture Char.Cooldowns.Add
+see effects Cooldowns | Crystalshaping
+inview effects Crystalshaping
+see strip crystalshaping
+fixture Char.Afflictions.List
+fixture Char.Afflictions.Add
+see effects Deaf A priest's elixir of hearing cures it.
+see strip deaf
+fixture Char.Afflictions.Remove
+unseen effects Deaf
+see strip kistrike
+fixture Char.Buffs.List
+fixture Char.Buffs.Add
+see effects Buffs | Hasted
+see strip hasted
+fixture Char.Buffs.Remove
+unseen effects Hasted
+fixture Char.Resistances.List
+fixture Char.Resistances.Add
+see effects Cold | above average
+fixture Char.Resistances.Update
+see effects Cold | quite competent
+fixture Char.Resistances.Remove
+unseen effects Fire
+wait 3
+unseen effects Crystalshaping
+unseen strip crystalshaping
+shot effects
+
+# Room.Info, Players, AddPlayer, RemovePlayer: the map's line and Room. This room is on no map
+fixture Room.Info
+see map Tristeza | Not on the map
+see map E | S
+see room Shop
+fixture Room.Players
+see room Copilot
+fixture Room.AddPlayer
+see room Mortaltwo
+fixture Room.RemovePlayer
+unseen room Mortaltwo
+fixture Room.WrongDir
+
+# Char.Items: Bag and Room. The Add is into a container whose contents nobody asked for
+fixture Char.Items.List
+see bag Carried | Tinkly, the fairy of
+fixture Char.Items.Add
+unseen bag A jewelled dagger
+gmcp Char.Items.Add {"location": "inv", "item": {"icon": 0, "attrib": "c", "name": "A leather sack", "id": "14df6ef72f742c740b6488f91c666f0fffdaf78e"}}
+see bag A leather sack
+do return liveRow("bag", "A leather sack")
+inview bag Tinkly
+gmcp Char.Items.List {"location": "14df6ef72f742c740b6488f91c666f0fffdaf78e", "items": []}
+see bag It is empty.
+fixture Char.Items.Add
+see bag A jewelled dagger | Get
+gmcp Char.Items.Add {"location": "inv", "item": {"icon": 0, "attrib": "t", "name": "A jewelled dagger", "id": "450a7b5e34394819853eaeee6fd28f4cd0c28009"}}
+fixture Char.Items.Update
+see bag Wielded | A jewelled dagger
+fixture Char.Items.Remove
+unseen bag Wielded
+see bag 1204
+gmcp Char.Items.List {"location": "room", "items": [{"icon": 0, "attrib": "m", "name": "A pale wraith", "id": "01d79bf46e3ce3d41d3d9a533c6fdb734a684b30"}, {"icon": 0, "attrib": "t", "name": "A torch", "id": "a46e558e34394819853eaeee6fd28f4cd0c28009"}]}
+see room Creatures | A pale wraith
+inview room A pale wraith
+see room Things | A torch
+shot things
+
+# Char.Training, Char.Session, both kinds of help: Skills and Help
+fixture Char.Training.List
+see skills Training | Combat Best: Non-existent
+fixture Char.Session.Training
+see skills This session | Ironmind | +0.37%
+inview skills Combat
+fixture Char.Help.List
+see help Communication
+inview help Communication
+do return liveRow("help", "Communication")
+see help Allow
+fixture Char.Guild.Help.List
+see skills Guild help | Commands
+gmcp Char.Guild.Help.List {"general": ["piano", "bard_ranks"]}
+do return liveRow("skills", "General")
+see skills Piano
+do return liveRow("skills", "Piano")
+see skills Asked for the guild's page about piano.
+fixture Char.Guild.Help.Info
+see skills There is a special piano
+shot page
+click sm_panel_skills_back
+
+# Comm.Channel.List, Players, Text: Chat
+fixture Comm.Channel.List
+fixture Comm.Channel.Players
+do assert(StickMUD.state.members.newbie[1] == "copilot", "who is on a channel is not known")
+do StickMUD.panels.open("settings") StickMUD.panels.defs.settings:pickTab("channels") StickMUD.panels.refresh("settings")
+see settings Auction notices (listen only)
+fixture Comm.Channel.Text
+see chat {CHAT} Mortalone: hello all
+gmcp Comm.Channel.List [{"name": "mage", "caption": "Mage guild channel", "command": "mage"}]
+gmcp Comm.Channel.Text {"channel": "mage", "talker": "mortaltwo", "text": "[Mage] Mortaltwo: a new spell"}
+do assert(#StickMUD.state.chat.guild == 1, "the guild's line is not in the guild's tab")
+see chat a new spell
+shot chat
+
+# Group: Party. Its exp is not shown
+fixture Group
+see party Mortalone | Leader, level 1
+see party Mortaltwo
+inview party Mortalone
+shot party
+
+# Game.Players.List, Info: Players and the card
+fixture Game.Players.List
+see players Mortalone 1 human adventurer
+inview players Mortalone
+do StickMUD.card.open("Mortaltwo")
+fixture Game.Players.Info
+see card Mortaltwo
+see card 58s
+shot card
+do StickMUD.parts.closePopup()
+
+# Game.Events, Char.Events.Session: Events. List says only which events there are
+fixture Game.Events.List
+fixture Game.Events.Active
+see events Running now | Zombie Apocalypse
+inview events Zombie Apocalypse
+see events 1. Mortalone | 12 kills
+gmcp Char.Events.Session [{"rank": 1, "event_name": "Zombie Apocalypse", "event_id": "ZOMBIEAPOC", "total_participants": 1, "kills": 3}]
+see events You: 3 kills, 1st of 1
+fixture Char.Events.Session
+see events You: nothing yet
+fixture Game.Events.Upcoming
+see events Coming up | Solo Hunt
+fixture Game.Events.Start
+see events Enhanced Experienc
+fixture Game.Events.End
+unseen events Zombie Apocalypse
+gmcp Game.Events.Start {"type": 4, "start_time": "now-1", "end_time": "now+900", "name": "Solo Hunt", "id": "SOLOHUNT"}
+fixture Game.Events.Target
+see events Black leather belt
+see events Target in Forest South of Tristeza
+gmcp Game.Events.Active [{"type": 5, "id": "SAILTHEWORLD", "name": "Sail the World", "start_time": "now-60", "end_time": "now+600", "top": {"event_id": "SAILTHEWORLD", "entries": [{"rank": 1, "name": "Orin", "duration": 754, "ship": "Sea Hawk", "course": "Westhorn"}]}}]
+see events 1. Orin Sea Hawk, Westhorn
+see events 12m 34s
+shot events
+
+# Game.Info: Moments
+fixture Game.Info
+see banner You gained a level
+wait 4
+unseen banner You gained a level
+
+# Client.Media: the video in Watch, and what is playing in Sound. The example's own sound is on the internet
+gmcp Client.Media.Play {"name": "bell.wav", "type": "sound", "key": "bell", "volume": 1, "loops": "5", "url": "http://127.0.0.1:4178/files/"}
+see sound Playing: bell
+inview sound Playing: bell
+fixture Client.Media.Stop
+do StickMUD.panels.open("map")
+gmcp Client.Media.Play {"name": "clip5.mp4", "type": "video", "volume": 1, "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
+see watch Now playing
+do assert(not StickMUD.watch.label.hidden and StickMUD.watch.label:get_width() > 250, "the video has no place")
+shot video
+# The game ends it, as a video does not come to its end while the screen is locked
+gmcp Client.Media.Stop {"type": "video", "key": "GUI.GameVideoLabel"}
+wait 1
+do return mediaLog()
+do assert(not StickMUD.panels.isVisible("watch") and StickMUD.panels.isVisible("map"), "the map did not come back")
+see support Support on Patreon
+inview support Support on Patreon
+do StickMUD.panels.open("settings") StickMUD.panels.defs.settings:pickTab("layout") StickMUD.panels.refresh("settings")
+see settings Column width
+inview settings Column width
+
+# Core.Goodbye: everything goes but the chat, which stays until another character signs in
+fixture Core.Goodbye
+see strip Not connected
+see character Who you are shows here.
+see chat a new spell
+nowhere dagger
+nowhere Zombie
+lua check.lua

@@ -1,0 +1,17 @@
+# The connection drops while a video plays. Needs the files of video.txt.
+do uninstallPackage("generic_mapper")
+lua events.lua
+gmcp Room.Info {"num": 111, "name": "Myth Street", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+gmcp Client.Media.Play {"name": "clip20.mp4", "type": "video", "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
+wait 2
+do dropped = tempTimer(3, function() reconnect() end)
+drop
+wait 1
+shot dropped
+back
+wait 2
+do return mediaLog()
+shot back
+wait 17
+do return mediaLog()
+shot end

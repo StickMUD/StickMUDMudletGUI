@@ -3,6 +3,7 @@
 build/
 .output
 .DS_Store
+__pycache__/
 
 # Ignore any file starting with "muddle" in the project root directory
 # This utility file is specific to individual developers and should not be

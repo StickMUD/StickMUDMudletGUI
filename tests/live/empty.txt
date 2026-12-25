@@ -1,0 +1,133 @@
+# What the game sends when there is nothing: every list as "", as it does for an empty one, a room without a number, an
+# enemy whose health nobody knows. First at the sign-in, then after all of them were full. For 1440x900 and 1280x720.
+do StickMUD.layout.setMode("full")
+fixture Char.Name
+fixture Char.StatusVars
+fixture Char.Status
+fixture Char.Stats
+fixture Char.MaxStats
+fixture Char.Vitals
+
+gmcp Char.Training.List ""
+gmcp Char.Session.Training ""
+gmcp Char.Help.List ""
+gmcp Char.Guild.Help.List ""
+gmcp Char.Abilities.Add ""
+gmcp Char.Cooldowns.Add ""
+gmcp Char.Resistances.List ""
+gmcp Char.Defenses.List ""
+gmcp Char.Afflictions.List ""
+gmcp Char.Buffs.List ""
+gmcp Room.Info {"exits": "", "environment": "", "map": "", "coords": "", "details": "", "name": "A clearing", "num": "", "area": ""}
+gmcp Room.Players ""
+gmcp Char.Items.List {"location": "inv", "items": ""}
+gmcp Char.Items.List {"location": "room", "items": ""}
+gmcp Comm.Channel.List ""
+gmcp Comm.Channel.Players ""
+gmcp Group ""
+gmcp Game.Players.List ""
+gmcp Game.Events.List ""
+gmcp Game.Events.Active ""
+gmcp Game.Events.Upcoming ""
+gmcp Char.Events.Session ""
+
+see strip 60 / 60
+see map A clearing | Not on the map
+see room You see nobody else here.
+see room You see nothing here.
+see bag You carry nothing.
+see chat Nobody has said anything yet.
+see character Copilot
+unseen character Conditions
+unseen character Daily incentive
+see effects No effects right now.
+see skills No gains yet this session.
+see players Nobody is signed in.
+see party You are not in a party.
+see events No events right now.
+see help Help topics arrive when you sign in.
+do StickMUD.panels.open("settings") StickMUD.panels.defs.settings:pickTab("channels") StickMUD.panels.refresh("settings")
+see settings Your channels arrive when you sign in.
+tidy strip
+tidy effects
+tidy skills
+tidy players
+tidy party
+tidy events
+tidy help
+tidy character
+tidy settings
+shot nothing
+
+# An enemy of unknown health: a name, no bar and no words
+gmcp Char.Vitals {"hp": 45, "maxhp": 60, "sp": 30, "maxsp": 60, "fp": 60, "maxfp": 60, "nl": 1202, "enemy": "Wraith", "enemyhealth": "0"}
+see strip Wraith
+do local parts = StickMUD.strip.enemy.windowList assert(parts.sm_strip_enemy_track.hidden and parts.sm_strip_enemy_fill.hidden, "a bar") return parts.sm_strip_enemy_value.html
+gmcp Char.Vitals {"hp": 45, "maxhp": 60, "sp": 30, "maxsp": 60, "fp": 60, "maxfp": 60, "nl": 1202, "enemy": "Wraith", "enemyhealth": "glowing oddly"}
+see strip glowing oddly
+do assert(StickMUD.strip.enemy.windowList.sm_strip_enemy_track.hidden, "a bar for words nobody knows")
+gmcp Char.Vitals {"hp": 45, "maxhp": 60, "sp": 30, "maxsp": 60, "fp": 60, "maxfp": 60, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+unseen strip Wraith
+
+# All full, then all empty again
+fixture Char.Training.List
+fixture Char.Session.Training
+fixture Char.Help.List
+fixture Char.Guild.Help.List
+fixture Char.Abilities.Add
+fixture Char.Resistances.List
+fixture Char.Defenses.List
+fixture Char.Afflictions.List
+fixture Char.Buffs.List
+fixture Room.Info
+fixture Room.Players
+fixture carried50 Char.Items.List
+fixture room50 Char.Items.List
+fixture Comm.Channel.List
+fixture Group
+fixture players60 Game.Players.List
+fixture Game.Events.Active
+fixture Game.Events.Upcoming
+see skills Psionic
+see help Communication
+see effects Kistrike
+see bag A small torch
+see party Mortaltwo
+see events Zombie Apocalypse
+see players Jorthas 281 gnome thief
+gmcp Char.Training.List ""
+gmcp Char.Session.Training ""
+gmcp Char.Help.List ""
+gmcp Char.Guild.Help.List ""
+gmcp Char.Abilities.Add {}
+gmcp Char.Cooldowns.Add {}
+gmcp Char.Resistances.List ""
+gmcp Char.Defenses.List ""
+gmcp Char.Afflictions.List ""
+gmcp Char.Buffs.List ""
+gmcp Room.Info {"exits": "", "environment": "", "map": "", "coords": "", "details": "", "name": "A clearing", "num": "", "area": ""}
+gmcp Room.Players ""
+gmcp Char.Items.List {"location": "inv", "items": ""}
+gmcp Char.Items.List {"location": "room", "items": ""}
+gmcp Comm.Channel.List ""
+gmcp Group ""
+gmcp Game.Players.List ""
+gmcp Game.Events.Active ""
+gmcp Game.Events.Upcoming ""
+wait 1
+see effects No effects right now.
+see bag You carry nothing.
+see room You see nothing here.
+see party You are not in a party.
+see players Nobody is signed in.
+see events No events right now.
+unseen skills Psionic
+unseen help Communication
+unseen map Tristeza
+nowhere torch
+nowhere Kistrike
+nowhere Zombie
+nowhere Mortaltwo
+nowhere Tristeza
+shot emptied
+lua check.lua

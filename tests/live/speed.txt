@@ -1,0 +1,42 @@
+# How long the scripts take for an update of the vitals in Full (see vitals.lua for what is not in it), and what is done
+# while nothing happens. The limits: 5 ms on average, and nothing drawn but clocks that can be seen. For 1440x900.
+do StickMUD.layout.setMode("full")
+fixture Char.Name
+fixture Char.Status
+fixture Char.Stats
+fixture Char.MaxStats
+fixture Char.Vitals
+fixture Room.Info
+fixture Room.Players
+fixture Game.Players.List
+fixture Comm.Channel.Text
+fixture Char.Training.List
+see character Level 1
+wait 1
+lua vitals.lua
+wait 3
+do local made = assert(liveVitals(), "not done") liveFirstVitals = made return made
+
+# The same with 60 players, 20 effects and 50 things
+fixture players60 Game.Players.List
+fixture effects20 Char.Abilities.Add
+fixture carried50 Char.Items.List
+fixture room50 Char.Items.List
+wait 1
+lua vitals.lua
+wait 3
+do local made = assert(liveVitals(), "not done") liveSecondVitals = made return made
+do assert(liveFirstVitals.average < 5 and liveSecondVitals.average < 5, "slower than 5 ms")
+
+# Idle with countdowns on the strip and the session's clock in Character
+lua idle.lua
+wait 11
+do return liveIdle()
+
+# Idle with nothing that counts
+gmcp Char.Abilities.Add {}
+do StickMUD.panels.open("skills")
+wait 1
+lua idle.lua
+wait 11
+do local made = liveIdle() assert(next(made.writes) == nil, "something is drawn: " .. yajl.to_string(made.writes)) return made

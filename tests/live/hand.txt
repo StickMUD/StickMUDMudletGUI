@@ -1,0 +1,18 @@
+# A player installs the package from a file, while Mudlet's starter interface is up, and uninstalls it again.
+do uninstallPackage("generic_mapper")
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": ["shop"], "name": "Market square", "num": 22, "area": "City of Eidolon"}
+wait 3
+lua left.lua
+shot starter
+hand
+wait 3
+lua left.lua
+do return StickMUD.settings.get("own")
+shot installed
+do uninstallPackage("StickMUD")
+wait 1
+lua left.lua
+wait 12
+lua left.lua
+shot starteragain

@@ -1,0 +1,207 @@
+[
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Bus"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Theme"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Realms"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Timers"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core State"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Settings"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Match"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Typing"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Layout"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts Basic"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts List"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts Tabs"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts Popup"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts Things"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts Page"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Parts Form"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Sound"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Panels"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Frame Drawer"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Frame Rail"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Frame Strip"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Frame Moments"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Map"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Watch"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Room"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Bag"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Chat"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Character"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Effects"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Skills"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Players"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Card Player"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Party"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Events"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Help"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Sound"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Support"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Settings"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "App Cleanup134"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "App Phone"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "App Main"
+    }
+]

@@ -1,0 +1,282 @@
+StickMUD.theme = StickMUD.theme or { mode = "night", accent = "or" }
+
+local theme = StickMUD.theme
+
+local banners = {
+  fire = { fill = "#b8321c", on = "#ffffff" },
+  water = { fill = "#1e5c9a", on = "#ffffff" },
+  earth = { fill = "#3c6a34", on = "#ffffff" },
+  wind = { fill = "#c5d3dc", on = "#16181c" },
+  spirit = { fill = "#643a93", on = "#ffffff" },
+  ["or"] = { fill = "#c39732", on = "#16181c" },
+}
+
+local modes = {
+  day = {
+    field = "#e7e9e6", raised = "#f2f3f1", sunk = "#d9dcd8", ink = "#191a1d", dim = "#4b4e55", line = "#bcc1bb",
+    focus = "#191a1d", fire_tint = "#a32a16", water_tint = "#1b5590", earth_tint = "#33602b",
+    -- The website's #456579 is 4.48:1 on sunk; this is the first step toward ink that reaches 4.5.
+    wind_tint = "#456478",
+    spirit_tint = "#5e358c", or_tint = "#7a5810",
+  },
+  night = {
+    field = "#14171c", raised = "#1b1f26", sunk = "#0e1014", ink = "#e9e7e0", dim = "#a7aaa8", line = "#363c46",
+    focus = "#e9e7e0", fire_tint = "#f2755f", water_tint = "#73b4f0", earth_tint = "#8fc47d", wind_tint = "#c8d8e2",
+    spirit_tint = "#bb97ec", or_tint = "#dfb250",
+  },
+}
+
+for _, tokens in pairs(modes) do
+  for realm, colors in pairs(banners) do
+    tokens[realm .. "_fill"], tokens[realm .. "_on"] = colors.fill, colors.on
+  end
+  -- Portraits are black ink on paper by day and by night.
+  tokens.paper, tokens.paper_ink = "#e6e4dc", "#191a1d"
+end
+
+-- What Mudlet itself gives the map, as long as the player has not chosen other colors.
+theme.mudletMap = { ground = "#000000", lines = "#c0c0c0" }
+
+local fonts = { text = "StickMUD", display = "Grenze Gotisch", mono = "CommitMono" }
+
+local function unknown(what, name)
+  error(string.format("StickMUD.theme: there is no %s '%s'", what, tostring(name)), 3)
+end
+
+function theme.set(choices)
+  if choices.mode ~= nil and not modes[choices.mode] then
+    unknown("mode", choices.mode)
+  end
+  if choices.accent ~= nil and not banners[choices.accent] then
+    unknown("accent", choices.accent)
+  end
+  local mode, accent = choices.mode or theme.mode, choices.accent or theme.accent
+  if mode ~= theme.mode or accent ~= theme.accent then
+    theme.mode, theme.accent = mode, accent
+    StickMUD.bus.emit("theme")
+  end
+end
+
+-- The color in use now, or that of the named mode.
+function theme.color(token, mode)
+  mode = mode or theme.mode
+  if token == "fill" or token == "on" or token == "tint" then
+    return modes[mode][theme.accent .. "_" .. token]
+  end
+  return modes[mode][token] or unknown("color", token)
+end
+
+local function luminance(red, green, blue)
+  local function linear(value)
+    value = value / 255
+    return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4
+  end
+  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+end
+
+-- The three numbers that Mudlet's own functions take for a color.
+function theme.numbers(hex)
+  local red, green, blue = hex:match("^#(%x%x)(%x%x)(%x%x)$")
+  return tonumber(red, 16), tonumber(green, 16), tonumber(blue, 16)
+end
+
+local function hexLuminance(hex)
+  return luminance(theme.numbers(hex))
+end
+
+function theme.contrast(hexA, hexB)
+  local a, b = hexLuminance(hexA), hexLuminance(hexB)
+  return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
+end
+
+function theme.resolve(setting, bg)
+  if modes[setting] then
+    return setting
+  elseif setting ~= "auto" then
+    unknown("mode", setting)
+  end
+  return bg and luminance(bg[1], bg[2], bg[3]) > 0.4 and "day" or "night"
+end
+
+function theme.font(role)
+  return fonts[role] or unknown("font role", role)
+end
+
+-- Consoles take their text size in points, labels in pixels, and only on macOS that is the same. So this measures: a
+-- letter of the mono font is 0.6 of its size wide.
+local function pixelsInPoint()
+  return calcFontSize(100, fonts.mono) / 60
+end
+
+function theme.points(pixels)
+  return math.max(math.floor(pixels / pixelsInPoint() + 0.5), 1)
+end
+
+function theme.pixels(points)
+  return math.floor(points * pixelsInPoint() + 0.5)
+end
+
+local c = theme.color
+
+local function tooltip()
+  return string.format(
+    'QToolTip{background-color: %s; color: %s; border: 1px solid %s; padding: 4px; font-family: "%s";}',
+    c("raised"), c("ink"), c("ink"), fonts.text)
+end
+
+-- A label's tooltip takes the label's sheet, so each label style names its selector and brings the tooltip's.
+-- A label with a border would else move its text to the right by an indent of its own.
+local function label(background, color, more, role)
+  return string.format(
+    'QLabel{background-color: %s; color: %s; font-family: "%s"; qproperty-indent: 0; %s}',
+    background, color, fonts[role or "text"], more or "border: none;") .. tooltip()
+end
+
+local function hover(sheet, declarations)
+  return sheet .. string.format("QLabel:hover{%s}", declarations)
+end
+
+local function framed(token, sides)
+  return string.format("border: none; border-%s: 1px solid %s;", sides, c(token))
+end
+
+-- A small box with a word in it. The text font has more room below its letters than above, so centered text would
+-- sit too high. A label that sets a padding of its own keeps these 3px at the top.
+local function boxed(background, color, border, weight)
+  return label(background, color, string.format("border: 1px solid %s; padding: 3px 0px 0px 0px;%s", c(border),
+    weight and " font-weight: " .. weight .. ";" or ""))
+end
+
+local function row(background)
+  return label(background, c("ink"), framed("line", "bottom"))
+end
+
+local function picture(background, path, border)
+  return label(background, c("ink"), string.format('%s image: url("%s");', border or "border: none;", path))
+end
+
+local styles = {
+  page = function() return label(c("field"), c("ink")) end,
+  raised = function() return label(c("raised"), c("ink")) end,
+  sunk = function() return label(c("sunk"), c("ink")) end,
+  text = function() return label("transparent", c("ink")) end,
+  dim = function() return label("transparent", c("dim")) end,
+  mono = function() return label("transparent", c("ink"), nil, "mono") end,
+  heading = function() return label("transparent", c("ink"), "border: none; font-weight: 600;", "display") end,
+  -- A name that can be clicked.
+  heading_link = function()
+    return hover(label("transparent", c("ink"), "border: none; font-weight: 600;", "display"),
+      string.format("color: %s;", c("tint")))
+  end,
+  -- Large words on a banner.
+  banner = function() return label("transparent", c("on"), "border: none; font-weight: 600;", "display") end,
+  -- A way out of a room, and one that is not there.
+  way = function()
+    return hover(label("transparent", c("tint"), "border: none; font-weight: bold;", "mono"),
+      string.format("background-color: %s;", c("sunk")))
+  end,
+  way_off = function() return label("transparent", c("dim"), "border: none; font-weight: normal;", "mono") end,
+  block = function(token) return label(c(token), c("ink")) end,
+  icon = function(path) return picture("transparent", path) end,
+  -- The end of a pennant: the picture is what is left of the banner, the background what lies behind it.
+  -- When it is a little wider than its picture, the gap must not be between the two.
+  notch = function(detail)
+    return picture(c(detail.surface), detail.path, "border: none; image-position: left center;")
+  end,
+  -- By day the paper is so close to the page that only a line shows where the tile ends.
+  portrait = function(path)
+    local border = c(theme.mode == "day" and "line" or "paper")
+    return picture(c("paper"), path, string.format("border: 1px solid %s;", border))
+  end,
+  slot = function() return label(c("field"), c("ink"), framed("line", "left")) end,
+  rail = function() return label(c("raised"), c("ink"), framed("line", "left")) end,
+  strip = function() return label(c("raised"), c("ink"), framed("line", "top")) end,
+  popup = function() return label(c("raised"), c("ink"), string.format("border: 1px solid %s;", c("dim"))) end,
+  tab = function()
+    return hover(label("transparent", c("dim"), "border: none; font-weight: normal;"),
+      string.format("color: %s;", c("ink")))
+  end,
+  tab_on = function() return label(c("fill"), c("on"), "border: none; font-weight: bold;") end,
+  tab_line = function()
+    return label("transparent", c("ink"), string.format("border: none; border-bottom: 2px solid %s; font-weight: bold;",
+      c("tint")))
+  end,
+  badge = function() return label(c("fire_fill"), c("fire_on"), "border: none; font-weight: bold;", "mono") end,
+  spot = function()
+    return hover(label("transparent", c("ink")), string.format("background-color: %s;", c("sunk")))
+  end,
+  chip = function() return boxed("transparent", c("ink"), "line") end,
+  button = function()
+    return hover(boxed(c("raised"), c("ink"), "line"), string.format("border-color: %s;", c("ink")))
+  end,
+  button_main = function()
+    return hover(boxed(c("fill"), c("on"), "fill", "bold"), string.format("border-color: %s;", c("on")))
+  end,
+  choice = function()
+    return hover(boxed("transparent", c("ink"), "line", "normal"), string.format("border-color: %s;", c("ink")))
+  end,
+  choice_on = function() return boxed(c("ink"), c("field"), "ink", "bold") end,
+  row = function() return row("transparent") end,
+  row_link = function() return hover(row("transparent"), string.format("background-color: %s;", c("sunk"))) end,
+  tooltip = tooltip,
+  -- For setProfileStyleSheet: only the scroll boxes and consoles whose names are ours, not the player's scroll bars.
+  scroll = function()
+    local box = 'QScrollArea[objectName^="sm_"]'
+    local css = string.format("%s{background: %s; border: none;}", box, c("field"))
+      -- Without this Qt paints what the rows leave free in its own grey.
+      .. string.format("%s > QWidget > QWidget{background: transparent;}", box)
+    for _, owner in ipairs({ box, 'TConsole[objectName^="sm_"]' }) do
+      local bar = owner .. " QScrollBar"
+      css = css
+        .. string.format("%s:vertical{background: %s; width: 12px; margin: 0px; border: none;}", bar, c("sunk"))
+        .. string.format("%s::handle:vertical{background: %s; min-height: 24px; margin: 0px 3px;}", bar, c("dim"))
+        .. string.format("%s::add-line:vertical, %s::sub-line:vertical{height: 0px;}", bar, bar)
+        .. string.format("%s::add-page:vertical, %s::sub-page:vertical{background: none;}", bar, bar)
+    end
+    return css
+  end,
+  -- Also for setProfileStyleSheet: Mudlet's own controls below the map, and what it shows while there is no map.
+  mapper = function(arrow)
+    local font = string.format('font-family: "%s"; font-size: 13px;', fonts.text)
+    local box = string.format("background-color: %s; color: %s; border: 1px solid %s; %s",
+      c("raised"), c("ink"), c("line"), font)
+    local over = string.format("{background-color: %s; border-color: %s;}", c("sunk"), c("ink"))
+    return string.format("dlgMapper QWidget#widget_panel{background-color: %s;}", c("raised"))
+      .. string.format("dlgMapper QLabel{background: transparent; color: %s; border: none; %s}", c("ink"), font)
+      .. string.format("dlgMapper QToolButton, dlgMapper QComboBox{%s}", box)
+      .. string.format("dlgMapper QPushButton{%s padding: 5px 12px;}", box)
+      .. "dlgMapper QComboBox{padding: 1px 6px;} dlgMapper QComboBox::drop-down{border: none; width: 20px;}"
+      .. (arrow and string.format('dlgMapper QComboBox::down-arrow{image: url("%s"); width: 12px; height: 12px;}',
+        arrow) or "")
+      .. string.format("dlgMapper QToolButton:hover, dlgMapper QComboBox:hover, dlgMapper QPushButton:hover%s", over)
+      .. string.format("dlgMapper QAbstractItemView{%s selection-background-color: %s; selection-color: %s;}", box,
+        c("fill"), c("on"))
+      .. string.format("dlgMapper QToolButton#toolButton_togglePanel{border: none; color: %s;}", c("dim"))
+      -- This card has a sheet of its own with the system's color, which wins over ours. So its words take the system's.
+      .. "dlgMapper QFrame#emptyStateOverlay QLabel{color: palette(window-text);}"
+  end,
+  -- No script can give a command line a name for screen readers or a hint while it is empty, but its sheet can.
+  -- Nor can one keep the text in one line. Without its quotes Qt takes NoWrap for a word of its own. The wider border
+  -- takes its pixel from the padding, so the text stays.
+  input = function(detail)
+    local own, typing = "", ""
+    if detail then
+      own = string.format('padding: %dpx 5px 0px 5px; qproperty-placeholderText: "%s"; qproperty-accessibleName: "%s";'
+        .. ' placeholder-text-color: %s; font-size: %dpx; qproperty-lineWrapMode: "NoWrap";'
+        .. " qproperty-horizontalScrollBarPolicy: ScrollBarAlwaysOff;", detail.top, detail.hint, detail.name, c("dim"),
+        detail.size)
+      typing = string.format(" padding: %dpx 4px 0px 4px;", detail.top - 1)
+    end
+    return string.format('QPlainTextEdit{background-color: %s; color: %s; font-family: "%s"; border: 1px solid %s; %s}'
+      .. "QPlainTextEdit:focus{border: 2px solid %s;%s}", c("raised"), c("ink"), fonts.mono, c("dim"), own, c("focus"),
+      typing)
+  end,
+}
+
+-- The detail is a color's token for "block", a picture's path for "icon", "portrait" and "mapper" (the arrow of its
+-- list), and both for "notch": { path =, surface = }. For "input" it is { hint =, name =, size =, top = },
+-- where top is the room above the text.
+function theme.css(kind, detail)
+  local style = styles[kind] or unknown("style", kind)
+  return style(detail)
+end

@@ -1,0 +1,8 @@
+[
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "GUI layout",
+           "regex": "^gui layout(?: (quiet|balanced|full))?$"
+    }
+]

@@ -1,0 +1,13 @@
+# The upgrade from 134 and nothing after it, so that restart.txt can look at the next start. Needs LIVE_HOME.
+do uninstallPackage("generic_mapper")
+gui 134
+wait 2
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": ["shop"], "name": "Market square", "num": 22, "area": "City of Eidolon"}
+do for _ = 1, 4 do increaseFontSize("ChatAllConsole") end
+wait 1
+gui StickMUD
+wait 3
+lua left.lua
+do return saveProfile()
+wait 1

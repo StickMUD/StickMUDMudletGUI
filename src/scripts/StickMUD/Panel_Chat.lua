@@ -1,0 +1,412 @@
+StickMUD.chat = StickMUD.chat or {
+  -- The last line the player saw: of each tab, and under "panel" of the whole panel.
+  marks = {},
+  -- The lines that were on screen, in whatever tab.
+  read = setmetatable({}, { __mode = "k" }),
+}
+
+local chat = StickMUD.chat
+local panels, parts = StickMUD.panels, StickMUD.parts
+local settings, state, theme, typing = StickMUD.settings, StickMUD.state, StickMUD.theme, StickMUD.typing
+
+local edge, top = 12, 8
+-- A console's scroll bar, and the pixel beside it.
+local scrollBar = 16
+-- How many lines are written again at most, how many of them above the place of a player who reads older ones, and
+-- how many rows a console holds before Mudlet lets go of the oldest, and how many it takes then.
+local again, above, mostRows, batch = 200, 60, 2000, 100
+local settleTime = 0.3
+
+local tabs = {
+  { id = "all", title = "All", empty = "Nobody has said anything yet. What people say to you and on your channels shows"
+    .. " here." },
+  { id = "guild", title = "Guild", empty = "What your guild says on its channel shows here." },
+  { id = "clan", title = "Clan", empty = "What your clan says on its channel shows here." },
+  { id = "tells", title = "Tells", empty = "What others tell you, and what you tell them, shows here." },
+  { id = "local", title = "Local", empty = "What people say in the room with you shows here." },
+  { id = "party", title = "Party", empty = "What your party says shows here." },
+}
+
+local tints = {
+  guild = "spirit_tint", clan = "earth_tint", party = "earth_tint", tells = "water_tint", ["local"] = "ink",
+}
+
+local panel = { id = "chat", title = "Chat", icon = "chat", topics = { "chat", "status", "party", "settings" } }
+
+-- ---- The tabs -------------------------------------------------------------------------------------------------
+
+local function exists(id)
+  if id == "guild" then
+    return state.status.guild ~= nil
+  elseif id == "party" then
+    return state.party ~= nil
+  end
+  return state.chat[id] ~= nil
+end
+
+-- The player's choice stays saved while its tab is not there.
+local function frontTab()
+  local chosen = settings.get("chat").tab
+  return exists(chosen) and chosen or "all"
+end
+
+-- How the game begins a line on each channel, up to the talker or what follows.
+local leads = {
+  "^/%*.-%*/", "^[%[{<][^%]}>]*[%]}>]:?", "^@[^ ]-@", "^@%a+%-", "^Ninja >>", "^Ninja <K>", "^Fighter Officer <%+%+>",
+  "^Fighter ==", "^%+<[%a ]+>%+", "^%+%a+%+", "^%*=%a+=%*", "^%(tell%)",
+}
+
+local function leadIn(text)
+  for _, lead in ipairs(leads) do
+    local last = select(2, text:find(lead))
+    if last then
+      return last
+    end
+  end
+  return 0
+end
+
+-- Not every line names its talker apart: the player's emotes, socials and reactions do so in the text, or say "You".
+local function isOwn(line)
+  local who = line.who
+  if not who then
+    local words = line.text:sub(leadIn(line.text) + 1):gsub("^:+[%w_+-]+: ", ""):gsub("^[^A-Za-z]+", "")
+    if words:find("^You ") then
+      return true
+    end
+    who = words:match("^([A-Za-z]+) ") or ""
+  end
+  return who:lower() == state.chatOwner
+end
+
+-- How many lines of others came after the marked one. A line that Tells showed is not new in All.
+local function countNew(tab, mark)
+  local lines, count = state.chat[tab], 0
+  for i = #lines, 1, -1 do
+    if lines[i] == mark then
+      break
+    elseif not isOwn(lines[i]) and not (tab == "all" and chat.read[lines[i]]) then
+      count = count + 1
+    end
+  end
+  return count
+end
+
+function panel:tabs()
+  local list, front = {}, frontTab()
+  for _, tab in ipairs(tabs) do
+    if exists(tab.id) then
+      list[#list + 1] = { id = tab.id, title = tab.title,
+        badge = tab.id ~= front and countNew(tab.id, chat.marks[tab.id]) or nil }
+    end
+  end
+  return list, front
+end
+
+local function choose(key, value)
+  local choices = settings.get("chat")
+  choices[key] = value
+  settings.set("chat", choices)
+end
+
+function panel:pickTab(id)
+  choose("tab", id)
+end
+
+function panel:options()
+  local times = settings.get("chat").times
+  return { { text = times and "Hide times" or "Show times", onClick = function() choose("times", not times) end } }
+end
+
+function panel:news(topic)
+  if topic == "chat" then
+    self.badge = countNew("all", chat.marks.panel)
+    panels.tabs("chat")
+  end
+end
+
+-- ---- A line ---------------------------------------------------------------------------------------------------
+
+-- Where the talker's name is in a line, or nil. The game writes the name after the channel's, but not always: some
+-- talkers are hidden, and then a name in what is said must not give them away.
+local function findName(line)
+  local from = 1
+  while line.who do
+    local first, last = line.text:find(line.who, from, true)
+    if not first or line.tab ~= "party" and line.text:sub(1, first - 1):find("%w: ") then
+      return
+    elseif not (line.who:find("%a$") and line.text:find("^%a", last + 1)) then
+      return first, last
+    end
+    from = last + 1
+  end
+end
+
+-- How much of a line without a name says where it comes from: "{CHAT}", or "Rowena tells you:". An away message stands
+-- in brackets before the colon, and may hold colons and brackets of its own.
+local function leadOf(line)
+  local text, last = line.text, leadIn(line.text)
+  if line.tab == "tells" and last == 0 then
+    if text:find("^You %a+ %a+ %(") then
+      last = select(2, text:find("^You %a+ %a+ %b():")) or select(2, text:find("):", 1, true))
+    else
+      last = text:find(":", 1, true)
+    end
+  end
+  return last or #text
+end
+
+-- What still belongs to the lead after the name, as in "[Newbie Tam]" and "Genin Rina > Ninja >>".
+local closings = { "^[%]}>%+=%*]+", "^ > Ninja >>", "^ <K>", "^ %[Council%]" }
+
+local function closingFrom(text, from)
+  for _, closing in ipairs(closings) do
+    local last = select(2, text:find(closing, from))
+    if last then
+      return last
+    end
+  end
+  return from - 1
+end
+
+local function canReply(line)
+  -- The command mort only calls for help, and takes no words.
+  if not line.command or line.channel == "mort" then
+    return false
+  end
+  for _, channel in ipairs(state.channels) do
+    if channel.name == line.channel then
+      return not channel.caption:find("listen only", 1, true)
+    end
+  end
+  return true
+end
+
+-- Plain text only: nothing in it is read as a color or a link.
+local function say(name, token, text)
+  if text == "" then
+    return
+  end
+  setFgColor(name, theme.numbers(theme.color(token)))
+  -- Mudlet 5.1.2 throws away a text with this in it and prints its own examples in the game window.
+  local trap = text:find("!osc8-docs", 1, true)
+  if trap then
+    echo(name, text:sub(1, trap))
+    say(name, token, text:sub(trap + 1))
+  else
+    echo(name, text)
+  end
+end
+
+local function link(name, token, text, hint, onClick)
+  setFgColor(name, theme.numbers(theme.color(token)))
+  echoLink(name, text, onClick, hint, true)
+end
+
+-- Writes a line, and notes how many rows it fills.
+local function write(console, line, times)
+  local name, text, before = console.name, line.text, getLineCount(console.name)
+  local tint = tints[line.tab] or "or_tint"
+  if times then
+    say(name, "dim", os.date("%H:%M ", line.time))
+  end
+  local first, last = findName(line)
+  if first then
+    say(name, tint, text:sub(1, first - 1))
+    setBold(name, true)
+    link(name, "ink", line.who, "About " .. line.who, function() StickMUD.card.open(line.who) end)
+    setBold(name, false)
+    local closed = closingFrom(text, last + 1)
+    say(name, tint, text:sub(last + 1, closed))
+    last = closed
+  else
+    last = leadOf(line)
+    say(name, tint, text:sub(1, last))
+  end
+  say(name, "ink", text:sub(last + 1))
+  if canReply(line) then
+    echo(name, "  ")
+    link(name, "dim", "reply", "Reply on " .. line.channel, function() typing.lead(line.command) end)
+  end
+  echo(name, "\n")
+  -- When the console is full Mudlet takes away the oldest rows, a batch at a time.
+  console.rows[line] = (getLineCount(name) - before - 1) % batch + 1
+end
+
+-- ---- The consoles ---------------------------------------------------------------------------------------------
+
+-- Which line is the lowest in view, when the player has scrolled up to read. nil at the end.
+local function placeIn(console, lines, last)
+  local row, bottom = getLineCount(console.name), getScroll(console.name)
+  if bottom >= row then
+    return
+  end
+  for i = last, 1, -1 do
+    row = row - (console.rows[lines[i]] or 0)
+    if row < bottom then
+      return i
+    end
+  end
+  return 1
+end
+
+-- Clearing a console takes the player to its end, so the place has to be found again.
+local function returnTo(console, lines, place)
+  local row = getLineCount(console.name)
+  for i = place + 1, #lines do
+    row = row - console.rows[lines[i]]
+  end
+  scrollTo(console.name, math.max(row, 0))
+end
+
+local function writeAll(console, lines, last, times)
+  local place = last and placeIn(console, lines, last)
+  local field = { theme.numbers(theme.color("field")) }
+  clearWindow(console.name)
+  setBackgroundColor(console.name, unpack(field))
+  setBgColor(console.name, unpack(field))
+  local first = #lines - again + 1
+  if place then
+    first = math.min(first, place - above)
+  end
+  for i = math.max(first, 1), #lines do
+    write(console, lines[i], times)
+  end
+  if place then
+    returnTo(console, lines, place)
+  end
+end
+
+local function indexOf(lines, line)
+  for i = #lines, 1, -1 do
+    if lines[i] == line then
+      return i
+    end
+  end
+end
+
+local function make(self, tab)
+  local console = Geyser.MiniConsole:new({ name = "sm_chat_" .. tab, x = edge, y = top, width = 10, height = 10,
+    fontSize = theme.points(self.textSize), scrollBar = true }, self.box)
+  console:setFont(theme.font("mono"))
+  setConsoleBufferSize(console.name, mostRows, batch)
+  setWindowWrapHangingIndent(console.name, 2)
+  console.rows = setmetatable({}, { __mode = "k" })
+  self.consoles[tab] = console
+  parts.styleProfile()
+  parts.raisePopup()
+  return console
+end
+
+-- Mudlet wraps only new text, so a new width or size means writing all again. That waits until a drag has ended.
+local function settle(self, shape)
+  if self.waiting == shape then
+    return
+  end
+  chat.stop()
+  self.waiting = shape
+  chat.timer = tempTimer(settleTime, function()
+    chat.timer = nil
+    self.waiting, self.settled = nil, true
+    panels.refresh("chat")
+  end)
+end
+
+-- Mudlet shows a bar as high as the console while all rows fit. The wrap always leaves room for it.
+local function showBar(console)
+  local high = select(2, calcFontSize(console.name))
+  -- It counts the empty row after the last line too.
+  local needed = getLineCount(console.name) + 1 > math.floor(console:get_height() / high)
+  if needed ~= console.scrollBar then
+    if needed then
+      console:enableScrollBar()
+    else
+      console:disableScrollBar()
+    end
+  end
+end
+
+-- Brings a tab's console up to date with its lines.
+local function update(self, tab, lines)
+  local console = self.consoles[tab] or make(self, tab)
+  local size = theme.points(self.textSize)
+  parts.place(console, edge, top, self.w - edge, self.h - top)
+  if console.size ~= size then
+    console.size = size
+    console:setFontSize(size)
+  end
+  local columns = math.max(math.floor((self.w - edge - scrollBar) / calcFontSize(console.name)), 1)
+  if columns ~= console.columns then
+    console.columns = columns
+    setWindowWrap(console.name, columns)
+  end
+
+  local times = settings.get("chat").times
+  local look, shape = theme.mode .. tostring(times), columns .. " " .. size
+  local last = indexOf(lines, console.last)
+  local fits = console.shape == shape
+  if not last or #lines - last > again or console.look ~= look
+    or not fits and (self.settled or tab ~= self.front) then
+    writeAll(console, lines, last, times)
+    console.look, console.shape = look, shape
+  else
+    if not fits then
+      settle(self, shape)
+    end
+    for i = last + 1, #lines do
+      write(console, lines[i], times)
+    end
+  end
+  console.last = lines[#lines]
+  showBar(console)
+end
+
+-- What is in front now has been seen.
+local function markRead(tab, lines)
+  for i = #lines, 1, -1 do
+    if chat.read[lines[i]] then
+      break
+    end
+    chat.read[lines[i]] = true
+  end
+  chat.marks[tab], chat.marks.panel = lines[#lines], state.chat.all[#state.chat.all]
+end
+
+-- ---- The panel ------------------------------------------------------------------------------------------------
+
+function panel:build(box)
+  self.consoles, self.front, self.waiting, self.settled = {}, nil, nil, nil
+  self.empty = parts.label(box, "empty", { edge, top, 10, 10 }, "dim")
+end
+
+function panel:draw()
+  local tab = frontTab()
+  local lines = state.chat[tab]
+  if #lines > 0 then
+    update(self, tab, lines)
+  end
+  for id, console in pairs(self.consoles) do
+    parts.shown(console, id == tab and #lines > 0)
+  end
+  parts.shown(self.empty, #lines == 0)
+  for _, one in ipairs(tabs) do
+    if one.id == tab and #lines == 0 then
+      local words, count = parts.wrap(one.empty, self.w - 2 * edge, self.textSize)
+      parts.place(self.empty, edge, top, self.w - 2 * edge, math.ceil(count * self.textSize * 1.6))
+      parts.write(self.empty, words, self.textSize)
+    end
+  end
+  self.front, self.settled = tab, nil
+  markRead(tab, lines)
+  self.badge = nil
+  panels.tabs("chat")
+end
+
+function chat.stop()
+  if chat.timer then
+    killTimer(chat.timer)
+    chat.timer = nil
+  end
+end
+
+panels.register(panel)

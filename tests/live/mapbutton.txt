@@ -1,0 +1,39 @@
+# The Map button on Mudlet's toolbar while the GUI runs. For 1440x900, where the button is at 602 54, with
+# LIVE_INI="toolBarVisibility=2" and the files of map.txt.
+do uninstallPackage("generic_mapper")
+do return installPackage("http://127.0.0.1:4178/files/mudlet-mapper.xml")
+wait 1
+lua rooms.lua
+gmcp Room.Info {"num": 112, "name": "Myth Street 112", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+wait 1
+do return { getConfig("mapperButton") }
+press 602 54
+wait 1
+gmcp Room.Info {"num": 113, "name": "Myth Street 113", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+wait 1
+shot pressed
+do StickMUD.panels.show("room"); return { StickMUD.panels.front("sideTop") }
+wait 1
+press 602 54
+wait 1
+do return { StickMUD.panels.front("sideTop") }
+gmcp Room.Info {"num": 114, "name": "Myth Street 114", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+wait 1
+shot front
+do StickMUD.app.setMode("quiet")
+wait 1
+press 602 54
+wait 1
+gmcp Room.Info {"num": 103, "name": "Myth Street 103", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+wait 1
+shot quiet
+do StickMUD.app.setMode("balanced"); StickMUD.panels.hide("map")
+wait 1
+press 602 54
+wait 1
+gmcp Room.Info {"num": 104, "name": "Myth Street 104", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+wait 1
+shot hidden
+do StickMUD.panels.show("map"); StickMUD.app.stop(); return { getConfig("mapperButton") }
+wait 1
+shot stopped

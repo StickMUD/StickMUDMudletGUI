@@ -1,0 +1,40 @@
+# Character: nothing known, a mage, a lowered stat, conditions, the incentive, everything damaged, long words, large text, a new hobbit, all the experience for a level that the vitals do not know of yet. For 1440x900 and 1000x700.
+text The obvious exits are north, east, south, west.
+do StickMUD.layout.setMode("full")
+do if not StickMUD.panels.isVisible("character") then StickMUD.panels.open("character") end
+wait 1
+shot unknown
+lua labels.lua
+gmcp Char.Name {"name": "Rowena", "fullname": "Rowena"}
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "elf", "gender": "female", "level": 88, "class": "mage", "title": "the Weaver of Storms", "align": "Good", "xp": 6199852045, "nl": 205000000, "qp": 412, "gold": 1204, "bank": 35000, "session_rooms": 124, "session_login": "Thu Dec 24 10:00:00 2026", "amulet": "No", "armour": "Yes", "belt": "Yes", "boots": "Damaged", "bracers": "Yes", "cloak": "Yes", "girdle": "Yes", "gloves": "Yes", "helmet": "Yes", "leggings": "Yes", "mask": "No", "necklace": "Yes", "ring": "Yes", "ring2": "No", "shield": "Yes", "shoulders": "Yes", "dead": "No", "brave": "No", "drunk": "No", "hunger": "No", "thirst": "No", "disguise": "No", "sit": "No", "rest": "No", "frog": "No", "invis": "No", "hallucinating": "No", "poisoned": "No", "confused": "No", "draincon": "No", "drainint": "No", "draindex": "No", "drainstr": "No", "incentive_eligible": "No"}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 205000000, "enemy": "None", "enemyhealth": "0"}
+gmcp Char.Stats {"con": 18, "int": 21, "dex": 15, "str": 12}
+gmcp Char.MaxStats {"maxcon": 18, "maxint": 21, "maxdex": 15, "maxstr": 12}
+gmcp Game.Players.Info {"name": "rowena", "race": "elf", "guild": "mage", "level": 88, "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "alignment": "Good", "age": "41d", "clan": "ember", "clan_name": "The Ember Court", "clan_leader": 1, "kingdom": "Tristeza", "noble_title": "Baroness"}
+wait 1
+shot mage
+lua labels.lua
+gmcp Char.Stats {"con": 14, "int": 23, "dex": 15, "str": 12}
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "elf", "gender": "female", "level": 88, "class": "mage", "title": "the Weaver of Storms", "align": "Good", "xp": 6199852045, "nl": 205000000, "qp": 412, "gold": 1204, "bank": 35000, "session_rooms": 124, "session_login": "Thu Dec 24 10:00:00 2026", "amulet": "No", "armour": "Yes", "belt": "Yes", "boots": "Damaged", "bracers": "Yes", "cloak": "Yes", "girdle": "Yes", "gloves": "Yes", "helmet": "Yes", "leggings": "Yes", "mask": "No", "necklace": "Yes", "ring": "Yes", "ring2": "No", "shield": "Yes", "shoulders": "Yes", "dead": "No", "brave": "No", "drunk": "No", "hunger": "Yes", "thirst": "No", "disguise": "No", "sit": "No", "rest": "No", "frog": "No", "invis": "No", "hallucinating": "No", "poisoned": "Yes", "confused": "No", "draincon": "Yes", "drainint": "No", "draindex": "No", "drainstr": "No", "incentive_eligible": "Yes", "incentive_active": "Yes", "incentive_time_remaining": 51000, "incentive_base_progress": 100, "incentive_base_complete": "Yes", "incentive_m1_progress": 40, "incentive_m1_complete": "No", "incentive_m2_progress": 13, "incentive_m2_complete": "No", "incentive_m3_progress": 6, "incentive_m3_complete": "No", "incentive_next_milestone": 1, "incentive_all_complete": "No"}
+wait 1
+shot troubled
+lua labels.lua
+do for _, id in ipairs({ "slot_boots", "quests", "session" }) do liveClick("sm_panel_character_page_" .. id) end
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "deep gnome", "gender": "female", "level": 88, "class": "necromancer", "title": "the Unreasonably Long Winded Keeper of the Seven Forgotten Libraries of the North & <b>South</b>", "align": "Good", "xp": 6199852045, "nl": 205000000, "qp": 412, "gold": 1204, "bank": 35000, "session_rooms": 124, "session_login": "Thu Dec 24 10:00:00 2026", "amulet": "Damaged", "armour": "Damaged", "belt": "Damaged", "boots": "Damaged", "bracers": "Damaged", "cloak": "Damaged", "girdle": "Damaged", "gloves": "Damaged", "helmet": "Damaged", "leggings": "Damaged", "mask": "Damaged", "necklace": "Damaged", "ring": "Damaged", "ring2": "Damaged", "shield": "Damaged", "shoulders": "Damaged", "dead": "Yes", "brave": "Yes", "drunk": "Yes", "hunger": "Yes", "thirst": "Yes", "disguise": "Yes", "sit": "Yes", "rest": "Yes", "frog": "Yes", "invis": "Yes", "hallucinating": "Yes", "poisoned": "Yes", "confused": "Yes", "draincon": "Yes", "drainint": "Yes", "draindex": "Yes", "drainstr": "Yes", "incentive_eligible": "Yes", "incentive_active": "Yes", "incentive_time_remaining": 51000, "incentive_base_progress": 100, "incentive_base_complete": "Yes", "incentive_m1_progress": 40, "incentive_m1_complete": "No", "incentive_m2_progress": 13, "incentive_m2_complete": "No", "incentive_m3_progress": 6, "incentive_m3_complete": "No", "incentive_next_milestone": 1, "incentive_all_complete": "No"}
+wait 1
+shot everything
+lua labels.lua
+do StickMUD.settings.set("textSize", { character = 20 })
+wait 1
+shot large
+lua labels.lua
+do StickMUD.settings.set("textSize", {})
+gmcp Char.Status {"name": "Tam", "fullname": "Tam", "race": "hobbit", "gender": "male", "level": 3, "class": "Adventurer", "title": "the Beginner", "align": "Good", "xp": 3600, "nl": 389, "qp": 0, "gold": 1204, "bank": 35000, "session_rooms": 124, "session_login": "Thu Dec 24 10:00:00 2026", "amulet": "No", "armour": "No", "belt": "No", "boots": "No", "bracers": "No", "cloak": "No", "girdle": "No", "gloves": "No", "helmet": "No", "leggings": "No", "mask": "No", "necklace": "No", "ring": "No", "ring2": "No", "shield": "No", "shoulders": "No", "dead": "No", "brave": "No", "drunk": "No", "hunger": "No", "thirst": "No", "disguise": "No", "sit": "No", "rest": "No", "frog": "No", "invis": "No", "hallucinating": "No", "poisoned": "No", "confused": "No", "draincon": "No", "drainint": "No", "draindex": "No", "drainstr": "No", "incentive_eligible": "No"}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 389, "enemy": "None", "enemyhealth": "0"}
+wait 1
+shot beginner
+lua labels.lua
+gmcp Char.Status {"name": "Tam", "fullname": "Tam", "race": "hobbit", "gender": "male", "level": 29, "class": "Adventurer", "title": "the Beginner", "align": "Good", "xp": 26000000, "nl": 0, "qp": 0, "gold": 1204, "bank": 35000, "session_rooms": 124, "session_login": "Thu Dec 24 10:00:00 2026", "amulet": "No", "armour": "No", "belt": "No", "boots": "No", "bracers": "No", "cloak": "No", "girdle": "No", "gloves": "No", "helmet": "No", "leggings": "No", "mask": "No", "necklace": "No", "ring": "No", "ring2": "No", "shield": "No", "shoulders": "No", "dead": "No", "brave": "No", "drunk": "No", "hunger": "No", "thirst": "No", "disguise": "No", "sit": "No", "rest": "No", "frog": "No", "invis": "No", "hallucinating": "No", "poisoned": "No", "confused": "No", "draincon": "No", "drainint": "No", "draindex": "No", "drainstr": "No", "incentive_eligible": "No"}
+wait 1
+shot enough
+lua labels.lua

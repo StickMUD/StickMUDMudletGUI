@@ -13,6 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@v3.3.0
 
+      - name: Install Lua 5.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes lua5.1
+
+      # A failed test ends the job here, before anything is built or released.
+      - name: Run the tests
+        run: lua5.1 tests/run.lua
+
       - name: JSON to variables
         # see https://github.com/antifree/json-to-variables
         # You may pin to the exact commit or the version.
@@ -39,14 +48,45 @@ jobs:
         uses: demonnic/build-with-muddler@v1.4
         with:
           # Version of muddler to use
-          muddlerVersion: LATEST # optional, default is LATEST
+          muddlerVersion: '1.1.0' # optional, default is LATEST
           # What directory to run muddler in.
           #workingDir: # optional, default is ${{ github.workspace }}
 
+      # muddler 1.1.0 cannot write "mobile" to config.lua, and without it a phone hides the whole interface.
+      - name: Complete and check the package
+        # The muddler action runs as root, so build/ is not ours to write in yet.
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" build
+          python3 tools/check_package.py --add-mobile "build/${{ env.mfile_package }}.mpackage"
+
+      # One version is one package for good. A release whose upload failed holds none yet, and still gets it.
+      - name: Look for this version among the releases
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ env.mfile_package }}.mpackage
+          VERSION: ${{ env.mfile_version }}
+        run: |
+          if ! names=$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq '.assets[] | select(.state == "uploaded") | .name' 2> problem.txt); then
+            cat problem.txt
+            grep -q "release not found" problem.txt
+          fi
+          if grep -Fxq "$PACKAGE" <<< "$names"; then
+            echo "::warning::Version $VERSION is released already, so nothing was published. Raise the version in mfile."
+            echo "done=yes" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: ncipollo/release-action@v1
         # see https://github.com/marketplace/actions/create-release
+        if: steps.release.outputs.done != 'yes'
         with:
-          artifacts: "build/${{env.mfile_package}}.mpackage,version.txt"
+          # They are uploaded in this order up to the first error, so where the package is, version.txt is too.
+          artifacts: "version.txt,build/${{env.mfile_package}}.mpackage"
+          artifactErrorsFailBuild: true
           allowUpdates: true
-          bodyFile: "./README.md"
+          body: |
+            Version ${{ env.mfile_version }} of the StickMUD GUI: panels, gauges, a map and chat tabs for playing [StickMUD](https://www.stickmud.com) in [Mudlet](https://www.mudlet.org).
+
+            When you connect to StickMUD, Mudlet installs the GUI and keeps it up to date. [Installing it](https://github.com/${{ github.repository }}#installing-it) says what to do when nothing happens, and how to install `${{ env.mfile_package }}.mpackage` by hand.
           tag: ${{ env.mfile_version }}

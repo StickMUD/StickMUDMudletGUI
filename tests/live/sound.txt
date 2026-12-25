@@ -1,0 +1,32 @@
+# Sound and Support: not signed in, every row, presses and what they send, something playing, large text, narrow. For 1440x900 and 1000x700.
+do StickMUD.panels.open("sound")
+wait 1
+shot none
+lua labels.lua
+text The obvious exits are north, east, south, west.
+gmcp Char.Name {"name": "Rowena", "fullname": "Rowena"}
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "elf", "gender": "female", "level": 60, "class": "mage", "align": "Good", "xp": 900000000, "nl": 2050000}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 2050000, "enemy": "None", "enemyhealth": "0"}
+wait 1
+shot rows
+lua labels.lua
+click sm_panel_sound_form_page_combat_mute
+click sm_panel_sound_form_page_status_unmute
+click sm_panel_sound_form_page_off
+click sm_panel_sound_form_page_ambience_on
+do raiseEvent("sysMediaStarted", "ambience/forest.mp3", "/x/forest.mp3", "music", "a", "")
+wait 1
+shot pressed
+lua labels.lua
+do StickMUD.settings.set("textSize", { sound = 20, support = 20 }); StickMUD.settings.set("width", "narrow")
+wait 1
+shot large
+lua labels.lua
+do StickMUD.panels.open("support")
+wait 1
+shot supportlarge
+lua labels.lua
+do StickMUD.settings.set("textSize", {}); StickMUD.settings.set("width", "normal")
+wait 1
+shot support
+lua labels.lua

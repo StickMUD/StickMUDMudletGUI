@@ -1,0 +1,22 @@
+# A video that is on screen while its place goes and comes back. Needs the files of video.txt.
+do uninstallPackage("generic_mapper")
+lua rooms.lua
+lua events.lua
+gmcp Room.Info {"num": 111, "name": "Myth Street", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+do StickMUD.panels.show("room")
+gmcp Client.Media.Play {"name": "clip20.mp4", "type": "video", "loops": "1", "key": "GUI.GameVideoLabel", "url": "http://127.0.0.1:4178/files/", "stream": "true"}
+wait 2
+click sm_sideTop_menu
+wait 1
+shot menu
+do StickMUD.parts.closePopup(); StickMUD.app.setMode("quiet")
+wait 1
+shot quiet
+do StickMUD.app.setMode("balanced"); StickMUD.panels.move("watch", "sideBottom")
+wait 1
+shot moved
+do return { StickMUD.settings.get("front"), mediaLog() }
+click sm_sideBottom_menu
+wait 14
+shot end
+do return { StickMUD.settings.get("front"), mediaLog() }
