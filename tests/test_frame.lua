@@ -1699,6 +1699,17 @@ t.test("a row that loses its note under the same key keeps nothing of it for the
   t.eq(m.widget("sm_box_list_row1_text").text, text)
 end)
 
+t.test("a row that loses its note under the same key shows neither tag nor heart", function()
+  for _, after in ipairs({ { text = "Players", heading = true }, { html = "<b>Players</b>", note = "Hi" } }) do
+    local m = t.mudlet{ width = 1440, height = 900 }
+    local list = listOf(m, { rowHeight = 30 })
+    list.set({ { key = "a", text = "Rowena", note = "Hi", tag = "LAN", heart = true } })
+    t.eq({ m.widget("sm_box_list_row1_tag").visible, m.widget("sm_box_list_row1_heart").visible }, { true, true })
+    list.set({ t.copy(after, { key = "a" }) })
+    t.eq({ m.widget("sm_box_list_row1_tag").visible, m.widget("sm_box_list_row1_heart").visible }, { false, false })
+  end
+end)
+
 t.test("a row whose heart or button has the mouse is pointed at until the mouse leaves", function()
   local function click() end
   local action = { { text = "Go", onClick = click } }

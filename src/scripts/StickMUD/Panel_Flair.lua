@@ -143,14 +143,16 @@ local function settle(self)
     sent.words = nil
   end
   if flair ~= self.seen then
-    if worn ~= self.base and (words == self.base or words == sent.words) then
+    -- With an answer to words still to come, the old words are ones the player went back to.
+    if worn ~= self.base and (words == self.base and not sent.wrote or words == sent.words) then
       self.text = worn
     end
     -- Words are sent first, so the first answer is the one to them.
-    self.seen, self.base, sent.words = flair, worn, nil
+    self.seen, self.base, sent.words, sent.wrote = flair, worn, nil, nil
   end
   for part, value in pairs(self.picks) do
-    if value == flair.choices[part] or not need(part, value) then
+    local goneBack = sent[part] and sent[part] ~= value
+    if value == flair.choices[part] and not goneBack or not need(part, value) then
       self.picks[part], sent[part] = nil, nil
     end
   end
@@ -328,6 +330,7 @@ local function wear()
       end
       panel.sent = panel.sent or {}
       panel.sent[part], panel.sent.at = value, timers.now()
+      panel.sent.wrote = panel.sent.wrote or part == "words"
     end
   end
   panels.refresh("flair")

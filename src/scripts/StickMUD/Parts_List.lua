@@ -272,6 +272,11 @@ function parts.list(parent, options)
     for name, part in pairs(row.parts) do
       parts.shown(part, item[name] ~= nil and item[name] ~= "")
     end
+    if item.html or not item.note then
+      for _, sign in pairs(row.signs) do
+        parts.shown(sign, false)
+      end
+    end
 
     local value = item.right ~= "" and item.right or nil
     local right = w - inset

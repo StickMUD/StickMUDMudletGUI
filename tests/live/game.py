@@ -365,7 +365,7 @@ class Game:
             subprocess.run(["swift", str(HERE / "press.swift"), self.pid(), *rest.split()], check=True)
         elif word == "point":
             panel, part, words = rest.split(" ", 2)
-            place = self.ask(f"return liveMiddle({json.dumps(panel)}, {json.dumps(part)}, {json.dumps(words)})")
+            place = self.ask(f"return liveMiddle({json.dumps(panel)}, {json.dumps(part)}, {json.dumps(words, ensure_ascii=False)})")
             there = map(str, [*(self.pointed or place), *place])
             subprocess.run(["swift", str(HERE / "press.swift"), self.pid(), *there], check=True)
             self.pointed = place

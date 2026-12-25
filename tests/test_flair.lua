@@ -74,7 +74,7 @@ end
 local function commands(m)
   local made = {}
   for _, one in ipairs(sent(m)) do
-    made[#made + 1] = one:match("^\\(.*)$")
+    made[#made + 1] = one:match("^\\(.*)$") or error("sent without the backslash: " .. one)
   end
   return made
 end
@@ -627,6 +627,26 @@ t.test("a second click before the game answers sends nothing again", function()
   tell(m, { tier = 1, shown = 1, words = "Hello" }, { card = "wind", name = "gold" })
   pick(m, "card", "gold")
   t.eq(finish(m), free, "what was answered can be sent once more")
+end)
+
+t.test("going back to what is worn while the game still answers is kept, and can be sent", function()
+  local m = window(flair({ tier = 1, shown = 1, words = "Hi" }, { card = "wind" }))
+  pick(m, "card", "fire")
+  write(m, "Hello")
+  m.click(ending .. "wear14")
+  t.eq(#commands(m), 2)
+  pick(m, "card", "wind")
+  write(m, "Hi")
+  tell(m, { tier = 1, shown = 1, words = "Hello" }, { card = "wind" })
+  t.eq({ getCmdLine(field), chosen(m, "card") }, { "Hi", { "wind" } }, "after the first answer")
+  tell(m, { tier = 1, shown = 1, words = "Hello" }, { card = "fire" })
+  t.eq({ getCmdLine(field), chosen(m, "card") }, { "Hi", { "wind" } }, "after both")
+  m.click(ending .. "wear14")
+  t.eq(commands(m), { "flair words Hi", "flair card wind" })
+  tell(m, { tier = 1, shown = 1, words = "Hi" }, { card = "wind" })
+  t.eq(finish(m), worn)
+  tell(m, { tier = 1, shown = 1, words = "New" }, { card = "earth" })
+  t.eq({ getCmdLine(field), chosen(m, "card") }, { "New", { "earth" } }, "what is not touched goes with the game")
 end)
 
 t.test("when no answer comes the button is back after a few seconds", function()
