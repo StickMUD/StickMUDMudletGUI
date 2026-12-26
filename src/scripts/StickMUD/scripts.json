@@ -157,6 +157,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Card Finery"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Card Player"
     },
     {

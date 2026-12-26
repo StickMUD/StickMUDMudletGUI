@@ -230,23 +230,47 @@ fixtures["Game.Players.Info"] = {
   exprate_hour = 0, opt_in_pk = 0, guild = "none", name = "mortaltwo",
 }
 
+-- The tier that each theme needs, beside those of the other values.
+local function themesAt(tier, others)
+  for _, theme in ipairs({ "wildfire", "riptide", "wildwood", "gale", "starfall", "winter", "warlord", "bones",
+    "clockwork", "harlequin" }) do
+    others[theme] = tier
+  end
+  return others
+end
+
 fixtures["Char.Flair"] = {
   tier = 5, tier_name = "Fabled", shown = 1, blocked = 0, words = "Ask me about ships",
-  choices = { card = "water", name = "gold", banner = "none", frame = "laurel", scene = "none", movement = "on" },
+  choices = { card = "water", name = "gold", banner = "none", frame = "laurel", scene = "none", movement = "on",
+    edge = "none", crest = "none", sweep = "none" },
   parts = {
     card = { gold = 0, fire = 0, water = 0, earth = 0, wind = 0, spirit = 0 },
-    name = { plain = 0, gold = 1, fire = 4, water = 4, earth = 4, spirit = 4 },
+    name = themesAt(8, { plain = 0, gold = 1, fire = 4, water = 4, earth = 4, spirit = 4 }),
     banner = { none = 0, fire = 2, water = 2, earth = 2, wind = 2, spirit = 2 },
     frame = { none = 0, line = 3, laurel = 3, thorns = 3, flames = 3, stars = 3 },
     scene = { none = 0, fire = 4, water = 4, earth = 4, wind = 4, spirit = 4 },
     movement = { off = 0, on = 5 },
+    edge = themesAt(7, { none = 0 }),
+    crest = themesAt(8, { none = 0 }),
+    sweep = themesAt(9, { none = 0 }),
   },
+}
+
+-- The parts in Char.Flair of a game with six tiers, where the last one is God-like.
+fixtures.sixTiers = {
+  card = fixtures["Char.Flair"].parts.card,
+  name = { plain = 0, gold = 1, fire = 4, water = 4, earth = 4, spirit = 4 },
+  banner = fixtures["Char.Flair"].parts.banner,
+  frame = fixtures["Char.Flair"].parts.frame,
+  scene = fixtures["Char.Flair"].parts.scene,
+  movement = fixtures["Char.Flair"].parts.movement,
 }
 
 -- What Game.Players.List and Game.Players.Info have besides, for a player who has chosen everything.
 fixtures.flair = {
   tier = 5, words = "Ask me about ships", clan_tag = "EMBER",
-  flair = { card = "fire", name = "spirit", banner = "wind", frame = "stars", scene = "earth", movement = "on" },
+  flair = { card = "fire", name = "spirit", banner = "wind", frame = "stars", scene = "earth", movement = "on",
+    edge = "gale", crest = "winter", sweep = "bones" },
 }
 
 fixtures["Game.Events.List"] = {

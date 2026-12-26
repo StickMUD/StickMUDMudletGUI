@@ -317,6 +317,160 @@ for data in (b"\xf0\x03", b"\x10"):
   t.eq(answers, { "a code before its time", "a step without its end" })
 end)
 
+local themes = { wildfire = "Wildfire", riptide = "Riptide", wildwood = "Wildwood", gale = "Gale",
+  starfall = "Starfall", winter = "Deep Winter", warlord = "Warlord", bones = "Old Bones",
+  clockwork = "Clockwork", harlequin = "Harlequin" }
+
+t.test("each theme has its title, its colors, its way to sweep and the measures of its edge", function()
+  t.mudlet()
+  local parts, titles = StickMUD.parts, {}
+  for name, one in pairs(parts.themes) do
+    titles[name] = one.title
+    t.eq({ #one.colors.night, #one.colors.day }, { 4, 4 }, name)
+    t.eq(one.sweep, name == "riptide" and "up" or "across", name)
+    t.eq({ one.tile.length % one.tile.step, one.tile.top, one.tile.bottom, one.tile.side }, { 0, 65, 42, 50 }, name)
+  end
+  t.eq(titles, themes)
+end)
+
+t.test("a name in a theme's colors reads at 4.5:1 on the card and in the list, also between two of them", function()
+  t.mudlet()
+  local theme = StickMUD.theme
+  for name, one in pairs(StickMUD.parts.themes) do
+    for mode, colors in pairs(one.colors) do
+      for i, color in ipairs(colors) do
+        local list = { color, colors[i + 1] and theme.between(color, colors[i + 1]) }
+        for _, each in ipairs(list) do
+          for _, ground in ipairs({ "field", "raised", "sunk" }) do
+            local contrast = theme.contrast(each, theme.color(ground, mode))
+            t.ok(contrast >= 4.5, string.format("%s, %s on %s by %s: %.2f", name, each, ground, mode, contrast))
+          end
+        end
+      end
+    end
+  end
+end)
+
+t.test("every theme has its pictures, as large as the scripts say, and no others are there", function()
+  t.mudlet()
+  local parts, folder, there, wanted = StickMUD.parts, root .. "/src/resources/art/themes/", {}, {}
+  for _, file in ipairs(lines('ls "' .. folder .. '"')) do
+    there[file] = true
+  end
+  local crest, sparks = parts.themeSizes.crest, parts.themeSizes.sparks
+  for name, one in pairs(parts.themes) do
+    local tile = one.tile
+    local wide, reach = tile.length, tile.side + tile.corner
+    local sizes = { ["edge-top"] = { wide, tile.top }, ["edge-bottom"] = { wide, tile.bottom },
+      ["edge-left"] = { tile.side, wide }, ["edge-right"] = { tile.side, wide },
+      ["corner-top-left"] = { reach, tile.top + tile.corner }, ["corner-top-right"] = { reach, tile.top + tile.corner },
+      ["corner-bottom-left"] = { reach, tile.bottom + tile.corner },
+      ["corner-bottom-right"] = { reach, tile.bottom + tile.corner },
+      sparks = { sparks.width, sparks.height }, crest = { crest.width, crest.height }, sweep = false }
+    for piece, size in pairs(sizes) do
+      local file = parts.themePath(name, piece):match("/StickMUD/art/themes/(.*)$")
+      local bytes = read(folder .. file)
+      wanted[file] = true
+      if piece == "sweep" then
+        local long = pngSize(bytes)[one.sweep == "up" and 2 or 1]
+        t.eq(long, parts.themeSizes.sweep[one.sweep], file)
+        t.eq(long % 4, 0, file)
+      else
+        t.has(file, "@2x.")
+        local has = piece == "crest" and pngSize(bytes)
+          or { bytes:byte(7) + 256 * bytes:byte(8), bytes:byte(9) + 256 * bytes:byte(10) }
+        t.eq(has, { 2 * size[1], 2 * size[2] }, file)
+      end
+    end
+  end
+  t.eq(there, wanted)
+  t.eq(parts.themePath("none", "crest"), nil)
+  t.eq(parts.themePath("../races", "crest"), nil)
+end)
+
+-- The script looks at what the pictures show: seams, edges that cut something off, how much of the card a sweep hides.
+t.test("the pictures of the themes repeat without a seam, leave the card free and stay small", function()
+  local answer = table.concat(lines('python3 -B "' .. root .. '/tools/theme_art.py" --check 2>&1'), "\n")
+  t.ok(answer:find("^110 pictures, %d+ bytes, as they should be$"), answer)
+end)
+
+t.test("the check of the themes needs nothing but Python, and says what is wrong with a picture", function()
+  local answers = lines(string.format([==[PATH= "$(command -v python3)" -B -c '
+import shutil, sys, tempfile
+from pathlib import Path
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root / "tools"))
+import flair_art, theme_art as art
+kept = art.FOLDER
+def swap(files, one, other):
+    files[one].write_bytes(files[other].read_bytes())
+def steps(files, name, change, **more):
+    count, delay = (art.SPARK_STEPS, art.SPARK_DELAY) if name == "sparks" else (art.STEPS, art.DELAY)
+    pictures = [rows for _, rows in flair_art.read_gif(files[name])[1]]
+    how = {"delay": delay, "again": name != "sparks", **more}
+    flair_art.write_gif(files[name], change(pictures), [(0, 0, 0)] * 15, **how)
+def still(files, name, change):
+    rows = flair_art.read_png(files[name])
+    rows = [bytes(value for pixel in change(row) for value in pixel) for row in rows]
+    flair_art.write_png(files[name], len(rows[0]) // 4, rows, 6)
+same = lambda pictures: pictures
+for change in (
+    lambda files: None,
+    lambda files: files["crest"].unlink(),
+    lambda files: files["edge-top"].write_bytes(files["edge-top"].read_bytes()[:-900]),
+    lambda files: files["crest"].write_bytes(b""),
+    lambda files: swap(files, "edge-left", "edge-top"),
+    lambda files: steps(files, "edge-top", same, delay=5),
+    lambda files: steps(files, "edge-top", same, again=False),
+    lambda files: steps(files, "sparks", same, again=True),
+    lambda files: steps(files, "sparks", lambda pictures: pictures[:-1] + pictures[9:10]),
+    lambda files: steps(files, "edge-top", lambda pictures: pictures[:1] * art.STEPS),
+    lambda files: steps(files, "edge-top", lambda pictures: [rows for rows in pictures[:4] for _ in range(4)]),
+    lambda files: steps(files, "edge-top", lambda pictures: [[bytes(value for value in row[10:130] for _ in range(2))
+                                                               for row in rows] for rows in pictures]),
+    lambda files: steps(files, "edge-top", lambda pictures: [rows[::-1] for rows in pictures]),
+    lambda files: steps(files, "corner-top-left", lambda pictures: [[bytes(b or 1 for b in row) for row in rows]
+                                                                     for rows in pictures]),
+    lambda files: still(files, "sweep", lambda row: [(*pixel[:3], min(3 * pixel[3], 255)) for pixel in row]),
+    lambda files: still(files, "sweep", lambda row: row[200:] + row[:200]),
+    lambda files: files["crest"].write_bytes(files["crest"].read_bytes() + bytes(200000)),
+    lambda files: steps(files, "sparks", lambda pictures: pictures[-1:] * art.SPARK_STEPS),
+    lambda files: still(files, "crest", lambda row: [(*pixel[:3], 0) for pixel in row]),
+):
+    with tempfile.TemporaryDirectory() as folder:
+        art.FOLDER = kept
+        for path in art.files("gale").values():
+            shutil.copy(path, folder)
+        art.FOLDER = Path(folder)
+        change(art.files("gale"))
+        print("; ".join(art.theme_problems("gale")[0]) or "good")
+' "%s" 2>&1]==], root))
+  for i, wanted in ipairs({
+    "^good$",
+    "^gale%-crest@2x%.png is missing$",
+    "^gale%-edge%-top@2x%.gif is broken$",
+    "^gale%-crest@2x%.png is broken$",
+    "^gale%-edge%-left@2x%.gif is 240 by 130, not 100 by 240$",
+    "^gale%-edge%-top@2x%.gif has not 16 steps of 12 hundredths of a second$",
+    "^gale%-edge%-top@2x%.gif plays only once$",
+    "^gale%-sparks@2x%.gif plays again and again$",
+    "^gale%-sparks@2x%.gif leaves something over the card$",
+    "^gale%-edge%-top@2x%.gif does not move$",
+    "^gale%-edge%-top@2x%.gif jumps when it begins again$",
+    "^gale%-edge%-top@2x%.gif does not go on where the next one begins$",
+    "^gale%-edge%-top@2x%.gif is cut off at its outer side; gale%-edge%-top@2x%.gif does not reach the card$",
+    "gale%-corner%-top%-left@2x%.gif covers a part of the card",
+    "^gale%-sweep%.png hides the card$",
+    "^gale%-sweep%.png is not empty at both ends$",
+    "^gale: %d+ bytes are more than 260000$",
+    "^gale%-sparks@2x%.gif shows nothing$",
+    "^gale%-crest@2x%.png shows nothing$",
+  }) do
+    t.ok((answers[i] or ""):find(wanted), i .. ": " .. tostring(answers[i]))
+  end
+  t.eq(#answers, 19)
+end)
+
 t.test("without a whole scene the script says so in one line, ends with 1 and writes nothing", function()
   local answers = lines(string.format([==[python3 -B -c '
 import subprocess, sys, tempfile
@@ -443,7 +597,8 @@ t.test("the art says whose it is", function()
   local notice = read(root .. "/src/resources/art/NOTICE.md")
   t.eq(notice:match("^[^\n]*"), "# The pictures in this folder")
   t.has(notice, "belong to StickMUD Entertainment, LLC")
-  for _, name in ipairs({ "frames/*.png", "banners/*.png", "movement/*.gif", "tools/flair_art.py" }) do
+  for _, name in ipairs({ "frames/*.png", "banners/*.png", "movement/*.gif", "tools/flair_art.py",
+    "themes/*", "tools/theme_art.py" }) do
     t.has(notice, name)
   end
 end)
@@ -451,10 +606,11 @@ end)
 t.test("README and CREDITS name every kind of picture, and CREDITS what draws them", function()
   for _, name in ipairs({ "README.md", "CREDITS.md" }) do
     local text = read(root .. "/" .. name):gsub("%s+", " ")
-    t.has(text, "The race portraits, the realm scenes, the frames, the banners and the moving pictures")
+    t.has(text, "The race portraits, the realm scenes, the frames, the banners, the moving pictures and the themes")
     t.has(text, "belong to StickMUD Entertainment, LLC")
   end
   t.has(read(root .. "/CREDITS.md"), "tools/flair_art.py")
+  t.has(read(root .. "/CREDITS.md"), "tools/theme_art.py")
 end)
 
 t.test("the README says of each tier what the Support panel says", function()

@@ -45,12 +45,53 @@ function parts.movingPath(kind, name)
   return name ~= "none" and string.format("%sart/movement/%s-%s@2x.gif", resources, kind, name) or nil
 end
 
+-- What a theme's edge is made of, in points. The tiles of an edge are "length" long along the card and "top", "bottom" or
+-- "side" across. An edge may end after any whole "step". The corners lie over the ends, and reach "corner" along them.
+local function tile(step)
+  return { length = 120, step = step, top = 65, bottom = 42, side = 50, corner = 40 }
+end
+
+-- What supporters can put around a card. tools/theme_art.py draws the pictures. "light" is the color of the light that
+-- goes over a name in the theme's colors, as gold or ink would not show on some of them.
+parts.themes = {
+  wildfire = { title = "Wildfire", sweep = "across", tile = tile(12), light = "ink" },
+  riptide = { title = "Riptide", sweep = "up", tile = tile(20), light = "or_tint" },
+  wildwood = { title = "Wildwood", sweep = "across", tile = tile(20), light = "water_tint" },
+  gale = { title = "Gale", sweep = "across", tile = tile(15), light = "or_tint" },
+  starfall = { title = "Starfall", sweep = "across", tile = tile(15), light = "earth_tint" },
+  winter = { title = "Deep Winter", sweep = "across", tile = tile(15), light = "or_tint" },
+  warlord = { title = "Warlord", sweep = "across", tile = tile(15), light = "fire_tint" },
+  bones = { title = "Old Bones", sweep = "across", tile = tile(15), light = "spirit_tint" },
+  clockwork = { title = "Clockwork", sweep = "across", tile = tile(20), light = "spirit_tint" },
+  harlequin = { title = "Harlequin", sweep = "across", tile = tile(20), light = "spirit_tint" },
+}
+for name, one in pairs(parts.themes) do
+  one.colors = theme.nameColors[name]
+end
+
+-- "line" is where the card's edge lies in a crest. A sweep has the pixels given here along its way, and a quarter of them
+-- lies over the card: the quarter goes from the far end to the first ("across"), or from the first to the last ("up").
+parts.themeSizes = { crest = { width = 320, height = 150, line = 125 },
+  sparks = { width = 368, height = 590, seconds = 2.32 }, sweep = { across = 736, up = 592 } }
+
+local themePieces = { crest = "crest@2x.png", sweep = "sweep.png", sparks = "sparks@2x.gif" }
+for _, piece in ipairs({ "edge-top", "edge-bottom", "edge-left", "edge-right", "corner-top-left", "corner-top-right",
+  "corner-bottom-left", "corner-bottom-right" }) do
+  themePieces[piece] = piece .. "@2x.gif"
+end
+
+-- None for a theme or a piece that is not known, and so none for "none".
+function parts.themePath(name, piece)
+  local file = parts.themes[name] and themePieces[piece]
+  return file and resources .. "art/themes/" .. name .. "-" .. file or nil
+end
+
 local nameTokens = { gold = "or_tint", fire = "fire_tint", water = "water_tint", earth = "earth_tint",
   spirit = "spirit_tint" }
 
--- The color a player chose for the name, or nil for a plain one.
+-- The color a player chose for the name, a theme for several, or nil for a plain one. parts.colored takes all three.
 function parts.nameToken(name)
-  return nameTokens[name]
+  return nameTokens[name] or parts.themes[name] and name or nil
 end
 
 local drawn = {}
@@ -181,11 +222,57 @@ end
 -- Spaces are named one by one: "%s" goes by the computer's language, and may take the second byte of "à" for one.
 local spaces = "[ \t\r\n]+"
 
--- Cuts plain text to a width and ends it with an ellipsis. What comes back is still plain.
-function parts.shorten(text, width, size, kind, bold)
+-- The color of each letter: one for all, or a theme's four, spread evenly from the first letter to the last.
+local function colorsOf(letters, token)
+  local made, run = {}, parts.themes[token] and parts.themes[token].colors[theme.mode]
+  for i = 1, #letters do
+    if run then
+      local at = #letters > 1 and (i - 1) * (#run - 1) / (#letters - 1) or 0
+      local from = math.min(math.floor(at), #run - 2)
+      made[i] = theme.between(run[from + 1], run[from + 2], at - from)
+    else
+      made[i] = theme.color(token or "ink")
+    end
+  end
+  return made
+end
+
+local noJoiner = "\226\128\140"
+
+local function lettered(letters, colors)
+  local runs, last = {}, nil
+  for i, letter in ipairs(letters) do
+    if colors[i] ~= last then
+      runs[#runs + 1] = string.format('%s<span style="color: %s;">', last and "</span>" or "", colors[i])
+      last = colors[i]
+    end
+    -- Where the color changes Qt sets the letters a little wider. With this between all of them no letter moves.
+    runs[#runs + 1] = parts.escape(letter) .. noJoiner
+  end
+  return table.concat(runs) .. (last and "</span>" or "")
+end
+
+-- Plain text as HTML in the several colors of a theme, as they are by day or night now.
+function parts.manyColors(text, name)
+  local letters = lettersOf(text)
+  return lettered(letters, colorsOf(letters, name))
+end
+
+-- Plain text as HTML in a color, in those of a theme, or with neither as it is.
+function parts.colored(text, token)
+  if parts.themes[token] then
+    return parts.manyColors(text, token)
+  end
+  local html = parts.escape(text)
+  return token and string.format('<span style="color: %s;">%s</span>', theme.color(token), html) or html
+end
+
+-- Cuts plain text to a width and ends it with an ellipsis. What comes back is still plain. The token is that of
+-- parts.colored, as a text in several colors is wider.
+function parts.shorten(text, width, size, kind, bold, token)
   text = tostring(text)
   local function fitting(some)
-    local html = parts.escape(some)
+    local html = parts.colored(some, token)
     return parts.width(bold and "<b>" .. html .. "</b>" or html, size, kind) <= width
   end
   if fitting(text) then
@@ -374,8 +461,9 @@ end
 
 -- Plays a moving picture on a label without words, over and over, or ends it with nil. Returns whether one plays. It is
 -- as large as "@2x" in its name makes it: scaled by Mudlet its first step would keep the old size, and jump each time.
-function parts.movie(label, path)
-  if path ~= label.movie then
+-- With anew one that plays begins again.
+function parts.movie(label, path, anew)
+  if anew or path ~= label.movie then
     if not (path and label:setMovie(path)) then
       path = nil
       if label.movie then
@@ -419,26 +507,18 @@ end
 
 parts.gleaming = parts.gleaming or {}
 
-local gleaming, noJoiner = parts.gleaming, "\226\128\140"
+local gleaming = parts.gleaming
 -- How many tenths of a second the light stays away before it comes again.
 local rest = 16
 
 -- The text with the light on its letter number "at", and half of it on those beside that one.
 local function gleamOf(one)
-  local base = theme.color(one.token or "ink")
-  local light = theme.color(one.token == "or_tint" and "ink" or "or_tint")
-  local half, runs, last = theme.between(base, light), {}, nil
-  for i, letter in ipairs(one.letters) do
-    local far = math.abs(i - one.at)
-    local color = far == 0 and light or far == 1 and half or base
-    if color ~= last then
-      runs[#runs + 1] = string.format('%s<span style="color: %s;">', last and "</span>" or "", color)
-      last = color
-    end
-    -- Where the color changes Qt sets the letters a little wider. With this between all of them no letter moves.
-    runs[#runs + 1] = parts.escape(letter) .. noJoiner
+  local several, colors = parts.themes[one.token], colorsOf(one.letters, one.token)
+  local light = theme.color(several and several.light or one.token == "or_tint" and "ink" or "or_tint")
+  for i = math.max(one.at - 1, 1), math.min(one.at + 1, #colors) do
+    colors[i] = i == one.at and light or theme.between(colors[i], light)
   end
-  return table.concat(runs) .. (last and "</span>" or "")
+  return lettered(one.letters, colors)
 end
 
 local function gleamDue()
@@ -457,7 +537,8 @@ local function gleamDue()
 end
 
 -- Lets a light go over plain text on a label, letter by letter, again and again until parts.still(label), or until the
--- label is hidden. token is the color of the text, or nil for ink, and around(html) gives all that the label shows.
+-- label is hidden. token is the color of the text, a theme for several, or nil for ink, and around(html) gives all that
+-- the label shows.
 function parts.gleam(label, text, token, size, around)
   local one = gleaming[label]
   if not (one and one.text == text) then
@@ -587,6 +668,11 @@ end
 function parts.sheet(box)
   local sheet, made, used = {}, {}, {}
 
+  -- Makes it now, though it is not to be seen: Tab goes by the order in which things were made.
+  function sheet.ready(id, make)
+    made[id] = made[id] or make()
+  end
+
   function sheet.take(id, make)
     made[id] = made[id] or make()
     used[id] = true
@@ -646,7 +732,7 @@ function parts.button(parent, box, options)
   local size = options.size or 14
   local kind = options.main and "button_main" or "button"
   local button = parts.label(parent, id, box, kind)
-  local text, tip = options.text, options.tip
+  local text, tip, name = options.text, options.tip, nil
   local icon = options.icon
     and parts.icon(options.icon, button, { 0, 0, 10, 10 }, options.main and "on" or "ink", "icon")
   local notch = options.main
@@ -665,10 +751,11 @@ function parts.button(parent, box, options)
     end
     parts.style(button, kind, nil, string.format("3px %dpx 0px %dpx", right, left))
     parts.write(button, html, size, "center")
-    parts.tip(button, tip, tip or text)
+    parts.tip(button, tip, name or tip or text)
   end
-  function button.setText(newText, newTip)
-    text, tip = newText, newTip
+  -- Without a name of its own a screen reader says the tip.
+  function button.setText(newText, newTip, newName)
+    text, tip, name = newText, newTip, newName
     button.fit()
   end
   button.fit()

@@ -410,7 +410,7 @@ return function(world)
         complain("getLabelSizeHint: the text of '" .. name .. "' is cut within a letter")
       end
       local function letters(html)
-        return #html:gsub("<[^>]*>", ""):gsub("&#?%w+;", "x"):gsub("[\128-\191]", "")
+        return #html:gsub("<[^>]*>", ""):gsub("\226\128\140", ""):gsub("&#?%w+;", "x"):gsub("[\128-\191]", "")
       end
       local bold = 0
       for part in line:gmatch("<b>(.-)</b>") do
@@ -421,7 +421,8 @@ return function(world)
     return math.ceil(widest * size / 2), math.ceil(lines * size * 1.4)
   end
 
-  -- It begins anew each time, also with the same file. A new style sheet, another size and hiding do nothing to it.
+  -- It begins anew each time, also with the same file. A new style sheet, another size and hiding do nothing to it. A
+  -- picture that was held goes on where it was.
   function api.setMovie(name, path)
     local widget = world.widgets[needString("setMovie", 1, name)]
     path = needString("setMovie", 2, path)
@@ -437,6 +438,7 @@ return function(world)
       return nil, string.format("no valid movie found at '%s'", path)
     end
     widget.movie, widget.movies, widget.text, widget.moviePaused = path, (widget.movies or 0) + 1, "", false
+    widget.movieBegan = world.now
     return true
   end
 
@@ -447,6 +449,9 @@ return function(world)
         return nil, string.format("label '%s' does not exist", name)
       elseif not widget.movie then
         return nil, string.format("no movie found at label '%s'", name)
+      end
+      if paused ~= widget.moviePaused then
+        widget.movieBegan = world.now - widget.movieBegan
       end
       widget.moviePaused = paused
       return true
@@ -634,6 +639,23 @@ return function(world)
     end
   end
 
+  -- What a screen reader says of a label's text.
+  local function spoken(text)
+    return (text:gsub("<br/?>", " "):gsub("<[^>]*>", ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&quot;", '"')
+      :gsub("&#39;", "'"):gsub("&amp;", "&"):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+  end
+
+  -- Mudlet tells it of a live region's new text, not of its accessible name, and only while the label is to be seen.
+  local function announce(widget, before)
+    local says, one = spoken(widget.text), widget
+    while one and one.shown and one.kind ~= "main" do
+      one = world.widgets[one.window or "main"]
+    end
+    if (widget.liveRegion or "off") ~= "off" and one and one.shown and says ~= "" and says ~= spoken(before) then
+      world.announced[#world.announced + 1] = says
+    end
+  end
+
   local function write(caller, name, text, command, hint)
     local widget = need(caller, name or "main")
     text = needString(caller, 2, text)
@@ -647,7 +669,9 @@ return function(world)
     if widget.kind == "label" and caller == "echo" then
       -- Another text takes a moving picture's place, also an empty one. Qt takes no notice of the text that is there.
       if text ~= widget.text then
+        local before = widget.text
         widget.text, widget.movie, widget.moviePaused = text, nil, nil
+        announce(widget, before or "")
       end
     elseif widget.kind == "miniconsole" or widget.kind == "main" then
       widget.text = widget.text .. plain[caller](text)
@@ -1112,7 +1136,7 @@ return function(world)
     return true
   end
 
-  function api.tempTimer(delay, code, repeating)
+  function api.tempTimer(delay, code, ...)
     needNumber("tempTimer", 1, delay)
     if delay < 0 or delay >= 86400 then
       complain("tempTimer: time in seconds must be at least 0 and less than 86400, got " .. delay)
@@ -1121,6 +1145,11 @@ return function(world)
       code = loadstring(code) or complain("tempTimer: this code does not compile: " .. code)
     elseif type(code) ~= "function" then
       complain("tempTimer: bad argument #2 type (function or code expected, got " .. type(code) .. ")")
+    end
+    -- Mudlet counts the arguments, so it also refuses a nil that is written out.
+    local repeating = ...
+    if select("#", ...) > 0 and type(repeating) ~= "boolean" then
+      complain("tempTimer: bad argument #3 type (boolean expected, got " .. type(repeating) .. ")")
     end
     world.lastId = world.lastId + 1
     world.timers[world.lastId] = { id = world.lastId, due = world.now + delay, fn = code, every = repeating and delay }

@@ -41,6 +41,30 @@ end
 -- What Mudlet itself gives the map, as long as the player has not chosen other colors.
 theme.mudletMap = { ground = "#000000", lines = "#c0c0c0" }
 
+-- What a name in several colors goes through, from its first letter to its last.
+theme.nameColors = {
+  wildfire = { night = { "#ffd35c", "#ff9b3d", "#ff7d4a", "#ff6f5e" },
+    day = { "#865000", "#a03e00", "#b12712", "#7a1408" } },
+  riptide = { night = { "#d5f6ff", "#7fd0ee", "#58aee6", "#74a0f0" },
+    day = { "#0c6387", "#165ea3", "#1a4fa0", "#123f6b" } },
+  wildwood = { night = { "#e6e98c", "#a7cf6b", "#74b85f", "#4fb37a" },
+    day = { "#60600d", "#3f671a", "#28692e", "#1f4a24" } },
+  gale = { night = { "#ffffff", "#d3e4ee", "#9dbccd", "#81a0b5" },
+    day = { "#446070", "#3a5a70", "#2e4a60", "#1f3346" } },
+  starfall = { night = { "#f6e3a0", "#d8a6ea", "#b289e4", "#8397ed" },
+    day = { "#79570e", "#8b399f", "#6a3cc0", "#2f46b8" } },
+  winter = { night = { "#ffffff", "#c9f1fb", "#8ed3ea", "#5aa6cf" },
+    day = { "#0f667c", "#156384", "#1c5390", "#23407f" } },
+  warlord = { night = { "#f3f5f7", "#c3cbd3", "#dfb250", "#c99229" },
+    day = { "#4f5b68", "#343d47", "#79570e", "#5e4208" } },
+  bones = { night = { "#f6efda", "#d8cba6", "#ae9d72", "#e0826c" },
+    day = { "#685c37", "#5e5230", "#40371f", "#8e2f20" } },
+  clockwork = { night = { "#f7dd8c", "#dca04a", "#d08d57", "#6fb0a4" },
+    day = { "#79570e", "#904a17", "#6e3c14", "#1d685d" } },
+  harlequin = { night = { "#f3c64d", "#ef7f4d", "#ec86a8", "#5cc4b8" },
+    day = { "#79570e", "#9b4112", "#ab2759", "#116863" } },
+}
+
 local fonts = { text = "StickMUD", display = "Grenze Gotisch", mono = "CommitMono" }
 
 local function unknown(what, name)
@@ -84,12 +108,12 @@ function theme.numbers(hex)
   return tonumber(red, 16), tonumber(green, 16), tonumber(blue, 16)
 end
 
--- The color halfway from one to another. That words in it can be read where they can in both is not so for any two
--- colors. For those of a name and its light a test looks at it.
-function theme.between(hexA, hexB)
+-- The color halfway from one to another, or another part of the way. That words in it can be read where they can in both
+-- is not so for any two colors. For those of a name and its light a test looks at it.
+function theme.between(hexA, hexB, part)
   local a, b = { theme.numbers(hexA) }, { theme.numbers(hexB) }
   for i = 1, 3 do
-    a[i] = math.floor((a[i] + b[i]) / 2 + 0.5)
+    a[i] = math.floor(a[i] + (b[i] - a[i]) * (part or 0.5) + 0.5)
   end
   return string.format("#%02x%02x%02x", unpack(a))
 end
@@ -192,13 +216,29 @@ local styles = {
   way_off = function() return label("transparent", c("dim"), "border: none; font-weight: normal;", "mono") end,
   block = function(token) return label(c(token), c("ink")) end,
   icon = function(path) return picture("transparent", path) end,
-  -- A picture without that many of its pixels at the top, the bottom and the left. "movie" is how far from the left and
-  -- from the bottom a moving picture lies on it.
+  -- A picture without that many of its pixels at each side. "movie" is how far from the left and from the bottom a moving
+  -- picture lies on it.
   picture_cut = function(detail)
     local movie = detail.movie and string.format(
       " padding: 0px 0px %dpx %dpx; qproperty-alignment: 'AlignLeft | AlignBottom';", detail.movie[2], detail.movie[1])
-    return label("transparent", c("ink"), string.format('border: 0px; border-image: url("%s") %d 0 %d %d stretch;%s',
-      detail.path, detail.top or 0, detail.bottom or 0, detail.left or 0, movie or ""))
+    return label("transparent", c("ink"), string.format('border: 0px; border-image: url("%s") %d %d %d %d stretch;%s',
+      detail.path, detail.top or 0, detail.right or 0, detail.bottom or 0, detail.left or 0, movie or ""))
+  end,
+  -- A moving picture without that many points at its left and its top. The padding is negative for it, as Qt 6.9 shows
+  -- the wrong part of a picture that is aligned to the right or to the bottom.
+  movie = function(cut)
+    return label("transparent", c("ink"), string.format("border: 0px; padding: %dpx 0px 0px %dpx; "
+      .. "qproperty-alignment: 'AlignLeft | AlignTop';", -cut.top, -cut.left))
+  end,
+  -- A band of these colors that crosses the ground at a slant.
+  sheen = function(colors)
+    local stops = { "stop: 0.08 " .. c("raised") }
+    for i, color in ipairs(colors) do
+      stops[#stops + 1] = string.format("stop: %.2f %s", 0.25 + 0.5 * (i - 1) / (#colors - 1), color)
+    end
+    stops[#stops + 1] = "stop: 0.92 " .. c("raised")
+    return label(string.format("qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0.25, %s)", table.concat(stops, ", ")),
+      c("ink"))
   end,
   -- The end of a pennant: the picture is what is left of the banner, the background what lies behind it.
   -- When it is a little wider than its picture, the gap must not be between the two.
@@ -217,6 +257,10 @@ local styles = {
   popup = function() return label(c("raised"), c("ink"), string.format("border: 1px solid %s;", c("dim"))) end,
   popup_gold = function(edge)
     return label(c("field"), c("ink"), string.format("border: %dpx double %s;", edge, c("or_fill")))
+  end,
+  popup_gold_open = function(edge)
+    return label(c("field"), c("ink"), string.format("border: %dpx double %s; border-bottom: none;", edge,
+      c("or_fill")))
   end,
   tab = function()
     return hover(label("transparent", c("dim"), "border: none; font-weight: normal;"),
@@ -322,7 +366,8 @@ local styles = {
 
 -- The detail is a color's token for "block", a picture's path for "icon", "portrait", "portrait_framed" and "mapper"
 -- (the arrow of its list), and both for "notch": { path =, surface = }. For "input" it is { hint =, name =, size =,
--- top = }, where top is the room above the text. For "popup_gold" it is how wide the edge is.
+-- top = }, where top is the room above the text. For "popup_gold" and "popup_gold_open", which has no lower side, it is
+-- how wide the edge is, for "sheen" two colors or more.
 function theme.css(kind, detail)
   local style = styles[kind] or unknown("style", kind)
   return style(detail)

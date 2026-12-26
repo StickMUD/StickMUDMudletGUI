@@ -59,7 +59,8 @@ Click a player's name in the Chat, Room, Players or Party panel, and their card 
 guild and clan and what they are known for, and you can send them a tell from it.
 
 How a card looks is up to its player. It can have a few words of their own and a color they chose. The card of a
-supporter can also have a frame, a scene and a heart. On your own card, "Your flair" lets you choose how yours looks.
+supporter can also have a frame, a scene and a heart, and with the higher tiers a living edge, a crest at its top and a
+sweep that goes over it when it opens. On your own card, "Your flair" lets you choose how yours looks.
 
 ## Your flair
 
@@ -75,9 +76,15 @@ support for StickMUD, and each tier includes the ones before it:
 | **Extraordinary** | A frame around your portrait. |
 | **Well-renowned** | Four more colors for your name, and a scene on your card. |
 | **Fabled** | Movement on your card, and a light that goes over your name. |
-| **God-like** | A gold edge around your card, and a mark for your statue in the game. |
+| **Legendary** | A gold edge around your card. |
+| **Mythical** | A living edge around your card, in one of ten themes. |
+| **Unearthly** | A crest on your card, and a name in several colors. |
+| **God-like** | A sweep across your card when it opens, and a mark for your statue in the game. |
 
-- **You can try on everything first**, without a tier. Only you see it, and it looks as it would to others.
+- **You can try on everything first**, without a tier. Only you see it, and it looks as it would to others. "Play"
+  shows you the sweep.
+- **"Movement" is a choice too.** With "Moving", your scene, frame and edge move, a light goes over your name, and your
+  sweep plays. With "Still", they stand still, and there is no light and no sweep.
 - **No other player sees that you support StickMUD until you say so.** Turn on "Show that I support StickMUD" for that.
   Until then other players see neither your tier nor anything that comes with it. Only StickMUD's staff can see it. Each
   of your characters decides this for itself.
@@ -96,8 +103,8 @@ you:
 
 - **Settings** has the layout, the width of the column, day or night, the accent color, and which panels show. The
   game's channels and sounds are there too.
-- **"Movement" in Settings** is for the pictures on players' cards that move, and the light that goes over their names.
-  Turn it off to keep all of it still. It only changes what you see yourself.
+- **"Movement" in Settings** is for what moves on players' cards: the pictures and the edges, the light that goes over
+  names, and the sweep when a card opens. Turn it off to keep all of it still. It only changes what you see yourself.
 - **Each panel's menu**, the three dots at its top right, moves the panel to another place, makes its text smaller or
   larger, or hides it.
 - **To start over**, press "Reset the layout" in Settings. Your channels and sounds stay as they are.
@@ -147,6 +154,6 @@ python3 tools/pack.py
 
 The code is under the [MIT License](LICENSE), and so are the icons, with the mark and the signs of the five realms.
 
-The race portraits, the realm scenes, the frames, the banners and the moving pictures belong to StickMUD Entertainment,
-LLC, and are not under the MIT License. The fonts are under the SIL Open Font License 1.1. [CREDITS.md](CREDITS.md) has
-the details.
+The race portraits, the realm scenes, the frames, the banners, the moving pictures and the themes belong to
+StickMUD Entertainment, LLC, and are not under the MIT License. The fonts are under the SIL Open Font License 1.1.
+[CREDITS.md](CREDITS.md) has the details.

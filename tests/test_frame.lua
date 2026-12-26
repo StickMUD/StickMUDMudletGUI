@@ -1874,7 +1874,7 @@ end)
 
 t.test("the version is written in one place", function()
   t.mudlet{}
-  t.eq(StickMUD.app.version, "136")
+  t.eq(StickMUD.app.version, "137")
 end)
 
 t.test("no global but one", function()

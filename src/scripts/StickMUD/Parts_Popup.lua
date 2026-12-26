@@ -77,9 +77,9 @@ local function closeOnEscape(popup)
   end
 end
 
--- Under the anchor, else above it, else beside it, and always inside the window. With side it stands at the left of the
--- anchor or else at its right, and no lower than the anchor's end.
-local function near(anchor, w, h, side)
+-- Under the anchor, else above it, else beside it. With side at its left, else at its right, and no lower than its end.
+-- margins, { left, top, right, bottom, floor }, only with side: the room it leaves where it can, below it least of all.
+local function near(anchor, w, h, side, margins)
   local width, height = Geyser:get_width(), Geyser:get_height()
   local x, y
   if not anchor then
@@ -98,6 +98,11 @@ local function near(anchor, w, h, side)
       x, y = anchor.x - w, anchor.y
     end
   end
+  if margins then
+    local left, top, right, bottom, floor = unpack(margins)
+    x = x < anchor.x and x - right or x + left
+    y = math.max(math.min(math.max(y, top), floor - h - bottom), math.min(top, floor - h))
+  end
   return math.max(0, math.min(x, width - w)), math.max(0, math.min(y, height - h))
 end
 
@@ -113,9 +118,7 @@ local function around(free)
 end
 
 -- The anchor is { x, y, w, h } in the window, or nil for the middle. build(box, popup) fills it. options: side, true to
--- stand beside the anchor; moved(), after the window changed.
--- popup.place(anchor, w, h, free, edge) gives it a new place and size, and popup.closed says that it is gone. With
--- side, free is a part of the window that a click still reaches. With edge its line is gold and that wide.
+-- stand beside the anchor; moved(), after the window changed. popup.closed says that it is gone.
 function parts.popup(anchor, w, h, build, options)
   options = options or {}
   parts.closePopup()
@@ -132,7 +135,8 @@ function parts.popup(anchor, w, h, build, options)
   local card = parts.label(whole, "card", { 0, 0, w, h }, "popup")
   popup.box = parts.container("sm_popup", whole, { 0, 0, w - 2, h - 2 })
 
-  function popup.place(to, wide, high, free, edge)
+  -- free is a part of the window that a click still reaches, only with side. With edge the line is gold and that wide.
+  function popup.place(to, wide, high, free, edge, margins)
     local areas = around(free)
     for i, label in ipairs(outside) do
       parts.shown(label, areas[i] ~= nil)
@@ -140,7 +144,7 @@ function parts.popup(anchor, w, h, build, options)
         parts.place(label, unpack(areas[i]))
       end
     end
-    local x, y = near(to, wide, high, options.side)
+    local x, y = near(to, wide, high, options.side, margins)
     local at = popup.at
     popup.at = { x = x, y = y, w = wide, h = high }
     parts.style(card, edge and "popup_gold" or "popup", edge)

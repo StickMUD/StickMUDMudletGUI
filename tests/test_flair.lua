@@ -10,7 +10,7 @@ local theme
 local function flair(changes, choices)
   return t.copy(fixtures["Char.Flair"], t.copy({ tier = 0, tier_name = "", shown = 0, words = "",
     choices = t.copy({ card = "gold", name = "plain", banner = "none", frame = "none", scene = "none",
-      movement = "off" }, choices) }, changes))
+      movement = "off", edge = "none", crest = "none", sweep = "none" }, choices) }, changes))
 end
 
 local function row(name, changes)
@@ -108,6 +108,8 @@ end
 
 local worn = { says = "You're wearing this." }
 local free = { wear = "Wear this", says = "Everyone sees this once you wear it." }
+-- The same beside something worn that others do not see.
+local freeOnly = { wear = "Wear this", says = "Everyone sees your changes once you wear them." }
 
 -- "rest" is what the panel says after the sentence about the tier. With it to wear, both buttons are there.
 local function trying(comes, rest)
@@ -203,13 +205,13 @@ t.test("the parts stand in their order, each with its values and its tier", func
   local m = window(flair({ tier = 3, tier_name = "Extraordinary" }))
   local y = 0
   for _, id in ipairs({ "words_title", "card_title", "name_title", "banner_title", "frame_title", "scene_title",
-    "movement_title", "shown" }) do
+    "movement_title", "edge_title", "crest_title", "sweep_title", "shown" }) do
     local one = piece(m, page .. id)
     t.ok(one and one.y > y, id)
     y = one.y
   end
   local tags = {}
-  for _, part in ipairs({ "card", "name", "banner", "frame", "scene", "movement" }) do
+  for _, part in ipairs({ "card", "name", "banner", "frame", "scene", "movement", "edge", "crest", "sweep" }) do
     local tag = piece(m, page .. part .. "_tag")
     tags[part] = tag and { plain(tag.text), tag.accessibleName, tag.style:find(theme.color("or_fill"), 1, true) ~= nil }
   end
@@ -219,6 +221,9 @@ t.test("the parts stand in their order, each with its values and its tier", func
     frame = { "Extraordinary", "Comes with Extraordinary, which you have", true },
     scene = { "Well-renowned", "Comes with Well-renowned", false },
     movement = { "Fabled", "Comes with Fabled", false },
+    edge = { "Mythical", "Comes with Mythical", false },
+    crest = { "Unearthly", "Comes with Unearthly", false },
+    sweep = { "God-like", "Comes with God-like", false },
   })
   local values = {}
   for _, widget in ipairs(m.widgets()) do
@@ -228,7 +233,8 @@ t.test("the parts stand in their order, each with its values and its tier", func
       t.ok(widget.accessibleName:find(": ", 1, true), value .. ": " .. tostring(widget.accessibleName))
     end
   end
-  t.eq(values, { card = 6, name = 6, banner = 6, frame = 6, scene = 6, movement = 2 })
+  t.eq(values, { card = 6, name = 16, banner = 6, frame = 6, scene = 6, movement = 2, edge = 11, crest = 11,
+    sweep = 11 })
   pick(m, "name", "fire")
   t.eq(says(m, page .. "name_tag"), "Well-renowned")
   t.eq(m.widget(page .. "name_fire").accessibleName, "Name: Fire, chosen. Comes with Well-renowned")
@@ -398,12 +404,13 @@ t.test("anyone can try anything on, and the way to wear it is on Patreon", funct
     { "banner", "fire", "The name color comes with Exceptional, and the banner with Phenomenal.", them },
     { "frame", "line", "With Extraordinary you get the name color, banner and frame.", them },
     { "scene", "water", "With Well-renowned you get the name color, banner, frame and scene.", them },
-    { "movement", "on", "With Fabled you get the name color, banner, frame, scene and movement.", them } }) do
+    { "movement", "on", "With Fabled you get the name color, banner, frame, scene and movement.", them },
+    { "sweep", "gale", "With God-like you get the name color, banner, frame, scene, movement and sweep.", them } }) do
     pick(m, one[1], one[2])
     t.eq(chosen(m, one[1]), { one[2] })
     t.eq(finish(m), trying(one[3], one[4]))
   end
-  for _, one in ipairs({ { "movement", "off" }, { "frame", "none" }, { "banner", "none" } }) do
+  for _, one in ipairs({ { "sweep", "none" }, { "movement", "off" }, { "frame", "none" }, { "banner", "none" } }) do
     pick(m, one[1], one[2])
   end
   t.eq(finish(m), trying("The name color comes with Exceptional, and the scene with Well-renowned.", them))
@@ -425,6 +432,1017 @@ t.test("what is picked back to what is worn has nothing to send", function()
   write(m, " Hi ")
   t.eq(finish(m), worn, "spaces around the words do not count")
   t.eq(getCmdLine(field), " Hi ", "and nobody takes them away while the player types")
+end)
+
+-- ---- The edge, the crest and the sweep --------------------------------------------------------------------------
+
+local themes = { "wildfire", "riptide", "wildwood", "gale", "starfall", "winter", "warlord", "bones", "clockwork",
+  "harlequin" }
+local titles = { winter = "Deep Winter", bones = "Old Bones" }
+local fineryName = "^sm_panel_flair_look_finery_(.*)$"
+local play = page .. "sweep_play"
+
+local function titleOf(value)
+  return titles[value] or value:sub(1, 1):upper() .. value:sub(2)
+end
+
+-- The labels around the card and over it, by id. Hidden ones too when all is true.
+local function around(m, all)
+  local made = {}
+  for _, widget in ipairs(m.widgets()) do
+    local id = widget.name:match(fineryName)
+    if id and (all or widget.visible) then
+      made[id] = widget
+    end
+  end
+  return made
+end
+
+-- What the preview wears: the edge, whether that moves, and the crest.
+local function wears(m)
+  local edge, moves, crest
+  for id, widget in pairs(around(m)) do
+    local theme, piece = (widget.movie or widget.style:match('url%("([^"]*)"')):match("/art/themes/(%l+)%-(.*)@2x")
+    if id == "crest" then
+      crest = theme
+    elseif id ~= "sweep" and id ~= "sparks" then
+      t.ok(not edge or edge == theme and moves == not widget.moviePaused, piece .. " is not like the others")
+      edge, moves = theme, not widget.moviePaused
+    end
+  end
+  return { edge = edge, moves = moves, crest = crest }
+end
+
+-- The theme that goes over the preview, and the part of its way that is behind it. nil without one.
+local function sweeps(m)
+  local band = around(m).sweep
+  if not band then
+    t.eq(around(m).sparks, nil)
+    return nil
+  end
+  t.ok(around(m).sparks, "a sweep without its sparks")
+  local value, top, right = band.style:match('/themes/(%l+)%-sweep%.png"%) (%d+) (%d+) %d+ %d+ stretch')
+  return { value, tonumber(value == "riptide" and top / 444 or right / 552) }
+end
+
+-- The preview's card with its line: its background's place, which the band at its top begins.
+local function cardBox(m)
+  local edge, band = piece(m, "sm_panel_flair_look_edge"), piece(m, card .. "band")
+  local line = edge and band.x - edge.x or 0
+  return edge or { x = band.x - line, y = band.y - line, w = band.w + 2 * line }
+end
+
+t.test("the themes are chosen by their titles, and sent by their values", function()
+  local m = window(flair({ tier = 9, shown = 1 }))
+  t.eq(table.size(StickMUD.parts.themes), #themes)
+  local shown = {}
+  for _, value in ipairs(StickMUD.state.looks.edge) do
+    shown[#shown + 1] = value ~= "none" and piece(m, page .. "edge_" .. value) and value or nil
+  end
+  t.eq(shown, themes, "the panel has the state's list, in its order")
+  for part, title in pairs({ edge = "Edge around your card", crest = "Crest on your card",
+    sweep = "Sweep across your card", name = "Name" }) do
+    local comes = ". Comes with " .. (part == "edge" and "Mythical" or part == "sweep" and "God-like" or "Unearthly")
+    for _, value in ipairs(themes) do
+      local tile = piece(m, page .. part .. "_" .. value)
+      t.eq({ tile.accessibleRole, tile.accessibleName, tile.tooltip },
+        { "button", title .. ": " .. titleOf(value) .. comes, titleOf(value) .. comes })
+    end
+  end
+  for part, value in pairs({ edge = "winter", crest = "bones", sweep = "clockwork", name = "harlequin" }) do
+    pick(m, part, value)
+    t.eq(chosen(m, part), { value })
+  end
+  t.eq(m.widget(page .. "edge_winter").accessibleName,
+    "Edge around your card: Deep Winter, chosen. Comes with Mythical")
+  t.eq(m.sent, {})
+  t.eq(finish(m), { wear = "Wear this", says = "You can wear everything you have picked." })
+  m.click(ending .. "wear14")
+  t.eq(commands(m), { "flair name harlequin", "flair edge winter", "flair crest bones", "flair sweep clockwork" })
+  tell(m, { tier = 9, shown = 1 }, { edge = "winter", crest = "bones", sweep = "clockwork", name = "harlequin" })
+  t.eq(finish(m), worn)
+end)
+
+t.test("a part above the tier is said as for the others, and also that nobody sees it without the switch", function()
+  local m = window(flair({ tier = 7 }))
+  pick(m, "edge", "gale")
+  t.eq(finish(m), { wear = "Wear this", says = "Others see this once you turn on “Show that I support StickMUD”." })
+  pick(m, "crest", "gale")
+  t.eq(finish(m), trying("The crest comes with Unearthly.", wearRest))
+  pick(m, "sweep", "gale")
+  t.eq(finish(m), trying("The crest comes with Unearthly, and the sweep with God-like.", wearRest))
+  pick(m, "edge", "none")
+  pick(m, "name", "gale")
+  pick(m, "sweep", "none")
+  t.eq(finish(m), trying("The name color and the crest come with Unearthly.", "You're trying them on."))
+  t.eq(m.sent, {})
+  m = window(flair({ tier = 7, shown = 1 }, { sweep = "gale" }))
+  t.eq(finish(m).says, "This is kept for you. Others see it again when you have God-like.")
+end)
+
+t.test("the names in several colors stand after the others, each as its title in its colors", function()
+  for _, size in ipairs({ { 1440, 900 }, { 1000, 700 } }) do
+    local m = window(nil, { width = size[1], height = size[2] })
+    local last = { y = 0, x = 0 }
+    for _, value in ipairs({ "plain", "gold", "fire", "water", "earth", "spirit", unpack(themes) }) do
+      local tile = piece(m, page .. "name_" .. value)
+      t.ok(tile.y > last.y or tile.y == last.y and tile.x > last.x, value)
+      last = tile
+    end
+    t.ok(piece(m, page .. "name_wildfire").y > piece(m, page .. "name_spirit").y, "they begin a line")
+    local before = {}
+    for i, value in ipairs({ "plain", "gold", "fire", "water", "earth", "spirit" }) do
+      before[i] = piece(m, page .. "name_" .. value)
+    end
+    tell(m, { parts = fixtures.sixTiers })
+    for i, value in ipairs({ "plain", "gold", "fire", "water", "earth", "spirit" }) do
+      local tile = piece(m, page .. "name_" .. value)
+      t.eq({ tile.x, tile.y, tile.w }, { before[i].x, before[i].y, before[i].w }, "the others stand as without them")
+    end
+    tell(m)
+    for _, value in ipairs(themes) do
+      t.has(m.widget(page .. "name_" .. value .. "_art").text, StickMUD.parts.manyColors(titleOf(value), value))
+    end
+  end
+end)
+
+t.test("each tile of a theme shows a still piece of it, by day and night", function()
+  for _, mode in ipairs({ "day", "night" }) do
+    for _, text in ipairs({ 10, 14, 24 }) do
+      local m = window(flair(nil, { movement = "on", edge = "gale", crest = "gale", sweep = "gale" }), nil, text)
+      StickMUD.settings.set("theme", mode)
+      m.advance(0)
+      for _, value in ipairs(themes) do
+        local art = piece(m, page .. "edge_" .. value .. "_art")
+        local path, top, right, bottom, left =
+          art.style:match('url%("([^"]*)"%) (%d+) (%d+) (%d+) (%d+) stretch')
+        t.eq(path, StickMUD.parts.themePath(value, "edge-top"))
+        t.eq({ bottom, left }, { "0", "0" }, "it stands on the tile's end")
+        local wide, high = (240 - right) / 2, (130 - top) / 2
+        t.ok(wide > 0 and high > 0 and wide <= 120 and high <= 65)
+        t.ok(math.abs(wide / high - art.w / art.h) < 0.05, value .. " is squeezed at " .. text)
+        t.ok(high >= 28, "only " .. high .. " of it")
+        art = piece(m, page .. "crest_" .. value .. "_art")
+        t.has(art.style, 'image: url("' .. StickMUD.parts.themePath(value, "crest") .. '")')
+        art = piece(m, page .. "sweep_" .. value .. "_art")
+        for _, color in ipairs(theme.nameColors[value].night) do
+          t.has(art.style, color)
+        end
+        t.has(art.style, theme.color("raised"))
+      end
+      for _, widget in ipairs(m.widgets()) do
+        t.ok(not (widget.name:find(page, 1, true) and widget.movie), widget.name .. " moves")
+      end
+      for _, part in ipairs({ "edge", "crest", "sweep" }) do
+        t.eq(says(m, page .. part .. "_none_art"), "None")
+      end
+    end
+  end
+end)
+
+t.test("no word on a tile is cut, in any text size", function()
+  for _, width in ipairs({ 1440, 1000 }) do
+    for _, text in ipairs({ 10, 14, 18, 24 }) do
+      local m = window(nil, { width = width, height = 700 }, text)
+      for _, widget in ipairs(m.widgets()) do
+        if widget.visible and widget.name:find("^" .. page .. ".*_art$") and plain(widget.text) ~= "" then
+          t.ok(getLabelSizeHint(widget.name) <= widget.w, widget.name .. " at " .. text .. " in " .. widget.w)
+        end
+      end
+    end
+  end
+end)
+
+t.test("an older game has neither the parts nor the names, and no title without a choice", function()
+  local only = flair()
+  for _, part in ipairs({ "edge", "crest", "sweep" }) do
+    only.parts[part] = { none = 0 }
+  end
+  for note, told in pairs({ six = flair({ parts = fixtures.sixTiers }), none = only }) do
+    local m = window(told)
+    for _, widget in ipairs(m.widgets()) do
+      local id = widget.name:match("^" .. page .. "(.*)$") or ""
+      t.ok(not (id:find("^edge") or id:find("^crest") or id:find("^sweep")), note .. ": " .. id)
+      t.ok(note == "none" or not StickMUD.parts.themes[id:match("^name_(%l+)") or ""], note .. ": " .. id)
+    end
+    t.eq({ wears(m), sweeps(m) }, { {} })
+    t.ok(piece(m, page .. "movement_on") and piece(m, page .. "name_spirit"))
+  end
+end)
+
+t.test("the preview wears the edge and the crest that are tried on, over all of the card", function()
+  local m = window()
+  t.eq({ wears(m), cardBox(m).w }, { {}, m.widget("sm_panel_flair_look").w })
+  pick(m, "crest", "winter")
+  t.eq(wears(m), { crest = "winter" })
+  pick(m, "edge", "bones")
+  t.eq(wears(m), { edge = "bones", moves = false, crest = "winter" })
+  pick(m, "movement", "on")
+  t.eq(wears(m), { edge = "bones", moves = true, crest = "winter" })
+  local function above(note)
+    local highest, lowest = 0, math.huge
+    for _, widget in ipairs(m.widgets()) do
+      if widget.visible and widget.z and widget.window == "sm_panel_flair_look" then
+        if widget.name:match(fineryName) then
+          lowest = math.min(lowest, widget.z)
+        else
+          highest = math.max(highest, widget.z)
+        end
+      end
+    end
+    t.ok(highest < lowest, note .. " lies over it")
+  end
+  above("the card")
+  -- These make labels on the card that were not there.
+  pick(m, "scene", "fire")
+  above("a scene")
+  pick(m, "sweep", "gale")
+  m.click(play)
+  write(m, "New words")
+  t.ok(sweeps(m))
+  above("a slip of words")
+  local now = around(m)
+  for id, widget in pairs(now) do
+    t.ok(id == "sweep" or widget.z > now.sweep.z, id .. " lies below the sweep")
+  end
+  pick(m, "edge", "none")
+  pick(m, "crest", "none")
+  t.eq({ wears(m), m.sent }, { {}, {} })
+end)
+
+local shapes = {
+  { edge = "wildfire", crest = "wildfire", sweep = "gale", scene = "fire", frame = "laurel" },
+  { edge = "gale", crest = "none" }, { edge = "none", crest = "bones", frame = "stars" },
+}
+
+t.test("edge and crest stay within the preview in every window, width and text size, and it scrolls as one", function()
+  for _, size in ipairs({ { 1920, 1080 }, { 1440, 900 }, { 1000, 700 }, { 800, 600 }, { 640, 480 }, { 480, 480 },
+    { 640, 360 } }) do
+    for _, width in ipairs({ "narrow", "normal", "wide" }) do
+      for _, text in ipairs({ 10, 14, 24 }) do
+        for i, looks in ipairs(shapes) do
+          local m = window(flair({ tier = 9, shown = 1, words = "Ask me about ships" }, looks),
+            { width = size[1], height = size[2] }, text)
+          StickMUD.settings.set("width", width)
+          m.advance(0)
+          local note = table.concat({ size[1], size[2], width, text, i }, " ")
+          local view, box, now = m.widget("sm_panel_flair_look"), cardBox(m), around(m)
+          local down, sideways = m.scrolls("sm_panel_flair_look")
+          local wide = view.w - (down and 12 or 0)
+          t.eq(sideways, false, note .. ": it moves sideways")
+          local left, right = box.x - view.x, view.x + wide - box.x - box.w
+          t.ok(math.abs(left - right) <= 1, note .. ": it is not in the middle")
+          t.ok(looks.edge == "none" and left == 0 or left >= 14 and left <= 50, note .. ": " .. left .. " at the side")
+          t.ok(box.w >= math.min(wide, 219), note .. ": the card is " .. box.w)
+          for id, one in pairs(now) do
+            t.eq(one.window, "sm_panel_flair_look")
+            t.ok(one.x >= view.x and one.x + one.w <= view.x + wide and one.y >= view.y and one.w > 0 and one.h > 0,
+              note .. ": " .. id)
+            t.ok(one.y + one.h <= view.y + math.max(view.content.h, view.h), note .. ": " .. id .. " is out of reach")
+          end
+          for _, id in ipairs(looks.edge ~= "none" and { "top_left", "top_right", "top1", "left1", "right1" } or {}) do
+            t.ok(now[id], note .. ": no " .. id)
+          end
+          t.eq({ now.bottom1, now.bottom_left, now.bottom_right }, {}, note .. ": the card goes on below")
+          t.eq(now.crest ~= nil, looks.crest ~= "none", note)
+          if now.crest then
+            local top, bottom = now.crest.style:match("%) (%d+) 0 (%d+) 0 stretch")
+            t.eq({ top, bottom }, { "0", "0" }, note .. ": it is cut")
+            t.ok(math.abs(now.crest.w / now.crest.h - 320 / 150) < 0.04, note .. ": it is squeezed")
+            t.ok(now.crest.w <= box.w and now.crest.w >= 100, note .. ": " .. now.crest.w)
+            t.ok(math.abs(now.crest.x + now.crest.w / 2 - box.x - box.w / 2) <= 1, note .. ": it is not in the middle")
+            t.ok(math.abs(now.crest.y + now.crest.h * 125 / 150 - box.y) <= 1, note .. ": it is not on the card's line")
+          end
+          t.ok(size[2] < 600 or text > 14 or not down, note .. ": the preview scrolls")
+        end
+      end
+    end
+  end
+end)
+
+local everything = { edge = "gale", crest = "bones", frame = "laurel", scene = "fire", sweep = "winter",
+  name = "harlequin", banner = "wind", movement = "on", card = "fire" }
+
+-- The room between the panel's head and what stands at its end, and what of it the choices have.
+local function rooms(m)
+  local row, look, form = piece(m, "sm_panel_flair_row"), m.widget("sm_panel_flair_look"), m.widget(page:sub(1, -2))
+  return m.widget(ending .. "line").y - (row or look).y, form.h, look.h
+end
+
+-- Calls check(m, note, text, size) for "Your flair" in each of these windows, or four usual ones, in each width of the
+-- panel and with three text sizes.
+local function everywhere(told, check, sizes)
+  for _, size in ipairs(sizes or { { 1440, 900 }, { 1280, 720 }, { 1000, 700 }, { 800, 600 } }) do
+    for _, width in ipairs({ "narrow", "normal", "wide" }) do
+      for _, text in ipairs({ 14, 18, 24 }) do
+        local m = window(told, { width = size[1], height = size[2] }, text)
+        StickMUD.settings.set("width", width)
+        m.advance(0)
+        check(m, table.concat({ size[1], size[2], width, text }, " "), text, size)
+      end
+    end
+  end
+end
+
+local low = { { 640, 480 }, { 640, 360 }, { 800, 330 } }
+
+t.test("the choices have at least half of the room, whatever is tried on, in every width of the panel", function()
+  for _, tier in ipairs({ 0, 9 }) do
+    for i, looks in ipairs({ { edge = "gale", crest = "gale", frame = "laurel" }, everything }) do
+      for _, sizes in ipairs({ false, low }) do
+        everywhere(flair({ tier = tier, shown = 1, words = "Ask me about ships" }), function(m, note)
+          for part, value in pairs(looks) do
+            pick(m, part, value)
+          end
+          local all, choices = rooms(m)
+          t.ok(choices >= all / 2, table.concat({ note, tier, i }, " ") .. ": " .. choices .. " of " .. all)
+        end, sizes or nil)
+      end
+    end
+  end
+end)
+
+t.test("with large text the end keeps only its buttons, and the sentence is at the top of the choices", function()
+  local short = {}
+  everywhere(nil, function(m, note, text, size)
+    local whole, first = m.widget("sm_drawer_back"), nil
+    local bottom, top = whole.y + whole.h, (piece(m, "sm_panel_flair_row") or m.widget("sm_panel_flair_look")).y
+    local function look(what, sentence)
+      local line, above = piece(m, ending .. "says"), piece(m, page .. "says")
+      local high = bottom - m.widget(ending .. "line").y
+      what = note .. ", " .. what
+      t.ok((line == nil) ~= (above == nil), what .. ": the sentence is there twice or not at all")
+      t.has((line or above).accessibleName, sentence, what)
+      t.eq((line or above).liveRegion, "polite", what)
+      if line then
+        t.ok(text == 14 or high <= (bottom - top) / 4, what .. ": the end has " .. high .. " of " .. bottom - top)
+        return
+      end
+      local title = m.widget(page .. "words_title")
+      first = first or { high, title.y }
+      t.eq({ high, title.y }, first, what .. ": the end or the choices move")
+      t.ok(high <= (bottom - top) / 4, what .. ": the end has " .. high .. " of " .. bottom - top)
+      t.ok(above.y < title.y and above.y + above.h <= title.y, what .. ": the sentence lies on the choices")
+      for _, id in ipairs({ "wear", "patreon", "patreon_too" }) do
+        for own = 10, 24 do
+          local one = piece(m, ending .. id .. own)
+          t.ok(not one or one.y + one.h <= bottom and getLabelSizeHint(one.name) <= one.w,
+            what .. ": " .. id .. " is cut")
+        end
+      end
+    end
+    look("nothing", "You're wearing this.")
+    pick(m, "scene", "fire")
+    look("a scene", "The scene comes with Well-renowned.")
+    pick(m, "card", "fire")
+    look("a card color", "You can wear the rest now.")
+    for part, value in pairs(everything) do
+      pick(m, part, value)
+    end
+    look("everything", "With God-like you get the")
+    write(m, ("W"):rep(40))
+    look("long words", "Yours are 40.")
+    write(m, "")
+    tell(m, { tier = 9, shown = 0 }, everything)
+    look("not shown", "Others see this once you turn on")
+    tell(m, { tier = 0, shown = 0 }, everything)
+    look("kept", "Some of this is kept for you. Others see that when you have God-like and turn on")
+    short[size[1] .. " " .. text] = first ~= nil
+  end)
+  t.eq(short, { ["1440 14"] = false, ["1280 14"] = false, ["1000 14"] = false, ["800 14"] = false, ["1440 18"] = false,
+    ["1280 18"] = true, ["1000 18"] = true, ["800 18"] = true, ["1440 24"] = true, ["1280 24"] = true,
+    ["1000 24"] = true, ["800 24"] = true }, "in a wide panel")
+end)
+
+t.test("the buttons of a short end say what they are for", function()
+  local m = window(nil, { width = 800, height = 600 }, 24)
+  local function button(id)
+    for own = 10, 24 do
+      local one = piece(m, ending .. id .. own)
+      if one then
+        return { plain(one.text), plain(one.tooltip), one.accessibleName, one.y }
+      end
+    end
+  end
+  pick(m, "scene", "fire")
+  local at = button("patreon")[4]
+  t.eq(button("patreon"), { "See it on Patreon", "Opens " .. patreon, "See it on Patreon. Opens " .. patreon, at })
+  pick(m, "card", "fire")
+  local rest = "The scene comes with Well-renowned. You can wear the rest now."
+  t.eq({ button("wear"), button("patreon_too") }, { { "Wear this", rest, "Wear this. " .. rest, at },
+    { "Patreon", "Opens " .. patreon, "See it on Patreon. Opens " .. patreon, at } })
+  t.eq({ says(m, page .. "says"), plain(m.widget(page .. "says").tooltip) },
+    { "Some of it comes with Well-renowned. You can wear the rest now.", rest })
+end)
+
+-- What the game says, what the player has chosen and what is tried on, then the sentence with large text, and the one
+-- with usual text where that is another. "send" is tried on and sent before the rest, and has no answer yet. "words"
+-- are written.
+local sweepKept, bothKept = { sweep = "gale" }, { edge = "gale", sweep = "gale" }
+local turnOn = "once you turn on “Show that I support StickMUD”."
+local sentences = {
+  { {}, {}, {}, "You're wearing this." },
+  { {}, {}, { card = "fire" }, "Everyone sees this once you wear it." },
+  { { tier = 5, shown = 1 }, {}, { scene = "fire" }, "You can wear everything you have picked." },
+  { { tier = 5 }, {}, { scene = "fire" }, "Others see this " .. turnOn },
+  { { tier = 5 }, { scene = "fire" }, {}, "Others see this " .. turnOn },
+  { { tier = 5 }, { scene = "fire" }, { scene = "none" }, "Others can't see this now, so nothing changes for them." },
+  { {}, {}, {}, "Sent to the game.", send = { card = "fire" } },
+  -- Above the tier only. The name stands before the scene and needs the higher tier.
+  { {}, {}, { scene = "fire" }, "With Well-renowned you can wear all of it.",
+    "The scene comes with Well-renowned. You're trying it on." },
+  { {}, {}, { name = "gale", scene = "fire" }, "With Unearthly you can wear all of it.",
+    "The scene comes with Well-renowned, and the name color with Unearthly. You're trying them on." },
+  { { tier = 5, shown = 1 }, { scene = "fire" }, { crest = "gale" }, "With Unearthly you can wear all of it.",
+    "The crest comes with Unearthly. You're wearing the rest." },
+  { { tier = 5, shown = 1 }, {}, { name = "gale", scene = "fire" },
+    "Some of it comes with Unearthly. You can wear the rest now.",
+    "The name color comes with Unearthly. You can wear the rest now." },
+  { {}, {}, { crest = "gale", card = "fire" }, "Some of it comes with Unearthly. You can wear the rest now.",
+    "The crest comes with Unearthly. You can wear the rest now." },
+  { {}, {}, { crest = "gale" }, "With Unearthly you can wear all of it.",
+    "The crest comes with Unearthly. The rest is sent to the game.", send = { card = "fire" } },
+  -- Kept only.
+  { { shown = 1 }, bothKept, {}, "Others see this again when you have God-like.",
+    "This is kept for you. Others see it again when you have God-like." },
+  { { shown = 0 }, bothKept, {}, "Others see this when you have God-like and show that you support StickMUD.",
+    "This is kept for you. Others see it when you have God-like and turn on “Show that I support StickMUD”." },
+  -- Kept, beside something that others see now, or see with the switch alone.
+  { { tier = 5, shown = 1 }, { scene = "fire", frame = "stars", sweep = "gale" }, {},
+    "Others see all of this again when you have God-like.",
+    "Some of this is kept for you. Others see that again when you have God-like." },
+  { { tier = 5 }, { scene = "fire", frame = "stars", sweep = "gale" }, {},
+    "Show your support, and others see all but what needs God-like.",
+    "Some of this is kept until you have God-like. Others see all the rest " .. turnOn },
+  { { shown = 1, words = "Hello" }, sweepKept, {}, "Others see all of this again when you have God-like.",
+    "Some of this is kept for you. Others see that again when you have God-like." },
+  { {}, { card = "fire", sweep = "gale" }, {},
+    "Others see all of this when you have God-like and show your support.",
+    "Some of this is kept for you. Others see that when you have God-like and "
+      .. "turn on “Show that I support StickMUD”." },
+  { { tier = 5, shown = 1 }, sweepKept, {}, "Others see this again when you have God-like.",
+    "This is kept for you. Others see it again when you have God-like." },
+  -- Kept, and something that can go now.
+  { { shown = 1 }, bothKept, { card = "fire" }, "Everyone sees your changes once you wear them." },
+  { { tier = 5, shown = 1 }, sweepKept, { scene = "fire" }, "You can wear everything you have picked." },
+  { { tier = 5 }, sweepKept, { scene = "fire" }, "Others see your changes " .. turnOn },
+  -- What is free is seen at once, also with the switch off. A color taken off that nobody saw is no such change.
+  { { tier = 5 }, {}, { scene = "fire" }, "Others see some of your changes only when you show your support.",
+    "Others see some of your changes only " .. turnOn, words = "Hello" },
+  { { tier = 5 }, sweepKept, { scene = "fire", card = "fire" },
+    "Others see some of your changes only when you show your support.",
+    "Others see some of your changes only " .. turnOn },
+  { { tier = 5 }, { name = "gold" }, { scene = "fire", name = "plain" }, "Others see this " .. turnOn },
+  { { shown = 1 }, bothKept, { edge = "none", sweep = "none", card = "fire" }, "Everyone sees this once you wear it." },
+  -- Within the tier, but not shown: the scene stays unseen beside the color.
+  { { tier = 5 }, { frame = "stars" }, { card = "fire" }, "Everyone sees your changes once you wear them." },
+  -- Above the tier and kept: what is kept needs the higher tier, or the lower one, or is replaced.
+  { { shown = 1 }, bothKept, { scene = "fire" }, "With God-like you can wear all of it.",
+    "With God-like you get the scene, edge and sweep. Some of it is kept for you." },
+  { { tier = 1 }, sweepKept, { scene = "fire" }, "With God-like you can wear all of it.",
+    "The scene comes with Well-renowned, and the sweep with God-like. Some of it is kept for you." },
+  { { shown = 1 }, { scene = "fire" }, { crest = "gale" }, "With Unearthly you can wear all of it.",
+    "The scene comes with Well-renowned, and the crest with Unearthly. Some of it is kept for you." },
+  { { tier = 5, shown = 1 }, sweepKept, { edge = "gale", crest = "gale", card = "fire" },
+    "Some of it comes with God-like. You can make other changes now.",
+    "With God-like you get the edge, crest and sweep. You can make other changes now." },
+  { { tier = 5, shown = 1 }, sweepKept, { edge = "gale" }, "With God-like you can wear all of it.",
+    "The edge comes with Mythical, and the sweep with God-like. Your other changes are sent.",
+    send = { card = "fire" } },
+  { { shown = 1 }, bothKept, { scene = "fire", edge = "none", sweep = "none" },
+    "Some of it comes with Well-renowned. You can wear the rest now.",
+    "The scene comes with Well-renowned. You can wear the rest now." },
+  { { shown = 1 }, { name = "gale" }, { name = "fire" }, "With Well-renowned you can wear all of it.",
+    "The name color comes with Well-renowned. You're trying it on." },
+  -- What is within the tier is not kept, and takes no part.
+  { { tier = 7, shown = 1 }, { edge = "gale" }, { crest = "gale", card = "fire" },
+    "Some of it comes with Unearthly. You can wear the rest now.",
+    "The crest comes with Unearthly. You can wear the rest now." },
+  -- All that can be kept, beside a change: the longest there is.
+  { {}, { name = "gale", banner = "fire", frame = "stars", scene = "fire", movement = "on", edge = "gale",
+    crest = "gale" }, { sweep = "gale", card = "fire" },
+    "Some of it comes with God-like. You can make other changes now.", "With God-like you get the name color, "
+      .. "banner, frame, scene, movement, edge, crest and sweep. You can make other changes now." },
+  { { words = "Hello" }, {}, { name = "gale", banner = "fire", frame = "stars", scene = "fire", movement = "on",
+    edge = "gale", crest = "gale", sweep = "gale" }, "With God-like you can wear all of it.", "With God-like you get "
+      .. "the name color, banner, frame, scene, movement, edge, crest and sweep. You're wearing the rest." },
+  { {}, { name = "gale", banner = "fire", frame = "stars", scene = "fire", movement = "on", edge = "gale",
+    crest = "gale" }, { sweep = "gale" }, "With God-like you can wear all of it.", "With God-like you get the name "
+      .. "color, banner, frame, scene, movement, edge, crest and sweep. Your other changes are sent.",
+    send = { card = "fire" } },
+}
+
+-- Opens "Your flair" with one of them.
+local function wearing(one, size, text)
+  local m = window(flair(one[1], one[2]), { width = size[1], height = size[2] }, text)
+  if one.send then
+    for part, value in pairs(one.send) do
+      pick(m, part, value)
+    end
+    m.click(ending .. "wear" .. (StickMUD.panels.defs.flair.plan.short or text))
+    m.advance(0)
+  end
+  for part, value in pairs(one[3]) do
+    pick(m, part, value)
+  end
+  if one.words then
+    write(m, one.words)
+  end
+  return m
+end
+
+-- The highest tier that a sentence names, or 0.
+local function tierIn(sentence)
+  local highest = 0
+  for i, tier in ipairs(StickMUD.support.tiers) do
+    highest = sentence:find(tier.name, 1, true) and i or highest
+  end
+  return highest
+end
+
+t.test("the sentence is true of all that the player has on, and names the same tier in each text size", function()
+  for i, one in ipairs(sentences) do
+    local short = says(wearing(one, { 800, 600 }, 24), page .. "says")
+    local long = says(wearing(one, { 800, 600 }, 14), ending .. "says")
+    t.eq({ short, long }, { one[4], one[5] or one[4] }, "case " .. i)
+    t.eq(tierIn(short), tierIn(long), "case " .. i)
+  end
+end)
+
+t.test("every sentence has room at the end, or in the lines that are kept for it", function()
+  for _, size in ipairs({ { 1440, 900 }, { 1280, 720 }, { 1000, 700 }, { 800, 600 } }) do
+    for _, text in ipairs({ 14, 16, 24 }) do
+      local top
+      for i, one in ipairs(sentences) do
+        local note = table.concat({ size[1], size[2], text, i }, " ")
+        local m = wearing(one, size, text)
+        local whole, title = m.widget("sm_drawer_back"), m.widget(page .. "words_title").y
+        local line, plan = piece(m, ending .. "says"), StickMUD.panels.defs.flair.plan
+        local high = whole.y + whole.h - m.widget(ending .. "line").y
+        t.ok(high <= plan.endHigh, note .. ": the end has " .. high .. ", planned are " .. plan.endHigh)
+        top = top or title
+        t.eq(title, top, note .. ": the choices move")
+        if line then
+          t.ok(line.y + line.h <= whole.y + whole.h, note)
+        else
+          line = piece(m, page .. "says")
+          t.ok(line.y + line.h <= title, note .. ": the sentence lies on the choices")
+        end
+      end
+    end
+  end
+end)
+
+t.test("a screen reader is told a new sentence, and not the same one again in another text size", function()
+  local m = window(flair({ tier = 5, shown = 1 }), { width = 1000, height = 700 })
+  local function told()
+    local made = {}
+    while m.announced[1] do
+      made[#made + 1] = table.remove(m.announced, 1)
+    end
+    return made
+  end
+  local function size(text)
+    StickMUD.settings.set("textSize", { flair = text })
+    m.advance(0)
+  end
+  t.eq(told(), { "You're wearing this." })
+  pick(m, "crest", "gale")
+  t.eq(told(), { "The crest comes with Unearthly. You're trying it on." })
+  local short = {}
+  for i, text in ipairs({ 24, 23, 14, 18, 24 }) do
+    size(text)
+    short[i] = piece(m, page .. "says") ~= nil
+    t.eq(told(), {}, "at " .. text)
+  end
+  t.eq(short, { true, true, false, true, true })
+  pick(m, "card", "fire")
+  t.eq(told(), { "Some of it comes with Unearthly. You can wear the rest now." })
+  size(23)
+  t.eq(told(), {})
+  pick(m, "sweep", "gale")
+  t.eq(told(), { "Some of it comes with God-like. You can wear the rest now." })
+  size(14)
+  pick(m, "card", "gold")
+  t.eq(told(), { "The crest comes with Unearthly, and the sweep with God-like. You're trying them on." })
+end)
+
+t.test("whatever is tried on, the preview keeps its height and the choices stay under the mouse", function()
+  for _, size in ipairs({ { 1440, 900 }, { 1280, 720 }, { 1000, 700 }, { 800, 600 }, { 640, 360 } }) do
+    for _, width in ipairs({ "narrow", "normal", "wide" }) do
+      for _, text in ipairs({ 14, 18, 24 }) do
+        local m = window(nil, { width = size[1], height = size[2] }, text)
+        StickMUD.settings.set("width", width)
+        m.advance(0)
+        local note = table.concat({ size[1], size[2], width, text }, " ")
+        local top, high, row = m.widget(page:sub(1, -2)).y, select(3, rooms(m)), piece(m, "sm_panel_flair_row") ~= nil
+        local function stays(what)
+          t.eq({ m.widget(page:sub(1, -2)).y, select(3, rooms(m)), piece(m, "sm_panel_flair_row") ~= nil },
+            { top, high, row }, note .. ": " .. what)
+        end
+        local function try(part, value)
+          local tile = page .. part .. "_" .. value
+          local before = m.widget(tile).y
+          pick(m, part, value)
+          t.eq(m.widget(tile).y, before, note .. ": the tile moves away, " .. part .. " " .. value)
+          stays(part .. " " .. value)
+        end
+        for _, one in ipairs({ { "edge", "gale" }, { "edge", "none" }, { "crest", "bones" }, { "crest", "none" } }) do
+          try(one[1], one[2])
+        end
+        for part, value in pairs(everything) do
+          try(part, value)
+        end
+        write(m, "Ask me about the old lighthouses")
+        stays("words")
+        try("edge", "none")
+        try("crest", "none")
+        tell(m, { tier = 9, shown = 1 }, everything)
+        stays("a tier")
+      end
+    end
+  end
+end)
+
+t.test("what can be tried on is in sight without scrolling the preview, and the sweep goes over all of it", function()
+  everywhere(flair({ tier = 9, shown = 1, words = "Ships" }, everything), function(m, note, text, size)
+    local view, now, box = piece(m, "sm_panel_flair_look"), around(m), cardBox(m)
+    t.eq(m.scrolls("sm_panel_flair_look"), false, note)
+    local function seen(id, one)
+      t.ok(one, note .. ": no " .. id)
+      t.ok(one.x >= view.x and one.x + one.w <= view.x + view.w and one.y >= view.y
+        and one.y + one.h <= view.y + view.h, note .. ": " .. id .. " is out of sight")
+      return one
+    end
+    for _, id in ipairs({ "top1", "top_left", "top_right", "left1", "right1", "crest" }) do
+      seen(id, now[id])
+    end
+    local band, portrait = seen("band", piece(m, card .. "band")), seen("portrait", piece(m, card .. "portrait"))
+    local frame, name = seen("frame", piece(m, card .. "frame")), seen("name", piece(m, card .. "name"))
+    t.ok(band.h >= 20, note .. ": the scene is only " .. band.h)
+    t.ok(math.abs(portrait.w / portrait.h - 104 / 116) < 0.03 and math.abs(frame.w / frame.h - 136 / 148) < 0.03,
+      note .. ": the portrait is squeezed")
+    t.ok(portrait.w >= 40 and frame.x < portrait.x and frame.y < portrait.y and frame.x > box.x, note)
+    t.ok(getLabelSizeHint(name.name) <= name.w, note .. ": the name is cut")
+    t.ok(name.x >= frame.x + frame.w or name.y >= frame.y + frame.h, note .. ": the name lies on the frame")
+    local words = piece(m, card .. "words")
+    t.ok(words or size[2] == 600 or text > 14, note .. ": no words")
+    t.ok(piece(m, "sm_panel_flair_row_row1_banner"), note .. ": no banner")
+    if words then
+      seen("words", words)
+      t.ok(words.x >= frame.x + frame.w and (words.y >= name.y + name.h - 2 or words.y + words.h <= name.y), note)
+    end
+    m.click(play)
+    local sweep = seen("sweep", around(m).sweep)
+    t.eq({ sweep.x, sweep.y, sweep.w, sweep.y + sweep.h }, { box.x, box.y, box.w, view.y + view.h }, note)
+    seen("sparks", around(m).sparks)
+    t.eq(m.scrolls("sm_panel_flair_look"), false, note .. ": the sweep makes it scroll")
+  end)
+end)
+
+t.test("where the row makes room for the preview, a scene or a color stays in sight beside the words", function()
+  local hidden = 0
+  for _, looks in ipairs({ everything, { card = "fire" }, { scene = "fire", edge = "gale", crest = "bones" } }) do
+    for _, words in ipairs({ "Ships", "Ask me about the old lighthouses" }) do
+      everywhere(flair({ tier = 9, shown = 1, words = words }, looks), function(m, note, _, size)
+        local view, band, slip = piece(m, "sm_panel_flair_look"), piece(m, card .. "band"), piece(m, card .. "words")
+        local name, plan = piece(m, card .. "name"), StickMUD.panels.defs.flair.plan
+        t.eq(m.scrolls("sm_panel_flair_look"), plan.whole > plan.high, note .. ": it scrolls otherwise than planned")
+        if not piece(m, "sm_panel_flair_row") then
+          hidden = hidden + 1
+          t.ok(view.h < 100 or math.min(band.y + band.h, view.y + view.h) - band.y >= 20, note .. ": of the band "
+            .. band.h)
+          t.ok(slip and slip.y >= name.y + name.h - 2 and slip.y + slip.h <= view.y + plan.whole, note .. ": the words")
+          t.ok(says(m, card .. "words"):gsub("…", ""):len() >= 5, note)
+        end
+      end, low)
+    end
+  end
+  t.ok(hidden > 0)
+end)
+
+t.test("words that the row has too leave the small preview before they make its band or its name smaller", function()
+  local without = 0
+  for _, size in ipairs({ { 1000, 700 }, { 800, 620 }, { 800, 600 } }) do
+    for text = 10, 24 do
+      local names = {}
+      for i, words in ipairs({ "Ships", "" }) do
+        local m = window(flair({ tier = 9, shown = 1, words = words }, everything), { width = size[1],
+          height = size[2] }, text)
+        StickMUD.settings.set("width", "narrow")
+        m.advance(0)
+        local note = table.concat({ size[1], size[2], text }, " ")
+        t.ok(piece(m, "sm_panel_flair_row"), note .. ": no row")
+        t.ok(piece(m, card .. "band").h >= 20, note .. ": the band has " .. piece(m, card .. "band").h)
+        names[i] = m.widget(card .. "name").text
+        without = without + (i == 1 and not piece(m, card .. "words") and 1 or 0)
+      end
+      t.eq(names[1], names[2], size[2] .. " " .. text)
+    end
+  end
+  t.ok(without > 0)
+end)
+
+t.test("a high window with a narrow panel has the small preview too, with the name and the words beside the portrait",
+  function()
+    for _, edge in ipairs({ "none", "gale" }) do
+      local m = window(flair({ words = "Hunting wraiths" }, { edge = edge, scene = "fire" }),
+        { width = 1000, height = 1080 })
+      StickMUD.settings.set("width", "narrow")
+      m.advance(0)
+      local portrait, name, words = piece(m, card .. "portrait"), piece(m, card .. "name"), piece(m, card .. "words")
+      t.ok(name.x >= portrait.x + portrait.w and name.y >= portrait.y - 10, edge .. ": the name is somewhere else")
+      local view = piece(m, "sm_panel_flair_look")
+      t.ok(words.y > name.y and words.y < portrait.y + portrait.h and words.y + words.h <= view.y + view.h,
+        edge .. ": the words are")
+      t.eq(says(m, card .. "words"), "Hunting wraiths", edge)
+    end
+  end)
+
+t.test("a high window leaves the preview the room that a scene takes on the card", function()
+  local m = window(flair({ tier = 5, shown = 1 }, { scene = "fire", edge = "gale" }),
+    { width = 1920, height = 1080 }, 18)
+  local band = piece(m, card .. "band").h
+  t.ok(band >= 110, "the scene is only " .. band)
+  t.eq(says(m, card .. "who"), "Level 88 elf mage")
+end)
+
+t.test("a small preview says that a frame moves on the card, as its own stands still", function()
+  local says_so = "Your frame moves on your card. The preview is too small for that."
+  for _, one in ipairs({ { 1440, 900 }, { 1000, 700, says_so } }) do
+    local m = window(nil, { width = one[1], height = one[2] })
+    pick(m, "movement", "on")
+    t.eq(says(m, page .. "frame_still"), nil, "there is no frame")
+    pick(m, "frame", "flames")
+    t.eq({ says(m, page .. "frame_still"), m.widget(card .. "frame").movie == nil }, { one[3], one[3] ~= nil })
+    pick(m, "movement", "off")
+    t.eq(says(m, page .. "frame_still"), nil)
+  end
+end)
+
+t.test("a card that opens for others keeps its portrait and its frame at their size", function()
+  local m = window(flair({ tier = 9, shown = 1, words = "Ships" }, everything), { width = 1000, height = 700 })
+  m.receive("Game.Players.List", { row("rowena", { tier = 9, words = "Ships", flair = everything }) })
+  StickMUD.card.open("Rowena")
+  m.advance(0)
+  local portrait, frame = piece(m, "sm_popup_portrait"), piece(m, "sm_popup_frame")
+  t.eq({ portrait.w, portrait.h, frame.w, frame.h }, { 104, 116, 136, 148 })
+  t.ok(m.widget("sm_popup_frame").movie)
+end)
+
+t.test("a card that opens for others keeps its line of level, race and guild in a low window", function()
+  for _, size in ipairs({ { 640, 480 }, { 640, 360 } }) do
+    for _, text in ipairs({ 14, 24 }) do
+      local m = window(flair({ tier = 9, shown = 1 }, everything), { width = size[1], height = size[2] })
+      StickMUD.settings.set("textSize", { players = text })
+      m.receive("Game.Players.List", { row("rowena", { tier = 9, words = "Ships", flair = everything }) })
+      StickMUD.card.open("Rowena")
+      m.advance(0)
+      t.eq(says(m, "sm_popup_who"), "Level 88 elf mage", table.concat({ size[1], size[2], text }, " "))
+    end
+  end
+end)
+
+t.test("the preview's gold line has no lower side, as the card goes on below it", function()
+  for _, size in ipairs({ { 1440, 900 }, { 800, 600 } }) do
+    local m = window(flair({ tier = 9, shown = 1 }), { width = size[1], height = size[2] })
+    t.has(piece(m, "sm_panel_flair_look_edge").style, "border-bottom: none")
+  end
+end)
+
+t.test("the preview's edge begins its movement once, however often a preview that scrolls is drawn", function()
+  local m = window(flair({ tier = 9, shown = 1 }, { edge = "gale", movement = "on", scene = "fire", crest = "gale" }),
+    { width = 640, height = 360 })
+  t.ok(m.scrolls("sm_panel_flair_look"))
+  m.advance(3)
+  for i = 1, 4 do
+    pick(m, "card", i % 2 == 0 and "fire" or "water")
+  end
+  m.advance(1)
+  for id, one in pairs(around(m)) do
+    t.ok(id == "crest" or one.movies == 1 and one.movieAt == 4, id .. " began again")
+  end
+end)
+
+t.test("a wide panel says beside the titles what each part is, and names the edge only where there is one", function()
+  for _, one in ipairs({ { flair(), "in scene, frame and edge, and a light on your name", "moves with movement on",
+    "at its top", "when it opens" },
+    { flair({ parts = fixtures.sixTiers }), "in your scene and frame, and a light over your name" } }) do
+    local m = window(one[1], { width = 1920, height = 1080 })
+    StickMUD.settings.set("width", "wide")
+    m.advance(0)
+    t.eq({ says(m, page .. "movement_note"), says(m, page .. "edge_note"), says(m, page .. "crest_note"),
+      says(m, page .. "sweep_note") }, { unpack(one, 2) })
+  end
+end)
+
+t.test("the page says that an edge stands still without movement", function()
+  local still = "It stands still until you choose “Moving” under Movement."
+  local m = window()
+  t.eq(says(m, page .. "edge_still"), nil)
+  pick(m, "edge", "gale")
+  t.eq({ says(m, page .. "edge_still"), wears(m).moves }, { still, false })
+  pick(m, "movement", "on")
+  t.eq({ piece(m, page .. "edge_still"), wears(m).moves }, { nil, true })
+  StickMUD.settings.set("movement", false)
+  m.advance(0)
+  t.eq(wears(m).moves, false)
+  t.eq(says(m, page .. "movement_still"), "Movement is off in Settings, so nothing moves for you.")
+end)
+
+t.test("words stand on the preview wherever the row above it makes room, and are whole somewhere", function()
+  local typed = "Hunting wraiths"
+  local rows = {}
+  for _, one in ipairs({ { 1440, 900, 14 }, { 1000, 700, 14 }, { 800, 600, 14 }, { 800, 330, 14 }, { 640, 360, 14 },
+    { 640, 360, 24 }, { 800, 330, 24 } }) do
+    for _, edge in ipairs({ "none", "gale" }) do
+      local m = window(nil, { width = one[1], height = one[2] }, one[3])
+      StickMUD.settings.set("width", "narrow")
+      m.advance(0)
+      pick(m, "edge", edge)
+      pick(m, "frame", "laurel")
+      write(m, typed)
+      local note = table.concat(one, " ") .. " " .. edge
+      local above, words = says(m, "sm_panel_flair_row_row1_text"), says(m, card .. "words")
+      rows[above ~= nil] = true
+      t.ok(above == "Rowena " .. typed or words, note .. ": the words are nowhere")
+      if words then
+        t.ok(words:gsub("…", ""):len() >= 5, note .. ": only " .. words)
+        t.eq(m.widget(card .. "words").tooltip, words ~= typed and typed or nil, note)
+      end
+    end
+  end
+  t.eq(rows, { [true] = true, [false] = true })
+end)
+
+-- ---- Play -------------------------------------------------------------------------------------------------------
+
+local sweeping = "It goes over your card once, each time somebody opens it."
+
+t.test("Play lets the theme that is tried on go over the preview, and begins it again when pressed again", function()
+  local m = window()
+  t.eq({ piece(m, play), piece(m, page .. "sweep_says") }, {}, "there is nothing to play")
+  pick(m, "movement", "on")
+  t.eq(piece(m, play), nil)
+  local idle = m.timerCount()
+  pick(m, "sweep", "gale")
+  t.eq({ says(m, play), says(m, page .. "sweep_says"), sweeps(m) }, { "Play", sweeping })
+  local button, tile = piece(m, play), piece(m, page .. "sweep_harlequin")
+  t.eq({ button.accessibleRole, button.accessibleName }, { "button", "Play it on the card above" })
+  t.ok(button.y >= tile.y + tile.h and button.y < piece(m, page .. "sweep_says").y, "it is not with the sweep")
+  m.click(play)
+  local band, light, box = around(m).sweep, around(m).sparks, cardBox(m)
+  t.eq({ sweeps(m), band.x, band.y, band.w }, { { "gale", 0 }, box.x, box.y, box.w })
+  t.ok(band.h > 150 and light.x >= band.x and light.x + light.w <= band.x + band.w and light.h <= band.h)
+  t.eq({ band.clickthrough, light.clickthrough, m.timerCount() }, { true, true, idle + 1 })
+  m.advance(1)
+  t.ok(math.abs(sweeps(m)[2] - 1 / 2.32) < 0.02)
+  m.click(play)
+  t.eq({ sweeps(m), around(m).sparks.movieAt, m.timerCount() }, { { "gale", 0 }, 0, idle + 1 })
+  m.advance(2)
+  t.ok(sweeps(m))
+  m.advance(0.4)
+  t.eq({ sweeps(m), m.widget("sm_panel_flair_look_finery_sweep"), m.timerCount() }, { nil, nil, idle })
+  pick(m, "sweep", "riptide")
+  t.eq(sweeps(m), nil, "nothing plays by itself")
+  m.click(play)
+  m.advance(0.5)
+  t.eq(sweeps(m)[1], "riptide")
+  pick(m, "card", "fire")
+  t.eq(sweeps(m)[1], "riptide", "another part goes on under it")
+  pick(m, "sweep", "bones")
+  t.eq({ sweeps(m), m.timerCount() }, { nil, idle })
+  m.click(play)
+  pick(m, "sweep", "none")
+  t.eq({ sweeps(m), piece(m, play), piece(m, page .. "sweep_says"), m.sent }, { nil, nil, nil, {} })
+end)
+
+t.test("Play is made with its section, so that Tab comes to it before what stands below", function()
+  local m = window(flair({ tier = 9 }))
+  t.eq(piece(m, play), nil)
+  -- In one window what is made later lies higher, and Qt goes by the same order.
+  local order = { m.widget(page .. "sweep_harlequin").z, m.widget(play).z, m.widget(page .. "shown_switch_on").z }
+  t.ok(order[1] < order[2] and order[2] < order[3])
+  pick(m, "sweep", "gale")
+  t.eq({ says(m, play), m.widget(play).z }, { "Play", order[2] })
+  pick(m, "sweep", "none")
+  t.eq(piece(m, play), nil)
+end)
+
+t.test("Play does nothing without a movement, and the page says why and what to do", function()
+  local own = "It plays only with movement on. Choose “Moving” under Movement."
+  local set = "Movement is off in Settings, so it doesn't play for you. Turn it on there to see it."
+  local m = window()
+  pick(m, "sweep", "warlord")
+  local function pressed()
+    local button = piece(m, play)
+    m.click(play)
+    m.advance(0.1)
+    return { says(m, page .. "sweep_says"), button.accessibleName, sweeps(m) and sweeps(m)[1] }
+  end
+  t.eq(pressed(), { own, "Play. " .. own })
+  StickMUD.settings.set("movement", false)
+  m.advance(0)
+  t.eq(pressed(), { own, "Play. " .. own })
+  pick(m, "movement", "on")
+  t.eq(pressed(), { set, "Play. " .. set })
+  StickMUD.settings.set("movement", true)
+  m.advance(0)
+  t.eq(pressed(), { sweeping, "Play it on the card above", "warlord" })
+  StickMUD.settings.set("movement", false)
+  t.eq(m.click(play), nil)
+  m.advance(0)
+  t.eq({ sweeps(m), says(m, page .. "sweep_says") }, { nil, set }, "turned off in the middle")
+  StickMUD.settings.set("movement", true)
+  m.advance(0)
+  m.click(play)
+  pick(m, "movement", "off")
+  t.eq({ sweeps(m), says(m, page .. "sweep_says") }, { nil, own })
+end)
+
+t.test("whatever ends the preview or changes it leaves no label, no movie and no timer behind", function()
+  local looks = { edge = "gale", crest = "bones", sweep = "winter", movement = "on", scene = "fire" }
+  for name, change in pairs({
+    panel = function() StickMUD.panels.open("sound") end,
+    closed = function() StickMUD.panels.open("flair") end,
+    disconnect = function(m) m.disconnect() end,
+    character = function(m) m.disconnect() m.connect() signIn(m, "Tamsin") end,
+    stopped = function() StickMUD.app.stop() end,
+    uninstall = function(m) m.raise("sysUninstallPackage", "StickMUD") end,
+    problem = function(m)
+      function StickMUD.card.preview() error("no preview") end
+      StickMUD.panels.refresh("flair")
+    end,
+    script = function(m) assert(loadfile("src/scripts/StickMUD/Panel_Flair.lua"))() end,
+  }) do
+    local m = window(flair({ tier = 9, shown = 1 }, looks))
+    m.advance(0)
+    local idle = m.timerCount()
+    m.click(play)
+    m.advance(1)
+    t.eq({ sweeps(m) ~= nil, m.timerCount() }, { true, idle + 1 }, name)
+    change(m)
+    m.advance(0)
+    t.eq({ m.widget("sm_panel_flair_look_finery_sweep"), m.widget("sm_panel_flair_look_finery_sparks") }, {}, name)
+    if name ~= "script" then
+      t.eq(around(m), {}, name)
+      for id, one in pairs(around(m, true)) do
+        t.ok(not one.movie or one.moviePaused, name .. ": " .. id .. " moves unseen")
+      end
+      t.ok(m.timerCount() < idle + 1, name .. " leaves a timer")
+    end
+    m.advance(3)
+    t.eq(m.takeErrors(), {}, name)
+  end
+end)
+
+t.test("a sweep on the preview goes on with a change of size and of day and night, and is over in time", function()
+  local looks = { edge = "gale", crest = "bones", sweep = "winter", movement = "on" }
+  local m = window(flair({ tier = 9, shown = 1 }, looks))
+  local idle = m.timerCount()
+  m.click(play)
+  m.advance(0.5)
+  local function follows(seconds, note)
+    local box, now = cardBox(m), around(m)
+    t.eq({ now.sweep.x, now.sweep.y, now.sweep.w }, { box.x, box.y, box.w }, note)
+    t.ok(math.abs(sweeps(m)[2] - seconds / 2.32) < 0.02, note)
+    t.eq({ now.sparks.movies, wears(m) }, { 1, { edge = "gale", moves = true, crest = "bones" } }, note)
+  end
+  m.resize(1000, 700)
+  m.advance(0)
+  follows(0.5, "size")
+  StickMUD.settings.set("theme", "day")
+  m.advance(0.3)
+  follows(0.8, "day")
+  m.receive("Char.Flair", flair({ tier = 9, shown = 1, words = "Hi" }, looks))
+  m.advance(0)
+  follows(0.8, "words")
+  looks.sweep, looks.edge = "bones", "none"
+  tell(m, { tier = 9, shown = 1 }, looks)
+  t.eq({ sweeps(m), wears(m) }, { nil, { crest = "bones" } }, "the game says another one")
+  m.advance(2)
+  t.eq(m.timerCount(), idle)
+  for id, one in pairs(around(m, true)) do
+    t.ok(not one.movie or one.moviePaused, id .. " moves unseen")
+  end
+end)
+
+t.test("the preview's edge stands while its panel is away and moves again when it is back", function()
+  local m = window(flair({ tier = 9, shown = 1 }, { edge = "gale", crest = "gale", movement = "on" }))
+  local before = 0
+  for _ in pairs(around(m)) do
+    before = before + 1
+  end
+  StickMUD.panels.open("sound")
+  m.advance(5)
+  StickMUD.panels.open("flair")
+  m.advance(0)
+  local after = 0
+  for id, one in pairs(around(m)) do
+    after = after + 1
+    t.ok(id == "crest" or one.movieAt == 0, id .. " is not in step")
+  end
+  t.eq({ wears(m), after }, { { edge = "gale", moves = true, crest = "gale" }, before })
 end)
 
 -- ---- Wearing ----------------------------------------------------------------------------------------------------
@@ -490,7 +1508,7 @@ t.test("what is free or within the tier can be worn while something above the ti
   m.advance(0)
   t.eq(finish(m), trying(scene, "The rest is sent to the game."))
   tell(m, { words = "Off to sea" }, { card = "fire" })
-  t.eq(finish(m), trying(scene, "You're trying it on, and wearing the rest."))
+  t.eq(finish(m), trying(scene, "You're wearing the rest."))
   t.eq({ chosen(m, "scene"), chosen(m, "card"), says(m, card .. "words") }, { { "wind" }, { "fire" }, "Off to sea" })
   t.has(m.widget(card .. "band").style, "art/scenes/wind.jpg", "it stays tried on")
   write(m, "")
@@ -506,7 +1524,7 @@ t.test("what is free or within the tier can be worn while something above the ti
   t.eq(commands(m), { "flair name gold" })
   tell(m, { tier = 3, shown = 1 }, { frame = "line", name = "gold" })
   pick(m, "scene", "none")
-  t.eq(finish(m), trying("Movement comes with Fabled.", "You're trying it on, and wearing the rest."))
+  t.eq(finish(m), trying("Movement comes with Fabled.", "You're wearing the rest."))
 end)
 
 t.test("a part picked above the tier since the button was drawn is not sent, and the others are", function()
@@ -534,7 +1552,8 @@ end)
 t.test("what is kept from a tier that ended is not said to be worn beside something tried on", function()
   local m = window(flair({ tier = 1, shown = 1, words = "Hi" }, { frame = "flames" }))
   pick(m, "scene", "wind")
-  t.eq(finish(m), trying("The scene comes with Well-renowned."))
+  t.eq(finish(m), trying("The frame comes with Extraordinary, and the scene with Well-renowned.",
+    "Some of it is kept for you."))
   pick(m, "frame", "none")
   t.eq(finish(m), trying("The scene comes with Well-renowned.", wearRest))
   m = window(flair({ tier = 1, shown = 1 }, { name = "gold" }))
@@ -581,7 +1600,8 @@ t.test("a donor who does not show it is told that others will not see it", funct
   pick(m, "card", "wind")
   t.eq(finish(m), free, "the card is free")
   pick(m, "name", "gold")
-  t.eq(finish(m), { wear = "Wear this", says = hidden })
+  t.eq(finish(m), { wear = "Wear this", says = "Others see some of your changes only once you turn on "
+    .. "“Show that I support StickMUD”." })
   tell(m, { tier = 5, shown = 0 }, { card = "wind", name = "gold" })
   t.eq(finish(m), { says = hidden }, "when it is worn too")
   tell(m, { tier = 5, shown = 1 }, { card = "wind", name = "gold" })
@@ -668,7 +1688,7 @@ t.test("taking off what others do not see is not said to be seen", function()
   pick(m, "frame", "none")
   t.eq(finish(m), unseen, "the switch is off")
   pick(m, "card", "fire")
-  t.eq(finish(m), free, "the card color is seen")
+  t.eq(finish(m), freeOnly, "the card color is seen, and the movement is not")
   m = window(flair({ tier = 5, shown = 1 }, { frame = "stars" }))
   pick(m, "frame", "none")
   t.eq(finish(m), free, "it is seen, so all see it go")
@@ -858,7 +1878,7 @@ t.test("a tier that ends keeps the choices, and says with which one they show ag
   t.eq(finish(m), { patreon = "See it on Patreon",
     says = "This is kept for you. Others see it again when you have Well-renowned." })
   pick(m, "card", "water")
-  t.eq(finish(m), free, "what is free can still be worn")
+  t.eq(finish(m), freeOnly, "what is free can still be worn")
   m.click(ending .. "wear14")
   t.eq(commands(m), { "flair card water" })
   pick(m, "frame", "none")
@@ -998,7 +2018,8 @@ t.test("without an answer the panel asks only when it is drawn, and not again wi
 end)
 
 t.test("news that says nothing new draws nothing", function()
-  local m = window(flair({ tier = 5, shown = 1, words = "Hi" }, { scene = "fire", frame = "stars", banner = "wind" }))
+  local m = window(flair({ tier = 9, shown = 1, words = "Hi" }, { scene = "fire", frame = "stars", banner = "wind",
+    edge = "gale", crest = "bones", sweep = "winter" }))
   m.advance(1)
   local before = m.changes()
   m.receive("Game.Players.List", { row("rowena", { clan_tag = "LAN" }), row("bob", { level = 90 }) })
@@ -1015,7 +2036,7 @@ t.test("parts and values that only one of the two knows raise no error and are n
   newer.parts.halo = { none = 0, bright = 3 }
   newer.parts.frame.wreath = 3
   newer.parts.frame.stars = nil
-  newer.parts.name.fire = 9
+  newer.parts.name.fire = 10
   newer.parts.scene = nil
   local m = window(newer)
   t.eq(chosen(m, "frame"), { "none" })
@@ -1065,16 +2086,39 @@ t.test("the switch is there only with a tier, sends its command, and shows what 
   t.eq(commands(m), { "flair show off" })
 end)
 
-t.test("the gold edge and the statue are on the preview at the sixth tier, once it is shown", function()
-  for tier, shown in pairs({ [5] = 1, [6] = 0 }) do
-    local m = window(flair({ tier = tier, shown = shown }))
-    t.eq({ piece(m, card .. "mark_statue"), piece(m, "sm_panel_flair_look_edge") }, {})
+t.test("the gold edge is on the preview from the sixth tier and the statue at the ninth, once it is shown", function()
+  for _, one in ipairs({ { 5, 1, false, false }, { 6, 1, true, false }, { 8, 1, true, false }, { 9, 1, true, true },
+    { 9, 0, false, false }, { 6, 1, true, true, fixtures.sixTiers } }) do
+    local tier, shown, edge, statue, parts = unpack(one, 1, 5)
+    local m = window(flair({ tier = tier, shown = shown, parts = parts }))
+    t.eq({ piece(m, "sm_panel_flair_look_edge") ~= nil, piece(m, card .. "mark_statue") ~= nil }, { edge, statue },
+      tier .. (parts and " of six" or ""))
   end
-  local m = window(flair({ tier = 6, shown = 1 }))
+  local m = window(flair({ tier = 9, shown = 1 }))
   local edge, band = piece(m, "sm_panel_flair_look_edge"), piece(m, card .. "band")
   t.has(edge.style, "double " .. theme.color("or_fill"))
   t.eq({ band.x - edge.x, band.y - edge.y, edge.w - band.w }, { 7, 7, 14 })
   t.ok(piece(m, card .. "mark_statue"))
+end)
+
+t.test("a name in a theme's colors has them in the row and on the card, with the light, and when it is kept", function()
+  local m = window(flair({ tier = 8, shown = 1 }, { name = "starfall", movement = "on" }))
+  local colored = StickMUD.parts.manyColors("Rowena", "starfall")
+  t.has(m.widget("sm_panel_flair_row_row1_text").text, "<b>" .. colored .. "</b>")
+  m.advance(0.1)
+  t.has(m.widget(card .. "name").text, theme.color("earth_tint"))
+  tell(m, { tier = 8, shown = 1 }, { name = "starfall" })
+  t.has(m.widget(card .. "name").text, colored)
+  t.eq(finish(m), worn)
+  StickMUD.settings.set("theme", "day")
+  m.advance(0)
+  local byDay = StickMUD.parts.manyColors("Rowena", "starfall")
+  t.ok(byDay ~= colored)
+  t.has(m.widget(card .. "name").text, byDay)
+  t.has(m.widget("sm_panel_flair_row_row1_text").text, byDay)
+  tell(m, { tier = 7, shown = 1 }, { name = "starfall" })
+  t.eq(finish(m), { patreon = "See it on Patreon",
+    says = "This is kept for you. Others see it again when you have Unearthly." })
 end)
 
 -- ---- Room for it all --------------------------------------------------------------------------------------------
@@ -1103,7 +2147,8 @@ t.test("both buttons and the longest sentence fit in every window and text size"
         end
         local note = table.concat({ size[1], size[2], text, says(m, ending .. "says") }, " ")
         local whole, form = m.widget("sm_drawer_back"), m.widget("sm_panel_flair_form_page")
-        local wear, more, line = piece(m, ending .. "wear" .. text), piece(m, ending .. "patreon_too" .. text),
+        local own = StickMUD.panels.defs.flair.plan.short or text
+        local wear, more, line = piece(m, ending .. "wear" .. own), piece(m, ending .. "patreon_too" .. own),
           piece(m, ending .. "says")
         t.ok(form.h >= 60, note .. ": only " .. form.h .. " for the choices")
         t.ok(form.y + form.h <= wear.y, note)
@@ -1112,7 +2157,7 @@ t.test("both buttons and the longest sentence fit in every window and text size"
           t.ok(one.y + one.h <= whole.y + whole.h, note .. ": out of sight")
         end
         t.ok(more.x >= wear.x + wear.w or more.y >= wear.y + wear.h, note .. ": the buttons lie on each other")
-        t.ok(line.y >= more.y + more.h or line.x >= more.x + more.w, note .. ": the words lie on a button")
+        t.ok(not line or line.y >= more.y + more.h or line.x >= more.x + more.w, note .. ": the words lie on a button")
         for _, one in ipairs({ wear, more }) do
           t.ok(getLabelSizeHint(one.name) <= one.w, note .. ": " .. one.name .. " is cut")
         end
@@ -1122,7 +2167,8 @@ t.test("both buttons and the longest sentence fit in every window and text size"
     end
   end
   t.eq({ stacked, beside }, { true, true })
-  t.eq({ rows["640 24"], rows["640 18"], rows["800 24"] }, { false, true, true }, "the row goes only where it must")
+  t.eq({ rows["640 24"], rows["640 18"] }, { false, false }, "the row goes only where it must")
+  t.eq({ rows["800 14"], rows["800 24"], rows["1000 18"], rows["1440 24"] }, { true, true, true, true })
 end)
 
 local windows = { { 1920, 1080 }, { 1440, 900 }, { 1000, 700 }, { 800, 600 }, { 640, 480 } }
@@ -1135,7 +2181,8 @@ t.test("the preview and the button stay in sight in every window and text size, 
       pick(m, "movement", "on")
       local note = table.concat({ size[1], size[2], text }, " ")
       local panel = m.widget("sm_panel_flair_form_page")
-      local look, wear, whole = piece(m, "sm_panel_flair_look"), piece(m, ending .. "wear" .. text), m.widget("sm_drawer_back")
+      local look, whole = piece(m, "sm_panel_flair_look"), m.widget("sm_drawer_back")
+      local wear = piece(m, ending .. "wear" .. (StickMUD.panels.defs.flair.plan.short or text))
       t.ok(look.h >= 40 and panel.h >= 60, note .. ": " .. look.h .. " and " .. panel.h)
       t.ok(look.y + look.h <= panel.y and panel.y + panel.h <= wear.y, note)
       t.ok(wear.y + wear.h <= whole.y + whole.h, note .. ": the button is out of sight")
@@ -1235,7 +2282,7 @@ local function supportWords(m)
   return made
 end
 
-t.test("Support lists the six tiers and what each adds, and thanks a donor by the tier's name", function()
+t.test("Support lists the nine tiers and what each adds, and thanks a donor by the tier's name", function()
   local m = window()
   StickMUD.panels.open("support")
   m.advance(0)
@@ -1248,14 +2295,22 @@ t.test("Support lists the six tiers and what each adds, and thanks a donor by th
     "Extraordinary", "A frame around your portrait.",
     "Well-renowned", "Four more colors for your name, and a scene on your card.",
     "Fabled", "Movement on your card, and a light that goes over your name.",
-    "God-like", "A gold edge around your card, and a mark for your statue in the game.",
-    "Each tier includes the ones before it. Flair changes how you look to others and nothing else.",
+    "Legendary", "A gold edge around your card.",
+    "Mythical", "A living edge around your card, in one of ten themes.",
+    "Unearthly", "A crest on your card, and a name in several colors.",
+    "God-like", "A sweep across your card when it opens, and a mark for your statue in the game.",
+    "Each tier includes the ones before it. Flair changes how you look to others and nothing else. Edges move and "
+      .. "sweeps play only with Movement set to “Moving” in “Your flair”.",
     "Try it on",
   }
   t.eq(supportWords(m), all)
   tell(m, { tier = 5, tier_name = "Fabled" })
   table.insert(all, 1, "Thank you for supporting StickMUD. Your tier is Fabled.")
   t.eq(supportWords(m), all)
+  for _, one in ipairs({ { 6, "Legendary" }, { 9, "God-like" }, { 6, "God-like", fixtures.sixTiers } }) do
+    tell(m, { tier = one[1], tier_name = one[2], parts = one[3] })
+    t.eq(supportWords(m)[1], "Thank you for supporting StickMUD. Your tier is " .. one[2] .. ".")
+  end
   m.click("sm_panel_support_form_page_flair")
   m.advance(0)
   t.ok(StickMUD.panels.isVisible("flair"))

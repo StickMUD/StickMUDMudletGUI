@@ -1,0 +1,228 @@
+# The edge and the crest around a card, with invented players: both of one theme, standing still and moving, two themes
+# mixed, a crest without an edge and an edge without a crest, and one's own card. Then another player, the setting
+# Movement, day and night, a flair that is taken back, a window that gets smaller and larger with the card open, and the
+# end. In "still1" and "still2" nothing may differ, in the four pictures of "moves" all pieces are at the same step.
+# Only for 1440x900, day and night: it takes the window to 1000x700 and 800x600 by itself.
+gmcp Char.Name {"name": "Tamsin", "fullname": "Tamsin"}
+fixture Char.Status
+gmcp Char.Status {"name": "Tamsin", "fullname": "Tamsin", "level": 60}
+fixture Char.Vitals
+do StickMUD.layout.setMode("balanced")
+do if not StickMUD.panels.isVisible("players") then StickMUD.panels.open("players") end
+lua cardof.lua
+lua finery.lua
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "flair": {"card": "gold", "name": "bones", "banner": "none", "frame": "thorns", "scene": "spirit", "movement": "off", "edge": "bones", "crest": "winter", "sweep": "none"}}, {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "off", "edge": "wildfire", "crest": "wildfire", "sweep": "none"}}, {"name": "maeve", "level": 77, "race": "half-elf", "guild": "bard", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Gone sailing", "flair": {"card": "gold", "name": "riptide", "banner": "none", "frame": "line", "scene": "water", "movement": "on", "edge": "riptide", "crest": "riptide", "sweep": "none"}}, {"name": "corvin", "level": 64, "race": "half-elf", "guild": "monk", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Riding the wind", "flair": {"card": "gold", "name": "gold", "banner": "none", "frame": "stars", "scene": "wind", "movement": "on", "edge": "gale", "crest": "warlord", "sweep": "none"}}, {"name": "hild", "level": 72, "race": "tiefling", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 8, "words": "Reading the stars", "flair": {"card": "gold", "name": "starfall", "banner": "none", "frame": "none", "scene": "spirit", "movement": "on", "edge": "none", "crest": "starfall", "sweep": "none"}}, {"name": "tock", "level": 51, "race": "goblin", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 7, "words": "Mind the gears", "flair": {"card": "earth", "name": "fire", "banner": "none", "frame": "none", "scene": "none", "movement": "on", "edge": "clockwork", "crest": "none", "sweep": "none"}}, {"name": "osric", "level": 40, "race": "human", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+# Both of one theme. Without movement they stand still.
+do return liveCard("Brannoc")
+gmcp Game.Players.Info {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "off", "edge": "wildfire", "crest": "wildfire", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "edge wildfire stands, crest wildfire", made) return made
+do return liveRoom()
+shot still1
+tidy card
+wait 1
+shot still2
+# With movement.
+do return liveCard("Maeve")
+gmcp Game.Players.Info {"name": "maeve", "level": 77, "race": "half-elf", "guild": "bard", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Gone sailing", "flair": {"card": "gold", "name": "riptide", "banner": "none", "frame": "line", "scene": "water", "movement": "on", "edge": "riptide", "crest": "riptide", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "edge riptide moves, crest riptide", made) return made
+do return liveRoom()
+shot moves1
+tidy card
+wait 0.5
+shot moves2
+wait 0.5
+shot moves3
+wait 0.5
+shot moves4
+# After a minute all pieces are still in step.
+wait 60
+shot moves5
+# The setting Movement holds the edge at its first step, and starts it again.
+do StickMUD.settings.set("movement", false)
+wait 0.5
+do local made = liveFinery() assert(made == "edge riptide stands, crest riptide", made) return made
+do return liveRoom()
+shot held1
+tidy card
+wait 1
+shot held2
+do StickMUD.settings.set("movement", true)
+wait 0.5
+do local made = liveFinery() assert(made == "edge riptide moves, crest riptide", made) return made
+do return liveRoom()
+shot again
+tidy card
+# Two themes, and one part without the other.
+do return liveCard("Corvin")
+gmcp Game.Players.Info {"name": "corvin", "level": 64, "race": "half-elf", "guild": "monk", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Riding the wind", "flair": {"card": "gold", "name": "gold", "banner": "none", "frame": "stars", "scene": "wind", "movement": "on", "edge": "gale", "crest": "warlord", "sweep": "none"}, "alignment": "good", "age": "12d 1h", "top_rankings": {}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "edge gale moves, crest warlord", made) return made
+do return liveRoom()
+shot mixed
+tidy card
+do return liveCard("Hild")
+gmcp Game.Players.Info {"name": "hild", "level": 72, "race": "tiefling", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 8, "words": "Reading the stars", "flair": {"card": "gold", "name": "starfall", "banner": "none", "frame": "none", "scene": "spirit", "movement": "on", "edge": "none", "crest": "starfall", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "crest starfall", made) return made
+do return liveRoom()
+shot crest
+tidy card
+do return liveCard("Tock")
+gmcp Game.Players.Info {"name": "tock", "level": 51, "race": "goblin", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 7, "words": "Mind the gears", "flair": {"card": "earth", "name": "fire", "banner": "none", "frame": "none", "scene": "none", "movement": "on", "edge": "clockwork", "crest": "none", "sweep": "none"}, "alignment": "good", "age": "12d 1h", "top_rankings": {}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "edge clockwork moves", made) return made
+do return liveRoom()
+shot edge
+tidy card
+# A click on the edge beside the card goes through it and closes the card.
+do return liveCard("Corvin")
+gmcp Game.Players.Info {"name": "corvin", "level": 64, "race": "half-elf", "guild": "monk", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Riding the wind", "flair": {"card": "gold", "name": "gold", "banner": "none", "frame": "stars", "scene": "wind", "movement": "on", "edge": "gale", "crest": "warlord", "sweep": "none"}, "alignment": "good", "age": "12d 1h", "top_rankings": {}, "top_sailing": []}
+wait 0.5
+do assert(liveOver(166, 400), "the edge is somewhere else") return "the edge is at 166,400"
+press 166 428
+wait 0.3
+do assert(not StickMUD.parts.popupAt(), "the click did not go through the edge") return "closed by a click"
+# Somebody without any, then one's own card.
+do return liveCard("Osric")
+gmcp Game.Players.Info {"name": "osric", "level": 40, "race": "human", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "alignment": "good", "age": "12d 1h", "top_rankings": {}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "nothing", made) return made
+do return liveRoom()
+shot none
+tidy card
+do return liveCard("Tamsin")
+gmcp Game.Players.Info {"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "flair": {"card": "gold", "name": "bones", "banner": "none", "frame": "thorns", "scene": "spirit", "movement": "off", "edge": "bones", "crest": "winter", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "edge bones stands, crest winter", made) return made
+do return liveRoom()
+shot own
+tidy card
+# The other themes on one open card, and both taken back.
+do return liveCard("Brannoc")
+gmcp Game.Players.Info {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "off", "edge": "wildfire", "crest": "wildfire", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "flair": {"card": "gold", "name": "bones", "banner": "none", "frame": "thorns", "scene": "spirit", "movement": "off", "edge": "bones", "crest": "winter", "sweep": "none"}}, {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "on", "edge": "wildwood", "crest": "wildwood", "sweep": "none"}}, {"name": "maeve", "level": 77, "race": "half-elf", "guild": "bard", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Gone sailing", "flair": {"card": "gold", "name": "riptide", "banner": "none", "frame": "line", "scene": "water", "movement": "on", "edge": "riptide", "crest": "riptide", "sweep": "none"}}, {"name": "corvin", "level": 64, "race": "half-elf", "guild": "monk", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Riding the wind", "flair": {"card": "gold", "name": "gold", "banner": "none", "frame": "stars", "scene": "wind", "movement": "on", "edge": "gale", "crest": "warlord", "sweep": "none"}}, {"name": "hild", "level": 72, "race": "tiefling", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 8, "words": "Reading the stars", "flair": {"card": "gold", "name": "starfall", "banner": "none", "frame": "none", "scene": "spirit", "movement": "on", "edge": "none", "crest": "starfall", "sweep": "none"}}, {"name": "tock", "level": 51, "race": "goblin", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 7, "words": "Mind the gears", "flair": {"card": "earth", "name": "fire", "banner": "none", "frame": "none", "scene": "none", "movement": "on", "edge": "clockwork", "crest": "none", "sweep": "none"}}, {"name": "osric", "level": 40, "race": "human", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+gmcp Game.Players.Info {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "on", "edge": "wildwood", "crest": "wildwood", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "edge wildwood moves, crest wildwood", made) return made
+do return liveRoom()
+shot wildwood
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "flair": {"card": "gold", "name": "bones", "banner": "none", "frame": "thorns", "scene": "spirit", "movement": "off", "edge": "bones", "crest": "winter", "sweep": "none"}}, {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "on", "edge": "winter", "crest": "bones", "sweep": "none"}}, {"name": "maeve", "level": 77, "race": "half-elf", "guild": "bard", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Gone sailing", "flair": {"card": "gold", "name": "riptide", "banner": "none", "frame": "line", "scene": "water", "movement": "on", "edge": "riptide", "crest": "riptide", "sweep": "none"}}, {"name": "corvin", "level": 64, "race": "half-elf", "guild": "monk", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Riding the wind", "flair": {"card": "gold", "name": "gold", "banner": "none", "frame": "stars", "scene": "wind", "movement": "on", "edge": "gale", "crest": "warlord", "sweep": "none"}}, {"name": "hild", "level": 72, "race": "tiefling", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 8, "words": "Reading the stars", "flair": {"card": "gold", "name": "starfall", "banner": "none", "frame": "none", "scene": "spirit", "movement": "on", "edge": "none", "crest": "starfall", "sweep": "none"}}, {"name": "tock", "level": 51, "race": "goblin", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 7, "words": "Mind the gears", "flair": {"card": "earth", "name": "fire", "banner": "none", "frame": "none", "scene": "none", "movement": "on", "edge": "clockwork", "crest": "none", "sweep": "none"}}, {"name": "osric", "level": 40, "race": "human", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+gmcp Game.Players.Info {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "on", "edge": "winter", "crest": "bones", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "edge winter moves, crest bones", made) return made
+do return liveRoom()
+shot winter
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "flair": {"card": "gold", "name": "bones", "banner": "none", "frame": "thorns", "scene": "spirit", "movement": "off", "edge": "bones", "crest": "winter", "sweep": "none"}}, {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "on", "edge": "warlord", "crest": "clockwork", "sweep": "none"}}, {"name": "maeve", "level": 77, "race": "half-elf", "guild": "bard", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Gone sailing", "flair": {"card": "gold", "name": "riptide", "banner": "none", "frame": "line", "scene": "water", "movement": "on", "edge": "riptide", "crest": "riptide", "sweep": "none"}}, {"name": "corvin", "level": 64, "race": "half-elf", "guild": "monk", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Riding the wind", "flair": {"card": "gold", "name": "gold", "banner": "none", "frame": "stars", "scene": "wind", "movement": "on", "edge": "gale", "crest": "warlord", "sweep": "none"}}, {"name": "hild", "level": 72, "race": "tiefling", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 8, "words": "Reading the stars", "flair": {"card": "gold", "name": "starfall", "banner": "none", "frame": "none", "scene": "spirit", "movement": "on", "edge": "none", "crest": "starfall", "sweep": "none"}}, {"name": "tock", "level": 51, "race": "goblin", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 7, "words": "Mind the gears", "flair": {"card": "earth", "name": "fire", "banner": "none", "frame": "none", "scene": "none", "movement": "on", "edge": "clockwork", "crest": "none", "sweep": "none"}}, {"name": "osric", "level": 40, "race": "human", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+gmcp Game.Players.Info {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "on", "edge": "warlord", "crest": "clockwork", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "edge warlord moves, crest clockwork", made) return made
+do return liveRoom()
+shot warlord
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "flair": {"card": "gold", "name": "bones", "banner": "none", "frame": "thorns", "scene": "spirit", "movement": "off", "edge": "bones", "crest": "winter", "sweep": "none"}}, {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "on", "edge": "harlequin", "crest": "harlequin", "sweep": "none"}}, {"name": "maeve", "level": 77, "race": "half-elf", "guild": "bard", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Gone sailing", "flair": {"card": "gold", "name": "riptide", "banner": "none", "frame": "line", "scene": "water", "movement": "on", "edge": "riptide", "crest": "riptide", "sweep": "none"}}, {"name": "corvin", "level": 64, "race": "half-elf", "guild": "monk", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Riding the wind", "flair": {"card": "gold", "name": "gold", "banner": "none", "frame": "stars", "scene": "wind", "movement": "on", "edge": "gale", "crest": "warlord", "sweep": "none"}}, {"name": "hild", "level": 72, "race": "tiefling", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 8, "words": "Reading the stars", "flair": {"card": "gold", "name": "starfall", "banner": "none", "frame": "none", "scene": "spirit", "movement": "on", "edge": "none", "crest": "starfall", "sweep": "none"}}, {"name": "tock", "level": 51, "race": "goblin", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 7, "words": "Mind the gears", "flair": {"card": "earth", "name": "fire", "banner": "none", "frame": "none", "scene": "none", "movement": "on", "edge": "clockwork", "crest": "none", "sweep": "none"}}, {"name": "osric", "level": 40, "race": "human", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+gmcp Game.Players.Info {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "on", "edge": "harlequin", "crest": "harlequin", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "edge harlequin moves, crest harlequin", made) return made
+do return liveRoom()
+shot harlequin
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "flair": {"card": "gold", "name": "bones", "banner": "none", "frame": "thorns", "scene": "spirit", "movement": "off", "edge": "bones", "crest": "winter", "sweep": "none"}}, {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "on", "edge": "starfall", "crest": "gale", "sweep": "none"}}, {"name": "maeve", "level": 77, "race": "half-elf", "guild": "bard", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Gone sailing", "flair": {"card": "gold", "name": "riptide", "banner": "none", "frame": "line", "scene": "water", "movement": "on", "edge": "riptide", "crest": "riptide", "sweep": "none"}}, {"name": "corvin", "level": 64, "race": "half-elf", "guild": "monk", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Riding the wind", "flair": {"card": "gold", "name": "gold", "banner": "none", "frame": "stars", "scene": "wind", "movement": "on", "edge": "gale", "crest": "warlord", "sweep": "none"}}, {"name": "hild", "level": 72, "race": "tiefling", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 8, "words": "Reading the stars", "flair": {"card": "gold", "name": "starfall", "banner": "none", "frame": "none", "scene": "spirit", "movement": "on", "edge": "none", "crest": "starfall", "sweep": "none"}}, {"name": "tock", "level": 51, "race": "goblin", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 7, "words": "Mind the gears", "flair": {"card": "earth", "name": "fire", "banner": "none", "frame": "none", "scene": "none", "movement": "on", "edge": "clockwork", "crest": "none", "sweep": "none"}}, {"name": "osric", "level": 40, "race": "human", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+gmcp Game.Players.Info {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "on", "edge": "starfall", "crest": "gale", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "edge starfall moves, crest gale", made) return made
+do return liveRoom()
+shot starfall
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "flair": {"card": "gold", "name": "bones", "banner": "none", "frame": "thorns", "scene": "spirit", "movement": "off", "edge": "bones", "crest": "winter", "sweep": "none"}}, {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "off", "edge": "plasma", "crest": "none", "sweep": "none"}}, {"name": "maeve", "level": 77, "race": "half-elf", "guild": "bard", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Gone sailing", "flair": {"card": "gold", "name": "riptide", "banner": "none", "frame": "line", "scene": "water", "movement": "on", "edge": "riptide", "crest": "riptide", "sweep": "none"}}, {"name": "corvin", "level": 64, "race": "half-elf", "guild": "monk", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Riding the wind", "flair": {"card": "gold", "name": "gold", "banner": "none", "frame": "stars", "scene": "wind", "movement": "on", "edge": "gale", "crest": "warlord", "sweep": "none"}}, {"name": "hild", "level": 72, "race": "tiefling", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 8, "words": "Reading the stars", "flair": {"card": "gold", "name": "starfall", "banner": "none", "frame": "none", "scene": "spirit", "movement": "on", "edge": "none", "crest": "starfall", "sweep": "none"}}, {"name": "tock", "level": 51, "race": "goblin", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 7, "words": "Mind the gears", "flair": {"card": "earth", "name": "fire", "banner": "none", "frame": "none", "scene": "none", "movement": "on", "edge": "clockwork", "crest": "none", "sweep": "none"}}, {"name": "osric", "level": 40, "race": "human", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+gmcp Game.Players.Info {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "off", "edge": "plasma", "crest": "none", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "nothing", made) return made
+do return liveRoom()
+shot taken
+tidy card
+gmcp Game.Players.List [{"name": "tamsin", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "flair": {"card": "gold", "name": "bones", "banner": "none", "frame": "thorns", "scene": "spirit", "movement": "off", "edge": "bones", "crest": "winter", "sweep": "none"}}, {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "off", "edge": "wildfire", "crest": "wildfire", "sweep": "none"}}, {"name": "maeve", "level": 77, "race": "half-elf", "guild": "bard", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Gone sailing", "flair": {"card": "gold", "name": "riptide", "banner": "none", "frame": "line", "scene": "water", "movement": "on", "edge": "riptide", "crest": "riptide", "sweep": "none"}}, {"name": "corvin", "level": 64, "race": "half-elf", "guild": "monk", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Riding the wind", "flair": {"card": "gold", "name": "gold", "banner": "none", "frame": "stars", "scene": "wind", "movement": "on", "edge": "gale", "crest": "warlord", "sweep": "none"}}, {"name": "hild", "level": 72, "race": "tiefling", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 8, "words": "Reading the stars", "flair": {"card": "gold", "name": "starfall", "banner": "none", "frame": "none", "scene": "spirit", "movement": "on", "edge": "none", "crest": "starfall", "sweep": "none"}}, {"name": "tock", "level": 51, "race": "goblin", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 7, "words": "Mind the gears", "flair": {"card": "earth", "name": "fire", "banner": "none", "frame": "none", "scene": "none", "movement": "on", "edge": "clockwork", "crest": "none", "sweep": "none"}}, {"name": "osric", "level": 40, "race": "human", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}]
+gmcp Game.Players.Info {"name": "brannoc", "level": 88, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "The forge is lit", "clan_tag": "EMBER", "flair": {"card": "gold", "name": "wildfire", "banner": "none", "frame": "laurel", "scene": "fire", "movement": "off", "edge": "wildfire", "crest": "wildfire", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.5
+do local made = liveFinery() assert(made == "edge wildfire stands, crest wildfire", made) return made
+do return liveRoom()
+shot back
+tidy card
+# Day and night with the card open.
+do liveMode = StickMUD.settings.get("theme") StickMUD.settings.set("theme", StickMUD.theme.mode == "day" and "night" or "day")
+wait 0.5
+do local made = liveFinery() assert(made == "edge wildfire stands, crest wildfire", made) return made
+do return liveRoom()
+shot otherlook
+tidy card
+do StickMUD.settings.set("theme", liveMode) liveMode = nil
+# A smaller window with a high card, where the top of the edge gives way and the crest may, then with a low one.
+do return liveCard("Maeve")
+gmcp Game.Players.Info {"name": "maeve", "level": 77, "race": "half-elf", "guild": "bard", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Gone sailing", "flair": {"card": "gold", "name": "riptide", "banner": "none", "frame": "line", "scene": "water", "movement": "on", "edge": "riptide", "crest": "riptide", "sweep": "none"}, "alignment": "good", "age": "41d 6h", "clan": "lantern", "clan_name": "The Lanternwrights", "clan_leader": 1, "deity": "boccob", "kingdom": "Eidolon", "noble_title": "Baron", "top_rankings": {"fire magic": 2}, "top_sailing": []}
+wait 0.3
+do setMainWindowSize(1000, 700)
+wait 0.5
+do local made = liveFinery() assert(made:find("edge riptide moves", 1, true), made) return made
+do return liveRoom()
+shot maeve-1000
+tidy card
+do setMainWindowSize(800, 600)
+wait 0.5
+do local made = liveFinery() assert(made:find("edge riptide moves", 1, true), made) return made
+do return liveRoom()
+shot maeve-800
+tidy card
+do setMainWindowSize(1440, 900)
+wait 0.5
+do return liveRoom()
+shot maeve-1440
+tidy card
+do return liveCard("Tock")
+gmcp Game.Players.Info {"name": "tock", "level": 51, "race": "goblin", "guild": "none", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 7, "words": "Mind the gears", "flair": {"card": "earth", "name": "fire", "banner": "none", "frame": "none", "scene": "none", "movement": "on", "edge": "clockwork", "crest": "none", "sweep": "none"}, "alignment": "good", "age": "12d 1h", "top_rankings": {}, "top_sailing": []}
+wait 0.3
+do setMainWindowSize(1000, 700)
+wait 0.5
+do local made = liveFinery() assert(made:find("edge clockwork moves", 1, true), made) return made
+do return liveRoom()
+shot tock-1000
+tidy card
+do setMainWindowSize(800, 600)
+wait 0.5
+do local made = liveFinery() assert(made:find("edge clockwork moves", 1, true), made) return made
+do return liveRoom()
+shot tock-800
+tidy card
+do setMainWindowSize(1440, 900)
+wait 0.5
+do return liveRoom()
+shot tock-1440
+tidy card
+do return liveCard("Corvin")
+gmcp Game.Players.Info {"name": "corvin", "level": 64, "race": "half-elf", "guild": "monk", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 9, "words": "Riding the wind", "flair": {"card": "gold", "name": "gold", "banner": "none", "frame": "stars", "scene": "wind", "movement": "on", "edge": "gale", "crest": "warlord", "sweep": "none"}, "alignment": "good", "age": "12d 1h", "top_rankings": {}, "top_sailing": []}
+wait 0.3
+do setMainWindowSize(1000, 700)
+wait 0.5
+do local made = liveFinery() assert(made:find("edge gale moves", 1, true), made) return made
+do return liveRoom()
+shot corvin-1000
+tidy card
+do setMainWindowSize(800, 600)
+wait 0.5
+do local made = liveFinery() assert(made:find("edge gale moves", 1, true), made) return made
+do return liveRoom()
+shot corvin-800
+tidy card
+do setMainWindowSize(1440, 900)
+wait 0.5
+do return liveRoom()
+shot corvin-1440
+tidy card
+# The end: nothing is left, and nothing goes on.
+do StickMUD.card.close()
+wait 0.3
+do assert(not Geyser.windowList.sm_over, "the popup is still there") for _, id in ipairs({ "top1", "left1", "top_left", "crest" }) do assert(not windowType("sm_over_finery_" .. id), id .. " is still there") end return "nothing is left"
+shot closed
+tidy players

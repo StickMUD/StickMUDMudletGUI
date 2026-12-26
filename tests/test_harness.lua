@@ -556,6 +556,20 @@ t.test("a clock that is put right fires no timer and holds none back", function(
   end
 end)
 
+t.test("a timer takes no nil for whether it comes again, as in Mudlet", function()
+  local m = t.mudlet{}
+  local function work() end
+  local done, problem = pcall(tempTimer, 1, work, nil)
+  t.eq(done, false)
+  t.has(problem, "bad argument #3 type (boolean expected, got nil)")
+  t.eq({ #m.takeErrors(), m.timerCount() }, { 1, 0 })
+  tempTimer(1, work)
+  tempTimer(1, work, false)
+  tempTimer(1, work, true)
+  m.advance(1)
+  t.eq(m.timerCount(), 1)
+end)
+
 t.test("yajl writes an empty table as a list, as Mudlet's does", function()
   t.mudlet{}
   t.eq(yajl.to_string({ a = {}, b = { 1.5, "x\"y", true } }), '{"a":[],"b":[1.5,"x\\"y",true]}')
@@ -610,12 +624,18 @@ t.test("a label shows a moving picture until it gets words, and only one that is
   -- As in Mudlet 5.1.2: the text is empty already, so this changes nothing.
   label:rawEcho("")
   t.eq({ m.widget("a").movie, label:startMovie() }, { path, true })
+  m.advance(2)
   label:pauseMovie()
-  t.eq(m.widget("a").moviePaused, true)
+  m.advance(5)
+  label:pauseMovie()
+  t.eq({ m.widget("a").moviePaused, m.widget("a").movieAt }, { true, 2 })
   label:startMovie()
-  t.eq(m.widget("a").moviePaused, false)
+  m.advance(1)
+  t.eq({ m.widget("a").moviePaused, m.widget("a").movieAt }, { false, 3 })
+  label:setMovie(path)
+  t.eq(m.widget("a").movieAt, 0)
   label:rawEcho(" ")
-  t.eq({ m.widget("a").movie }, {})
+  t.eq({ m.widget("a").movie, m.widget("a").movieAt }, {})
   t.eq({ label:startMovie() }, { nil, "no movie found at label 'a'" })
 end)
 
@@ -724,6 +744,22 @@ t.test("table.save hands back a failed write or close, as Mudlet's does", functi
   end
 end)
 
+t.test("a live region's new text is announced, not its name, and only while it is to be seen", function()
+  local m = t.mudlet{}
+  createLabel("words", 0, 0, 100, 20, 1)
+  echo("words", "not live yet")
+  setLabelLiveRegion("words", "polite")
+  setLabelAccessibleName("words", "a longer name")
+  echo("words", "<b>not</b> live<br>yet")
+  t.eq(m.announced, {})
+  echo("words", "a &amp; b")
+  hideWindow("words")
+  echo("words", "unseen")
+  showWindow("words")
+  echo("words", "")
+  t.eq(m.announced, { "a & b" })
+end)
+
 t.test("patterns match as Perl's do", function()
   local match = require("regex").match
   local layout = "^gui layout(?: (quiet|balanced|full))?$"
@@ -755,6 +791,8 @@ t.test("a label's size grows with its text, a command is picked by its name or s
   local label = Geyser.Label:new({ name = "a", x = 0, y = 0, width = 10, height = 10 })
   label:rawEcho('<div style="font-size: 20px;"><b>four</b><br>&lt;</div>')
   t.eq({ getLabelSizeHint("a") }, { 48, 56 })
+  label:rawEcho('<div style="font-size: 20px;"><b>f\226\128\140our\226\128\140</b></div>')
+  t.eq({ getLabelSizeHint("a") }, { 48, 28 }, "what keeps two letters apart has no width")
   local heard
   registerAnonymousEventHandler("sysCommandClicked", function(_, id) heard = id end)
   local id = addCommand({ name = "Close", shortcut = "Escape" })

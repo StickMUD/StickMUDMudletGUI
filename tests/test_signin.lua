@@ -20,7 +20,7 @@ local function receiveAll(m)
     end
   end
   m.receive("Char.Status", t.copy(fixtures["Char.Status"], { level = 88, title = "the Wary" }))
-  m.receive("Char.Flair", fixtures["Char.Flair"])
+  m.receive("Char.Flair", t.copy(fixtures["Char.Flair"], { tier = 9, tier_name = "God-like" }))
   m.receive("Room.Info", t.copy(fixtures["Room.Info"], { details = { "bank", "shop" } }))
   m.receive("Room.Players", { { name = "orin", fullname = "Orin is here" } })
   m.receive("Game.Players.List", { { name = "orin", level = 61, race = "dwarf", guild = "fighter", gender = "male" } })
@@ -162,8 +162,8 @@ t.test("signed in, every button still sends its command", function()
   table.sort(commands)
   t.eq(commands, {
     "\\area", "\\balance", "\\east", "\\equipment", "\\finger orin", "\\flair banner wind", "\\flair card wind",
-    "\\flair frame thorns", "\\flair name water", "\\flair scene wind", "\\flair show off",
-    "\\look at " .. idOfFirst, "\\media",
+    "\\flair crest winter", "\\flair edge winter", "\\flair frame thorns", "\\flair name winter",
+    "\\flair scene wind", "\\flair show off", "\\flair sweep winter", "\\look at " .. idOfFirst, "\\media",
     "\\media ambience off", "\\media ambience on", "\\media mute combat", "\\media mute comm", "\\media mute event",
     "\\media mute fishing", "\\media mute status", "\\media mute ui", "\\media mute world", "\\media off", "\\media on",
     "\\media unmute combat", "\\media unmute comm", "\\media unmute event", "\\media unmute fishing",

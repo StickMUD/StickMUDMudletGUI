@@ -39,8 +39,8 @@ end
 function liveRowWorn(name)
   for id, widget in pairs(StickMUD.panels.defs.players.list.windowList) do
     local row = id:match("^(.*_row%d+)_text$")
-    if row and not widget.hidden and (widget.html:gsub("<[^>]*>", "")):find("^" .. name) then
-      local made = { widget.html:find("^<div[^>]*><span") and "color" or nil }
+    if row and not widget.hidden and (widget.html:gsub("<[^>]*>", ""):gsub("\226\128\140", "")):find("^" .. name) then
+      local made = { widget.html:find("^<div[^>]*><b><span") and "color" or nil }
       for _, part in ipairs({ "tag", "heart" }) do
         made[#made + 1] = shows(row .. "_" .. part) and part or nil
       end

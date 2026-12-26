@@ -9,7 +9,10 @@ support.tiers = {
   { name = "Extraordinary", adds = "A frame around your portrait." },
   { name = "Well-renowned", adds = "Four more colors for your name, and a scene on your card." },
   { name = "Fabled", adds = "Movement on your card, and a light that goes over your name." },
-  { name = "God-like", adds = "A gold edge around your card, and a mark for your statue in the game." },
+  { name = "Legendary", adds = "A gold edge around your card." },
+  { name = "Mythical", adds = "A living edge around your card, in one of ten themes." },
+  { name = "Unearthly", adds = "A crest on your card, and a name in several colors." },
+  { name = "God-like", adds = "A sweep across your card when it opens, and a mark for your statue in the game." },
 }
 
 local panel = { id = "support", title = "Support StickMUD", icon = "heart", topics = { "flair" } }
@@ -40,7 +43,8 @@ local function fill(form)
   for i, tier in ipairs(support.tiers) do
     form.row("tier" .. i, tier.name, tier.adds, {})
   end
-  form.words("include", "Each tier includes the ones before it. Flair changes how you look to others and nothing else.")
+  form.words("include", "Each tier includes the ones before it. Flair changes how you look to others and nothing else. "
+    .. "Edges move and sweeps play only with Movement set to “Moving” in “Your flair”.")
   form.gap(8)
   form.buttons({ { id = "flair", text = "Try it on", tip = "Open “Your flair”", onClick = function()
     panels.open("flair")

@@ -449,7 +449,8 @@ t.test("Game.Info is a moment each time it comes, and is not replayed by a clear
   t.eq(calls, { { "level" }, { "level" } })
 end)
 
-local plainLook = { card = "gold", name = "plain", banner = "none", frame = "none", scene = "none", movement = "off" }
+local plainLook = { card = "gold", name = "plain", banner = "none", frame = "none", scene = "none", movement = "off",
+  edge = "none", crest = "none", sweep = "none" }
 
 local function player(name, level, changes)
   return t.copy({ name = name, level = level, race = "elf", guild = "mage", gender = "female", coder = 0, afk = 0,
@@ -688,9 +689,9 @@ t.test("flair the GUI does not know is the default, and raises nothing", functio
       t.eq(bob.tier, 0, tostring(tier))
     end
   end
-  for _, tier in ipairs({ 6, 7, 12, "9" }) do
-    for _, bob in ipairs(received({ tier = tier })) do
-      t.eq(bob.tier, 6, "a tier of a newer game has all of those before it: " .. tier)
+  for sent, tier in pairs({ [6] = 6, [8] = 8, ["9"] = 9, [10] = 9, [12] = 9 }) do
+    for _, bob in ipairs(received({ tier = sent })) do
+      t.eq(bob.tier, tier, "a tier of a newer game has all of those before it: " .. sent)
     end
   end
   for _, flair in ipairs({ "gold", 4, true, { "fire", "water" }, null }) do
@@ -712,6 +713,171 @@ t.test("flair the GUI does not know is the default, and raises nothing", functio
   for _, bob in ipairs(received({ tier = 0, flair = { scene = "fire", movement = "on" } })) do
     t.eq(bob.flair, t.copy(plainLook, { scene = "fire", movement = "on" }))
   end
+end)
+
+local themes = { "wildfire", "riptide", "wildwood", "gale", "starfall", "winter", "warlord", "bones", "clockwork",
+  "harlequin" }
+
+t.test("each theme can be the edge, the crest, the sweep and the name, and no other part", function()
+  for i, theme in ipairs(themes) do
+    local other = themes[i % #themes + 1]
+    for _, bob in ipairs(received({ flair = { edge = theme, crest = other, sweep = theme, name = other,
+      card = theme, banner = theme, frame = theme, scene = theme, movement = theme } })) do
+      t.eq(bob.flair, t.copy(plainLook, { edge = theme, crest = other, sweep = theme, name = other }))
+    end
+  end
+  for _, value in ipairs({ "on", "gold", "Gale", "plasma", 7, true, {}, newproxy() }) do
+    for _, bob in ipairs(received({ flair = { edge = value, crest = value, sweep = value } })) do
+      t.eq(bob.flair, plainLook, tostring(value))
+    end
+  end
+end)
+
+-- In Core_State.lua and Core_Theme.lua the names stand by themselves.
+t.test("the state, the colors of a name and what is drawn know the same themes", function()
+  local m, state = begin()
+  local function names(of)
+    local made = {}
+    for name in pairs(of) do
+      made[#made + 1] = name
+    end
+    table.sort(made)
+    return made
+  end
+  -- Each value that the state asks for has a tier, so that all it knows come out.
+  local all = setmetatable({}, { __index = function() return 1 end })
+  gmcp.Char = { Flair = t.copy(fixtures["Char.Flair"]) }
+  gmcp.Char.Flair.parts = { edge = all, crest = all, sweep = all, name = all }
+  m.raise("gmcp.Char.Flair")
+  local colors, drawn = names(StickMUD.theme.nameColors), names(StickMUD.parts.themes)
+  t.ok(#colors > 0)
+  t.eq(drawn, colors, "drawn")
+  for _, part in ipairs({ "edge", "crest", "sweep" }) do
+    local known = t.copy(state.flair.parts[part])
+    known.none = nil
+    t.eq(names(known), colors, part)
+  end
+  local known = t.copy(state.flair.parts.name)
+  for _, plain in ipairs({ "plain", "gold", "fire", "water", "earth", "spirit" }) do
+    known[plain] = nil
+  end
+  t.eq(names(known), colors, "name")
+end)
+
+-- ---- Six tiers or nine ------------------------------------------------------------------------------------------
+
+local function ownFlair(tier, parts)
+  return t.copy(fixtures["Char.Flair"], { tier = tier, parts = parts })
+end
+
+local function tiers(state)
+  local made = {}
+  for _, one in ipairs(state.players) do
+    made[one.name] = one.tier
+  end
+  return made
+end
+
+local function withTiers()
+  return { player("ann", 9, { tier = 5 }), player("bob", 8, { tier = 6 }), player("cid", 7) }
+end
+
+t.test("in a game with six tiers the sixth is God-like, for the player, in the list and in an answer", function()
+  local m, state = begin()
+  m.receive("Char.Flair", ownFlair(6, fixtures.sixTiers))
+  t.eq(state.flair.tier, 9)
+  t.eq({ state.flair.parts.edge, state.flair.parts.crest, state.flair.parts.sweep }, { {}, {}, {} })
+  t.eq({ state.flair.parts.name.winter, state.flair.parts.name.spirit }, { nil, 4 })
+  m.receive("Game.Players.List", withTiers())
+  m.receive("Game.Players.Info", player("bob", 8, { tier = 6 }))
+  t.eq(tiers(state), { ann = 5, bob = 9, cid = 0 })
+  t.eq(state.details.bob.tier, 9)
+  m.receive("Char.Flair", ownFlair(5, fixtures.sixTiers))
+  t.eq(state.flair.tier, 5)
+end)
+
+t.test("in a game with nine tiers each is what the game says, whatever comes first", function()
+  for _, before in ipairs({ true, false }) do
+    local m, state = begin()
+    if before then
+      m.receive("Char.Flair", fixtures["Char.Flair"])
+    end
+    local rows = {}
+    for tier = 1, 9 do
+      rows[tier] = player("p" .. tier, 50 - tier, { tier = tier })
+    end
+    m.receive("Game.Players.List", rows)
+    m.receive("Game.Players.Info", rows[6])
+    local calls, cards = heard("players"), heard("player")
+    m.receive("Char.Flair", ownFlair(6))
+    t.eq(state.flair.tier, 6)
+    t.eq(column(state.players, "tier"), { 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+    t.eq({ state.details.p6.tier, #calls, #cards }, { 6, 0, 0 })
+  end
+end)
+
+t.test("a list and an answer that came before the game showed that it has six tiers are right at once", function()
+  local m, state = begin()
+  m.receive("Game.Players.List", withTiers())
+  m.receive("Game.Players.Info", player("bob", 8, { tier = 6, deity = "Ra" }))
+  m.receive("Game.Players.Info", player("ann", 9, { tier = 5 }))
+  m.receive("Game.Players.Info", {})
+  local old, answer, calls, cards = state.players, state.details.bob, heard("players"), {}
+  StickMUD.bus.on("player", "tiers", function(name)
+    cards[#cards + 1] = { name, state.players[2].tier, state.details.bob.tier }
+  end)
+  m.receive("Char.Flair", ownFlair(0, fixtures.sixTiers))
+  t.eq(tiers(state), { ann = 5, bob = 9, cid = 0 })
+  t.eq({ state.details.bob.tier, state.details.bob.deity, state.details.ann.tier }, { 9, "Ra", 5 })
+  t.eq({ #calls, cards }, { 1, { { "bob", 9, 9 } } })
+  t.eq({ old[2].tier, answer.tier }, { 6, 6 }, "what a panel keeps is not changed")
+  m.receive("Char.Flair", ownFlair(1, fixtures.sixTiers))
+  m.receive("Game.Players.List", withTiers())
+  m.receive("Game.Players.Info", player("bob", 8, { tier = 6, deity = "Ra" }))
+  t.eq({ #calls, #cards }, { 1, 1 }, "the same again is no news")
+end)
+
+t.test("how many tiers the game has is known for its line, whoever plays, and asked anew on the next one", function()
+  local m, state = begin()
+  named(m, "Char.Name", "Copilot")
+  m.receive("Char.Flair", ownFlair(6, fixtures.sixTiers))
+  named(m, "Char.Name", "guest")
+  t.eq(state.flair, nil)
+  m.receive("Game.Players.List", withTiers())
+  t.eq(tiers(state).bob, 9)
+  m.disconnect()
+  m.connect()
+  -- A guest gets no Char.Flair, so the tier counts as the game of today counts.
+  m.receive("Game.Players.List", withTiers())
+  t.eq(tiers(state).bob, 6)
+end)
+
+t.test("a game that gets nine tiers while the player is on changes nothing of an older list", function()
+  local m, state = begin()
+  m.receive("Char.Flair", ownFlair(6, fixtures.sixTiers))
+  m.receive("Game.Players.List", withTiers())
+  m.receive("Char.Flair", ownFlair(9))
+  t.eq({ state.flair.tier, tiers(state).bob }, { 9, 9 })
+  m.receive("Game.Players.List", withTiers())
+  t.eq(tiers(state).bob, 6)
+end)
+
+t.test("a list between a game's change to nine tiers and its next Char.Flair keeps seven and eight", function()
+  local m, state = begin()
+  m.receive("Char.Flair", ownFlair(6, fixtures.sixTiers))
+  local rows = { player("ann", 9, { tier = 6 }), player("bob", 8, { tier = 7 }), player("cid", 7, { tier = 8 }) }
+  m.receive("Game.Players.List", rows)
+  m.receive("Game.Players.Info", rows[2])
+  t.eq({ tiers(state), state.details.bob.tier }, { { ann = 9, bob = 7, cid = 8 }, 7 })
+  m.receive("Char.Flair", ownFlair(7))
+  t.eq({ state.flair.tier, tiers(state) }, { 7, { ann = 9, bob = 7, cid = 8 } })
+end)
+
+t.test("only a six that came before the game showed that it has six tiers is read again", function()
+  local m, state = begin()
+  m.receive("Game.Players.List", { player("ann", 9, { tier = 6 }), player("bob", 8, { tier = 7 }) })
+  m.receive("Char.Flair", ownFlair(0, fixtures.sixTiers))
+  t.eq(tiers(state), { ann = 9, bob = 7 })
 end)
 
 t.test("words and a tag are one line of plain text, not longer than the game allows", function()
@@ -857,7 +1023,8 @@ end)
 t.test("the player's own flair with fields missing or unknown is whole", function()
   local m, state = begin()
   local nothing = { tier = 0, shown = false, blocked = false, choices = plainLook,
-    parts = { card = {}, name = {}, banner = {}, frame = {}, scene = {}, movement = {} } }
+    parts = { card = {}, name = {}, banner = {}, frame = {}, scene = {}, movement = {}, edge = {}, crest = {},
+      sweep = {} } }
   for _, wrong in ipairs({ "", 7, true, newproxy() }) do
     m.receive("Char.Flair", wrong)
     t.eq(state.flair, nil, tostring(wrong))
@@ -868,10 +1035,10 @@ t.test("the player's own flair with fields missing or unknown is whole", functio
     t.eq(state.flair, nothing)
   end
   m.receive("Char.Flair", { tier = 7, tier_name = "Mythical" })
-  t.eq(state.flair, t.copy(nothing, { tier = 6 }))
+  t.eq(state.flair, t.copy(nothing, { tier = 7 }))
   -- A tier that cannot be is no reason to show a value as free.
   m.receive("Char.Flair", { choices = { card = "plasma", frame = "line" }, parts = { halo = { on = 1 },
-    frame = { none = "0", line = 3, plasma = 1, laurel = 9, stars = "x", thorns = -1 } } })
+    frame = { none = "0", line = 3, plasma = 1, laurel = 10, stars = "x", thorns = -1 } } })
   t.eq(state.flair.choices, t.copy(plainLook, { frame = "line" }))
   t.eq(state.flair.parts, t.copy(nothing.parts, { frame = { none = 0, line = 3 } }))
 end)
