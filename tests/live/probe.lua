@@ -67,7 +67,8 @@ end
 function liveRow(panel, words, action)
   local list = StickMUD.panels.defs[panel].list
   local function says(widget, what)
-    return widget.html and not widget.hidden and widget.html:gsub("<[^>]*>", ""):find(what, 1, true)
+    return widget.html and not widget.hidden
+      and widget.html:gsub("<[^>]*>", ""):gsub("\226\128\140", ""):find(what, 1, true)
   end
   for name, widget in pairs(list.windowList) do
     local row = name:match("^(.*_row%d+)_text$")
@@ -90,7 +91,7 @@ function liveMiddle(panel, part, words)
   local list = StickMUD.panels.defs[panel].list
   for name, widget in pairs(list.windowList) do
     local row = name:match("^(.*_row%d+)_text$")
-    if row and not widget.hidden and widget.html:gsub("<[^>]*>", ""):find(words, 1, true) then
+    if row and not widget.hidden and widget.html:gsub("<[^>]*>", ""):gsub("\226\128\140", ""):find(words, 1, true) then
       local at = liveFind(part == "row" and row or row .. "_" .. part)
       -- The list's own get_x() is 0, for what lies in it.
       local x = list.container:get_x() + tonumber((list.x:gsub("px", "")))
@@ -104,7 +105,8 @@ end
 local entities = { amp = "&", lt = "<", gt = ">", quot = '"', ["#39"] = "'", nbsp = " " }
 
 local function said(widget)
-  return widget.html and widget.html:gsub("<br>", " "):gsub("<[^>]*>", ""):gsub("&([#%w]+);", entities) or ""
+  return widget.html and widget.html:gsub("<br>", " "):gsub("<[^>]*>", ""):gsub("\226\128\140", "")
+    :gsub("&([#%w]+);", entities) or ""
 end
 
 -- What can be read in a widget and all that is in it, from the top, and apart from that its tooltips and spoken names.

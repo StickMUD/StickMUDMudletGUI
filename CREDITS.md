@@ -13,14 +13,15 @@ the five realms.
 
 ## Pictures
 
-The race portraits, the realm scenes, the frames, the banners and the moving pictures in
+The race portraits, the realm scenes, the frames, the banners, the moving pictures and the themes in
 [src/resources/art](src/resources/art) belong to StickMUD Entertainment, LLC. They are not under the MIT License. You
 may use them only as part of this package. For any other use, ask StickMUD Entertainment, LLC first. See
 [the notice beside them](src/resources/art/NOTICE.md).
 
 [tools/flair_art.py](tools/flair_art.py) draws the frames, the banners and the moving pictures. The banners are cut from
 the realm scenes. The frames follow StickMUD's own design for the player card, and they and what moves are shapes in the
-script itself.
+script itself. [tools/theme_art.py](tools/theme_art.py) draws the themes from the shapes in
+[tools/theme_art.js](tools/theme_art.js).
 
 ## Fonts
 

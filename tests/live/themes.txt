@@ -1,0 +1,363 @@
+# The ten themes in "Your flair", with an invented player: each new section, an edge and a crest on the preview in a
+# narrow, a normal and a wide panel, all ten themes, "Play" and what keeps it from playing, the other look, large text,
+# the panel put away, a game that has no themes, and all of it worn. The choices are still pictures: in "edge" and
+# "edge-later" nothing may differ. In "narrow1" to "narrow4" the pieces of the edge are at the same step, and nothing
+# lies over the row above, the scroll bar or the choices. The choices have at least half of the room in each width, and
+# stand where they stood with an edge, a crest or a frame and without. In "large-scene" and "large-edge" the end has
+# only its buttons, and what is tried on is there to see. For 1440x900, 1000x700 and 800x600, day and night.
+gmcp Char.Name {"name": "Rowena", "fullname": "Rowena"}
+fixture Char.Status
+gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "level": 88, "race": "elf", "gender": "female", "class": "Mage"}
+fixture Char.Vitals
+gmcp Game.Players.List [{"name": "rowena", "level": 88, "race": "elf", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "LAN"}]
+gmcp Char.Flair {"tier": 5, "tier_name": "Fabled", "shown": 1, "blocked": 0, "words": "Hunting wraiths in Eidolon", "choices": {"card": "gold", "name": "gold", "banner": "spirit", "frame": "stars", "scene": "spirit", "movement": "on", "edge": "none", "crest": "none", "sweep": "none"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}, "edge": {"none": 0, "wildfire": 7, "riptide": 7, "wildwood": 7, "gale": 7, "starfall": 7, "winter": 7, "warlord": 7, "bones": 7, "clockwork": 7, "harlequin": 7}, "crest": {"none": 0, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "sweep": {"none": 0, "wildfire": 9, "riptide": 9, "wildwood": 9, "gale": 9, "starfall": 9, "winter": 9, "warlord": 9, "bones": 9, "clockwork": 9, "harlequin": 9}}}
+do StickMUD.settings.set("width", "narrow")
+do StickMUD.panels.open("flair")
+wait 1
+lua themes.lua
+do liveCount = 0 for _, value in ipairs({ "wildfire", "riptide", "wildwood", "gale", "starfall", "winter", "warlord", "bones", "clockwork", "harlequin" }) do for _, part in ipairs({ "name", "edge", "crest", "sweep" }) do local tile = liveFind("sm_panel_flair_form_page_" .. part .. "_" .. value) assert(tile.spoken, tile.name .. " is not spoken") liveCount = liveCount + 1 end end return liveCount .. " choices of a theme"
+do local made = livePreview() assert(made:find("no edge, no crest", 1, true) == 1, made) return made
+shot start
+tidy flair
+see flair Edge around your card
+see flair Crest on your card
+see flair Sweep across your card
+see flair Deep Winter
+# Each new section, in a narrow panel and in a wide one.
+do return liveSection("name")
+wait 0.5
+shot narrow-name
+do return liveSection("edge")
+wait 0.5
+shot narrow-edge
+wait 0.7
+shot narrow-edge-later
+do return liveSection("crest")
+wait 0.5
+shot narrow-crest
+do return liveSection("sweep")
+wait 0.5
+shot narrow-sweep
+do return liveSection()
+wait 0.5
+do StickMUD.settings.set("width", "wide")
+wait 1
+do return liveSection("name")
+wait 0.5
+shot wide-name
+do return liveSection("edge")
+wait 0.5
+shot wide-edge
+do return liveSection("crest")
+wait 0.5
+shot wide-crest
+do return liveSection("sweep")
+wait 0.5
+shot wide-sweep
+do return liveSection()
+wait 0.5
+# Tried on above the tier. The edge moves on the preview.
+do StickMUD.settings.set("width", "narrow")
+wait 1
+do return liveChoices("narrow")
+click sm_panel_flair_form_page_edge_gale
+wait 0.3
+do return liveChoices("narrow")
+click sm_panel_flair_form_page_edge_none
+wait 0.3
+do return liveChoices("narrow")
+click sm_panel_flair_form_page_crest_winter
+wait 0.3
+do return liveChoices("narrow")
+click sm_panel_flair_form_page_crest_none
+wait 0.3
+do return liveChoices("narrow")
+click sm_panel_flair_form_page_frame_flames
+wait 0.3
+do return liveChoices("narrow")
+click sm_panel_flair_form_page_frame_none
+wait 0.3
+do return liveChoices("narrow")
+click sm_panel_flair_form_page_frame_stars
+click sm_panel_flair_form_page_edge_gale
+click sm_panel_flair_form_page_crest_winter
+click sm_panel_flair_form_page_sweep_bones
+wait 0.5
+do return liveChoices("narrow")
+do local made = livePreview() assert(made:find("edge gale moves, crest winter", 1, true) == 1, made) return made
+see flair With God-like you get the edge, crest and sweep.
+see flair It goes over your card once, each time somebody opens it.
+shot narrow1
+wait 0.4
+shot narrow2
+wait 0.4
+shot narrow3
+wait 0.4
+shot narrow4
+tidy flair
+do return liveSection("sweep")
+wait 0.5
+shot narrow-play
+do return liveSection()
+do StickMUD.settings.set("width", "normal")
+wait 1
+do local made = livePreview() assert(made:find("edge gale moves, crest winter", 1, true) == 1, made) return made
+do return liveChoices("normal")
+shot normal
+tidy flair
+click sm_panel_flair_form_page_edge_none
+wait 0.3
+do return liveChoices("normal")
+shot normal-no-edge
+click sm_panel_flair_form_page_crest_none
+wait 0.3
+do return liveChoices("normal")
+shot normal-nothing
+click sm_panel_flair_form_page_edge_gale
+click sm_panel_flair_form_page_crest_winter
+wait 0.3
+do return liveChoices("normal")
+do StickMUD.settings.set("width", "wide")
+wait 1
+do local made = livePreview() assert(made:find("edge gale moves, crest winter", 1, true) == 1, made) return made
+do return liveChoices("wide")
+shot wide
+tidy flair
+click sm_panel_flair_form_page_edge_none
+wait 0.3
+do return liveChoices("wide")
+shot wide-no-edge
+click sm_panel_flair_form_page_crest_none
+wait 0.3
+do return liveChoices("wide")
+shot wide-nothing
+click sm_panel_flair_form_page_edge_gale
+click sm_panel_flair_form_page_crest_winter
+wait 0.3
+do return liveChoices("wide")
+# All of the themes, each with its name.
+click sm_panel_flair_form_page_name_wildfire
+click sm_panel_flair_form_page_edge_wildfire
+click sm_panel_flair_form_page_crest_wildfire
+wait 0.5
+do local made = livePreview() assert(made:find("edge wildfire moves, crest wildfire", 1, true) == 1, made) return made
+shot theme-wildfire
+click sm_panel_flair_form_page_name_riptide
+click sm_panel_flair_form_page_edge_riptide
+click sm_panel_flair_form_page_crest_riptide
+wait 0.5
+do local made = livePreview() assert(made:find("edge riptide moves, crest riptide", 1, true) == 1, made) return made
+shot theme-riptide
+click sm_panel_flair_form_page_name_wildwood
+click sm_panel_flair_form_page_edge_wildwood
+click sm_panel_flair_form_page_crest_wildwood
+wait 0.5
+do local made = livePreview() assert(made:find("edge wildwood moves, crest wildwood", 1, true) == 1, made) return made
+shot theme-wildwood
+click sm_panel_flair_form_page_name_gale
+click sm_panel_flair_form_page_edge_gale
+click sm_panel_flair_form_page_crest_gale
+wait 0.5
+do local made = livePreview() assert(made:find("edge gale moves, crest gale", 1, true) == 1, made) return made
+shot theme-gale
+click sm_panel_flair_form_page_name_starfall
+click sm_panel_flair_form_page_edge_starfall
+click sm_panel_flair_form_page_crest_starfall
+wait 0.5
+do local made = livePreview() assert(made:find("edge starfall moves, crest starfall", 1, true) == 1, made) return made
+shot theme-starfall
+click sm_panel_flair_form_page_name_winter
+click sm_panel_flair_form_page_edge_winter
+click sm_panel_flair_form_page_crest_winter
+wait 0.5
+do local made = livePreview() assert(made:find("edge winter moves, crest winter", 1, true) == 1, made) return made
+shot theme-winter
+click sm_panel_flair_form_page_name_warlord
+click sm_panel_flair_form_page_edge_warlord
+click sm_panel_flair_form_page_crest_warlord
+wait 0.5
+do local made = livePreview() assert(made:find("edge warlord moves, crest warlord", 1, true) == 1, made) return made
+shot theme-warlord
+click sm_panel_flair_form_page_name_bones
+click sm_panel_flair_form_page_edge_bones
+click sm_panel_flair_form_page_crest_bones
+wait 0.5
+do local made = livePreview() assert(made:find("edge bones moves, crest bones", 1, true) == 1, made) return made
+shot theme-bones
+click sm_panel_flair_form_page_name_clockwork
+click sm_panel_flair_form_page_edge_clockwork
+click sm_panel_flair_form_page_crest_clockwork
+wait 0.5
+do local made = livePreview() assert(made:find("edge clockwork moves, crest clockwork", 1, true) == 1, made) return made
+shot theme-clockwork
+click sm_panel_flair_form_page_name_harlequin
+click sm_panel_flair_form_page_edge_harlequin
+click sm_panel_flair_form_page_crest_harlequin
+wait 0.5
+do local made = livePreview() assert(made:find("edge harlequin moves, crest harlequin", 1, true) == 1, made) return made
+shot theme-harlequin
+tidy flair
+# Play: held at three moments, pressed again on its way, and over after 2.3 seconds.
+click sm_panel_flair_form_page_sweep_bones
+wait 0.3
+do return livePlay(0.6)
+do local made = liveSwept() assert(made == "sweep bones", made) return made
+wait 0.2
+shot play-bones1
+do return livePlay(1.1)
+do local made = liveSwept() assert(made == "sweep bones", made) return made
+wait 0.2
+shot play-bones2
+do return livePlay(1.7)
+do local made = liveSwept() assert(made == "sweep bones", made) return made
+wait 0.2
+shot play-bones3
+do return livePlay()
+click sm_panel_flair_form_page_sweep_riptide
+wait 0.3
+do return livePlay(0.6)
+do local made = liveSwept() assert(made == "sweep riptide", made) return made
+wait 0.2
+shot play-riptide1
+do return livePlay(1.1)
+do local made = liveSwept() assert(made == "sweep riptide", made) return made
+wait 0.2
+shot play-riptide2
+do return livePlay(1.7)
+do local made = liveSwept() assert(made == "sweep riptide", made) return made
+wait 0.2
+shot play-riptide3
+do return livePlay()
+wait 3
+do local made = liveSwept() assert(made == "no sweep", made) return made
+click sm_panel_flair_form_page_sweep_play
+wait 1.5
+click sm_panel_flair_form_page_sweep_play
+wait 1.5
+do local made = liveSwept() assert(made == "sweep riptide", made) return made
+wait 1.5
+do local made = liveSwept() assert(made == "no sweep", made) return made
+# Another theme ends the one on its way.
+click sm_panel_flair_form_page_sweep_play
+click sm_panel_flair_form_page_sweep_gale
+wait 0.3
+do local made = liveSwept() assert(made == "no sweep", made) return made
+# Without movement it does not play, and the page says why.
+click sm_panel_flair_form_page_movement_off
+wait 0.5
+click sm_panel_flair_form_page_sweep_play
+do local made = liveSwept() assert(made == "no sweep", made) return made
+do local made = livePreview() assert(made:find("edge harlequin stands, crest harlequin", 1, true) == 1, made) return made
+see flair It plays only with movement on. Choose “Moving” under Movement.
+see flair It stands still until you choose “Moving” under Movement.
+shot still1
+wait 0.7
+shot still2
+tidy flair
+click sm_panel_flair_form_page_movement_on
+do StickMUD.settings.set("movement", false)
+wait 0.5
+click sm_panel_flair_form_page_sweep_play
+do local made = liveSwept() assert(made == "no sweep", made) return made
+do local made = livePreview() assert(made:find("edge harlequin stands, crest harlequin", 1, true) == 1, made) return made
+see flair Movement is off in Settings, so it doesn't play for you. Turn it on there to see it.
+shot setting-off
+tidy flair
+do StickMUD.settings.set("movement", true)
+wait 0.5
+do local made = livePreview() assert(made:find("edge harlequin moves, crest harlequin", 1, true) == 1, made) return made
+# The other look, and large text in a narrow panel.
+do liveMode = StickMUD.settings.get("theme") StickMUD.settings.set("theme", StickMUD.theme.mode == "day" and "night" or "day")
+wait 1
+do local made = livePreview() assert(made:find("edge harlequin moves, crest harlequin", 1, true) == 1, made) return made
+shot otherlook
+tidy flair
+do return liveSection("name")
+wait 0.5
+shot otherlook-names
+do return liveSection("crest")
+wait 0.5
+shot otherlook-crests
+do return liveSection()
+do StickMUD.settings.set("theme", liveMode) liveMode = nil
+do StickMUD.settings.set("width", "narrow")
+do StickMUD.settings.set("textSize", { flair = 24 })
+wait 1
+do local made = livePreview() assert(made:find("edge harlequin moves, crest harlequin", 1, true) == 1, made) return made
+do return liveChoices("large")
+shot large
+tidy flair
+do return liveSection("name")
+wait 0.5
+shot large-names
+do return liveSection("edge")
+wait 0.5
+shot large-edges
+do return liveSection()
+do StickMUD.settings.set("width", "normal")
+wait 0.5
+click sm_panel_flair_form_page_edge_none
+click sm_panel_flair_form_page_crest_none
+click sm_panel_flair_form_page_frame_none
+click sm_panel_flair_form_page_scene_fire
+wait 0.3
+do return liveBand()
+shot large-scene
+tidy flair
+click sm_panel_flair_form_page_scene_none
+click sm_panel_flair_form_page_edge_gale
+wait 0.3
+do return liveBand()
+shot large-edge
+tidy flair
+click sm_panel_flair_form_page_scene_spirit
+click sm_panel_flair_form_page_frame_stars
+click sm_panel_flair_form_page_edge_harlequin
+click sm_panel_flair_form_page_crest_harlequin
+do StickMUD.settings.set("textSize", {})
+do StickMUD.settings.set("width", "normal")
+wait 0.5
+# Put away in the middle of a sweep: nothing goes on, and the edge comes back with the panel.
+click sm_panel_flair_form_page_sweep_play
+do StickMUD.panels.open("sound")
+wait 0.5
+do local made = liveSwept() assert(made == "no sweep", made) return made
+do for name, label in pairs(StickMUD.panels.defs.flair.view.windowList) do assert(not label.movie or label.resting, name .. " moves unseen") end return "all of it rests"
+do StickMUD.panels.open("flair")
+wait 1
+do local made = livePreview() assert(made:find("edge harlequin moves, crest harlequin", 1, true) == 1, made) return made
+shot back
+# A game that has none of the themes.
+gmcp Char.Flair {"tier": 5, "tier_name": "Fabled", "shown": 1, "blocked": 0, "words": "Hunting wraiths in Eidolon", "choices": {"card": "gold", "name": "gold", "banner": "spirit", "frame": "stars", "scene": "spirit", "movement": "on"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+wait 0.5
+do local made = livePreview() assert(made:find("no edge, no crest", 1, true) == 1, made) return made
+unseen flair Edge around your card
+unseen flair Crest on your card
+unseen flair Sweep across your card
+unseen flair Harlequin
+see flair Movement
+shot older
+tidy flair
+do return liveSection("scene")
+wait 0.5
+shot older-end
+do return liveSection()
+# All of it worn, and the same on the card.
+gmcp Char.Flair {"tier": 9, "tier_name": "God-like", "shown": 1, "blocked": 0, "words": "Hunting wraiths in Eidolon", "choices": {"card": "gold", "name": "winter", "banner": "spirit", "frame": "stars", "scene": "spirit", "movement": "on", "edge": "winter", "crest": "winter", "sweep": "winter"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}, "edge": {"none": 0, "wildfire": 7, "riptide": 7, "wildwood": 7, "gale": 7, "starfall": 7, "winter": 7, "warlord": 7, "bones": 7, "clockwork": 7, "harlequin": 7}, "crest": {"none": 0, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "sweep": {"none": 0, "wildfire": 9, "riptide": 9, "wildwood": 9, "gale": 9, "starfall": 9, "winter": 9, "warlord": 9, "bones": 9, "clockwork": 9, "harlequin": 9}}}
+wait 0.5
+do local made = livePreview() assert(made:find("edge winter moves, crest winter", 1, true) == 1, made) return made
+see flair You're wearing this.
+shot godlike
+tidy flair
+lua cardof.lua
+do return liveCard("Rowena")
+wait 3
+shot godlike-card
+tidy card
+do StickMUD.card.close()
+# The end: nothing is left of it.
+gmcp Char.Flair {"tier": 9, "tier_name": "God-like", "shown": 1, "blocked": 0, "words": "Hunting wraiths in Eidolon", "choices": {"card": "gold", "name": "gold", "banner": "spirit", "frame": "stars", "scene": "spirit", "movement": "on", "edge": "none", "crest": "none", "sweep": "none"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}, "edge": {"none": 0, "wildfire": 7, "riptide": 7, "wildwood": 7, "gale": 7, "starfall": 7, "winter": 7, "warlord": 7, "bones": 7, "clockwork": 7, "harlequin": 7}, "crest": {"none": 0, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "sweep": {"none": 0, "wildfire": 9, "riptide": 9, "wildwood": 9, "gale": 9, "starfall": 9, "winter": 9, "warlord": 9, "bones": 9, "clockwork": 9, "harlequin": 9}}}
+wait 0.5
+do local made = livePreview() assert(made:find("no edge, no crest", 1, true) == 1, made) return made
+shot end
+tidy flair

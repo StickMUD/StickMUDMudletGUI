@@ -443,11 +443,12 @@ t.test("on a banner the second line is in ink, the marks have a ground, and the 
 local nameLooks = { "plain", "gold", "fire", "water", "earth", "spirit" }
 
 local function nameColor(m, name)
-  return pieces(m, name).text.text:match('^<div[^>]*><span style="color: (#%x+);"><b>')
+  return pieces(m, name).text.text:match('^<div[^>]*><b><span style="color: (#%x+);">')
 end
 
--- Checks the contrast of colors with every pixel of all banners, from the left up to a part of their width. The
--- pictures are packed, so the script that draws them reads them.
+-- Checks the contrast of colors with all banners, from the left up to a part of their width. No pixel there is worse for
+-- a color than the lightest or the darkest one, unless the color lies between the two. The pictures are packed, so the
+-- script that draws them reads them.
 local function onBanners(colors, mode, part, least)
   local answer = io.popen(string.format([==[python3 -B -c '
 import sys
@@ -459,8 +460,11 @@ for realm in art.CUTS:
     pixels = {pixel for row in rows for pixel in row[:round(len(row) * part)]}
     for ground in art.GROUNDS:
         under = [tuple(map(round, art.over(pixel[:3], pixel[3] / 255, art.MODES[mode][ground]))) for pixel in pixels]
+        ends = [end(under, key=art.luminance) for end in (min, max)]
         for color in sys.argv[5:]:
-            least = min(art.contrast(one, art.rgb(color)) for one in under)
+            least = min(art.contrast(one, art.rgb(color)) for one in ends)
+            if art.luminance(ends[0]) < art.luminance(art.rgb(color)) < art.luminance(ends[1]):
+                least = 1
             print("good" if least >= wanted else f"{color} on {realm}, {ground}: {least:.2f}")
 ' "%s/tools" %s %s %s "%s" 2>&1]==], arg[0]:match("^(.*)[/\\]tests[/\\][^/\\]*$") or ".", mode, part, least,
     table.concat(colors, '" "')))
@@ -491,6 +495,267 @@ t.test("each color of a name reads at 4.5:1 on the row, on the row under the mou
         t.ok(theme.contrast(color, theme.color(ground)) >= 4.5, nameLooks[i] .. " on " .. ground .. " by " .. mode)
       end
     end
+    onBanners(colors, mode, 1 - 0.396, 4.5)
+  end
+end)
+
+-- ---- Names in several colors ------------------------------------------------------------------------------------
+
+local joiner = "\226\128\140"
+
+local function themeNames()
+  local names = {}
+  for name in pairs(StickMUD.parts.themes) do
+    names[#names + 1] = name
+  end
+  table.sort(names)
+  return names
+end
+
+-- Each letter of a text with the color it has.
+local function letterColors(html)
+  local made = {}
+  for color, letters in html:gmatch('<span style="color: (#%x+);">([^<]*)</span>') do
+    for letter in letters:gmatch("(.-)" .. joiner) do
+      made[#made + 1] = { letter, color }
+    end
+  end
+  return made
+end
+
+local function colorsIn(html)
+  local made = {}
+  for i, one in ipairs(letterColors(html)) do
+    made[i] = one[2]
+  end
+  return made
+end
+
+t.test("a theme's four colors run evenly over the letters of a text, for the look that is on", function()
+  window()
+  local parts, theme = StickMUD.parts, StickMUD.theme
+  t.eq(#themeNames(), 10)
+  for _, mode in ipairs({ "night", "day" }) do
+    theme.set({ mode = mode })
+    for _, name in ipairs(themeNames()) do
+      local four = theme.nameColors[name][mode]
+      local function colors(text)
+        return colorsIn(parts.manyColors(text, name))
+      end
+      t.eq(colors("Abcd"), four, name)
+      t.eq(colors("A"), { four[1] }, name .. ", one letter")
+      t.eq(colors("Ab"), { four[1], four[4] }, name .. ", two letters")
+      local seven = colors("Abcdefg")
+      t.eq({ seven[1], seven[3], seven[5], seven[7] }, four, name)
+      t.eq({ seven[2], seven[4], seven[6] }, { theme.between(four[1], four[2]), theme.between(four[2], four[3]),
+        theme.between(four[3], four[4]) }, name)
+      -- A third of the way from the first color to the second.
+      local ten, from, to = colors("Abcdefghij"), { theme.numbers(four[1]) }, { theme.numbers(four[2]) }
+      for i, value in ipairs({ theme.numbers(ten[2]) }) do
+        t.ok(math.abs(value - from[i] - (to[i] - from[i]) / 3) <= 0.5, name)
+      end
+      t.eq({ ten[1], ten[4], ten[7], ten[10] }, four, name)
+    end
+  end
+end)
+
+t.test("a text in several colors is cut into letters as they are drawn, with the joiner after each", function()
+  window()
+  local parts = StickMUD.parts
+  local letters = { "&lt;", "&amp;", "\195\169", "e\204\129", "龍", "\240\159\145\169\226\128\141\240\159\154\128" }
+  local html = parts.manyColors("<&\195\169e\204\129龍\240\159\145\169\226\128\141\240\159\154\128", "gale")
+  local found = {}
+  for i, one in ipairs(letterColors(html)) do
+    found[i] = one[1]
+  end
+  t.eq(found, letters)
+  t.eq((html:gsub("<[^>]*>", "")), table.concat(letters, joiner) .. joiner)
+  t.eq(parts.manyColors("", "gale"), "")
+end)
+
+t.test("a name keeps its theme's colors in the list, under the mouse too, and follows day and night", function()
+  for _, banner in ipairs({ "none", "water" }) do
+    local m = window(nil, { flaired("bob", { name = "winter", banner = banner }), flaired("mira") })
+    for _, mode in ipairs({ "night", "day", "night" }) do
+      use(m, mode, 14)
+      local four = StickMUD.theme.nameColors.winter[mode]
+      local want = { four[1], StickMUD.theme.between(four[2], four[3]), four[4] }
+      t.eq(colorsIn(pieces(m, "Bob").text.text), want, mode)
+      m.hover(pieces(m, "Bob").base.name)
+      t.eq(find(m, "Bob").text, "Bob 88 elf mage")
+      t.eq(colorsIn(pieces(m, "Bob").text.text), want, mode .. ", pointed at")
+      m.advance(2)
+      t.eq({ StickMUD.parts.gleamTimer }, {}, "no light without movement")
+      m.hover()
+    end
+    local base = pieces(m, "Bob").base
+    t.eq(base.tooltip, "Bob (LAN), 88 elf mage, “Hunting wraiths in Eidolon”")
+    t.eq(base.accessibleName, "Bob, clan LAN, Supports StickMUD, Hunting wraiths in Eidolon, 88 elf mage")
+    t.eq(pieces(m, "Bob").text.accessibleName, " ")
+  end
+end)
+
+-- A text can be wider when its pairs of letters are not moved together. Here it is, by that much for each joiner.
+local function spread(m, by)
+  local measure = getLabelSizeHint
+  getLabelSizeHint = function(name)
+    local wide, high = measure(name)
+    return wide + by * select(2, m.widget(name).text:gsub(joiner, "")), high
+  end
+  return function() getLabelSizeHint = measure end
+end
+
+t.test("the tag and the heart stand behind a name in several colors, however wide it is drawn", function()
+  local m = window(nil, { flaired("bob", { name = "winter" }), flaired("ann") })
+  local undo = spread(m, 1)
+  use(m, "night", 15)
+  local function behind(name)
+    local one = pieces(m, name)
+    return one.tag.x - one.text.x
+  end
+  t.eq(behind("Bob"), behind("Ann") + 3)
+  undo()
+end)
+
+t.test("a name in several colors that has no room is cut, and one that reaches a banner's strong end is ink", function()
+  local long = "bartholomewthegreatandthewise"
+  local m = window({ width = 1000, height = 700 }, { flaired(long, { name = "wildfire", banner = "none",
+    movement = "on" }, { afk = 1, opt_in_pk = 1 }), flaired("x" .. long, { name = "wildfire", movement = "on" }) })
+  local undo = spread(m, 6)
+  use(m, "night", 24)
+  local function text()
+    return pieces(m, "Bar").text
+  end
+  local shown, words = letterColors(text().text), plain(text().text:match("<b>.-</b>"))
+  t.eq({ shown[1], shown[#shown] }, { { "B", "#ffd35c" }, { "…", "#ff6f5e" } })
+  t.ok(StickMUD.parts.width(text().text:match("<b>.-</b>"), 24) <= text().w, "it is wider than its label")
+  m.hover(pieces(m, "Bar").base.name)
+  m.advance(0.3)
+  t.eq(plain(text().text:match("<b>.-</b>")), words, "with the light it is cut at another letter")
+  t.eq(colorsIn(pieces(m, "X").text.text), {})
+  m.hover(pieces(m, "X").base.name)
+  m.advance(0.3)
+  t.eq({ colorsIn(pieces(m, "X").text.text), StickMUD.parts.gleamTimer }, { {} })
+  m.hover()
+  local ink, colored = 0, 0
+  for count = 3, 18 do
+    local name = "O" .. ("i"):rep(count - 1)
+    m.receive("Game.Players.List", { flaired(name, { name = "wildfire" }) })
+    use(m, "night", 14)
+    local one = pieces(m, name)
+    local ends = one.text.x + count * 7 + math.ceil(count * 7 / 5) + 6 * count
+    local calm = one.banner.x + one.banner.w - 0.396 * one.banner.h * 480 / 102
+    -- The width is rounded, so what ends within two pixels of the strong part is left out.
+    if math.abs(ends - calm) > 2 then
+      t.eq(colorsIn(one.text.text)[1] ~= nil, ends < calm, name)
+    end
+    ink, colored = ink + (ends > calm and 1 or 0), colored + (ends < calm and 1 or 0)
+  end
+  t.ok(ink > 2 and colored > 2, ink .. " in ink")
+  undo()
+end)
+
+-- How far apart two colors look: 2 can just be seen, and black and white are 100 apart.
+local function apart(one, other)
+  local function lab(hex)
+    local linear = {}
+    for i, value in ipairs({ StickMUD.theme.numbers(hex) }) do
+      value = value / 255
+      linear[i] = value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4
+    end
+    local red, green, blue = unpack(linear)
+    local function f(value)
+      return value > 0.008856 and value ^ (1 / 3) or 7.787 * value + 16 / 116
+    end
+    local x, y = f((0.4124 * red + 0.3576 * green + 0.1805 * blue) / 0.95047),
+      f(0.2126 * red + 0.7152 * green + 0.0722 * blue)
+    return 116 * y, 500 * (x - y), 200 * (y - f((0.0193 * red + 0.1192 * green + 0.9505 * blue) / 1.08883))
+  end
+  local a, b, sum = { lab(one) }, { lab(other) }, 0
+  for i = 1, 3 do
+    sum = sum + (a[i] - b[i]) ^ 2
+  end
+  return math.sqrt(sum)
+end
+
+t.test("the light over a name stands out from its letter and from those beside it, and moves none", function()
+  local m = window()
+  local parts, theme = StickMUD.parts, StickMUD.theme
+  local label = parts.label(StickMUD.panels.defs.players.box, "lit", { 0, 0, 200, 30 }, "text")
+  local tokens = themeNames()
+  for _, token in ipairs({ "ink", "or_tint", "fire_tint", "water_tint", "earth_tint", "spirit_tint" }) do
+    tokens[#tokens + 1] = token
+  end
+  for _, mode in ipairs({ "day", "night" }) do
+    use(m, mode, 14)
+    for _, token in ipairs(tokens) do
+      for _, text in ipairs({ "Bo", "Rowena", "Bartholomew" }) do
+        local note = table.concat({ token, mode, text }, " ")
+        parts.gleam(label, text, token ~= "ink" and token or nil, 14, function(html) return html end)
+        local html = m.widget(label.name).text
+        local still, bare = colorsIn(parts.manyColors(text, token)), html:gsub("<[^>]*>", "")
+        t.eq(#still, #text, note)
+        for i = 1, #text do
+          m.advance(0.1)
+          html = m.widget(label.name).text
+          local now = colorsIn(html)
+          local light = now[i]
+          t.eq((html:gsub("<[^>]*>", "")), bare, note)
+          t.ok(apart(light, still[i]) >= 30, string.format("%s, letter %d: %.0f", note, i, apart(light, still[i])))
+          for _, beside in ipairs({ i - 1, i + 1 }) do
+            if now[beside] then
+              t.eq(now[beside], theme.between(still[beside], light), note)
+              t.ok(apart(light, now[beside]) >= 15, string.format("%s, beside letter %d: %.0f", note, i,
+                apart(light, now[beside])))
+            end
+          end
+          if now[i + 2] then
+            t.eq(now[i + 2], still[i + 2], note)
+          end
+        end
+        parts.still(label)
+      end
+    end
+  end
+end)
+
+t.test("a name in several colors reads at 4.5:1 on the row and on each banner, also with the light on it", function()
+  local m = window()
+  local names = themeNames()
+  for _, mode in ipairs({ "day", "night" }) do
+    use(m, mode, 14)
+    local theme, colors, known = StickMUD.theme, {}, {}
+    -- A name of another length has other colors between a theme's four, and one has eleven letters at the most.
+    for long = 1, 11 do
+      local list = {}
+      for i, look in ipairs(names) do
+        list[i] = flaired((("abcdefghijklm"):sub(i, i) .. "nopqrstuvw"):sub(1, long), { name = look, banner = "none",
+          movement = "on" })
+      end
+      m.receive("Game.Players.List", list)
+      m.advance(0)
+      for i, look in ipairs(names) do
+        local row = pieces(m, StickMUD.state.capital(list[i].name))
+        m.hover(row.base.name)
+        for step = 0, long do
+          local now = colorsIn(m.widget(row.text.name).text)
+          t.eq(#now, long)
+          for _, color in ipairs(now) do
+            if not known[color] then
+              known[color] = true
+              colors[#colors + 1] = color
+              for _, ground in ipairs({ "field", "raised", "sunk" }) do
+                local contrast = theme.contrast(color, theme.color(ground))
+                t.ok(contrast >= 4.5, string.format("%s, %s on %s by %s: %.2f", look, color, ground, mode, contrast))
+              end
+            end
+          end
+          m.advance(0.1)
+          t.ok(step == long or StickMUD.parts.gleamTimer, look)
+        end
+      end
+    end
+    t.ok(#colors > 10 * 60, #colors)
     onBanners(colors, mode, 1 - 0.396, 4.5)
   end
 end)
@@ -1890,7 +2155,7 @@ t.test("a frame stands around the portrait, lets clicks through and covers nothi
           local name = frame == "stars" and "bartholomew" or "bob"
           local looks = { frame = frame, scene = scene }
           m.receive("Game.Players.List", { chosen(looks, { name = name, coder = 400, afk = 1, opt_in_pk = 1,
-            tier = 6 }) })
+            tier = 9 }) })
           open(m, name)
           local note = table.concat({ size[1], text, frame, scene }, " ")
           local one, portrait = piece(m, "frame"), piece(m, "portrait")
@@ -2326,8 +2591,8 @@ t.test("all that is written on the card reads at 4.5:1 with every color and scen
     StickMUD.settings.set("theme", mode)
     local seen = {}
     for _, look in ipairs(looks) do
-      card(m, chosen(look, { coder = 400, afk = 1, opt_in_pk = 1, tier = 6 }))
-      m.receive("Game.Players.List", { chosen(look, { coder = 400, afk = 1, opt_in_pk = 1, tier = 6 }) })
+      card(m, chosen(look, { coder = 400, afk = 1, opt_in_pk = 1, tier = 9 }))
+      m.receive("Game.Players.List", { chosen(look, { coder = 400, afk = 1, opt_in_pk = 1, tier = 9 }) })
       m.advance(0)
       local band = piece(m, "band")
       for _, widget in ipairs(written(m)) do
@@ -2353,15 +2618,15 @@ t.test("all that is written on the card reads at 4.5:1 with every color and scen
   end
 end)
 
-t.test("the heart is there from the first tier, the statue and the gold edge only at the sixth", function()
+t.test("the heart is there from the first tier, the gold edge from the sixth, the statue only at the ninth", function()
   local m = window()
   local plainEdge = "border: 1px solid " .. StickMUD.theme.color("dim")
-  for tier = 0, 6 do
+  for tier = 0, 9 do
     m.receive("Game.Players.List", { chosen({}, { tier = tier }) })
     card(m, chosen({}, { tier = tier }))
     local heart, statue, edge, box = piece(m, "mark_support"), piece(m, "mark_statue"), m.widget("sm_over_card"),
       m.widget(on("back"))
-    t.eq({ heart ~= nil, statue ~= nil }, { tier > 0, tier == 6 }, tier)
+    t.eq({ heart ~= nil, statue ~= nil }, { tier > 0, tier == 9 }, tier)
     if heart then
       t.eq({ heart.tooltip, heart.accessibleName }, { "Supports StickMUD", "Supports StickMUD" })
       t.has(heart.style, "background-color: " .. StickMUD.theme.color("or_fill"))
@@ -2370,15 +2635,93 @@ t.test("the heart is there from the first tier, the statue and the gold edge onl
     end
     if statue then
       t.eq({ statue.tooltip, statue.accessibleName }, { "Has a statue in the game", "Has a statue in the game" })
-      t.has(edge.style, "double " .. StickMUD.theme.color("or_fill"))
-    else
-      t.has(edge.style, plainEdge)
     end
-    local line = tier == 6 and 7 or 1
+    t.has(edge.style, tier >= 6 and "double " .. StickMUD.theme.color("or_fill") or plainEdge)
+    local line = tier >= 6 and 7 or 1
     t.eq({ box.x - edge.x, box.y - edge.y, edge.w - box.w, edge.h - box.h }, { line, line, 2 * line, 2 * line }, tier)
     t.eq(box.w, 364, "the card is as wide inside as ever")
     sound(m)
   end
+end)
+
+t.test("a card that is open when the game shows that it has six tiers has the statue at once", function()
+  local m = window()
+  m.receive("Game.Players.List", { chosen({}, { tier = 6 }) })
+  card(m, chosen({}, { tier = 6 }))
+  t.eq(piece(m, "mark_statue"), nil)
+  m.receive("Char.Flair", t.copy(fixtures["Char.Flair"], { parts = fixtures.sixTiers }))
+  m.advance(0)
+  t.ok(piece(m, "mark_statue"))
+  t.eq(asked(m), {}, "the game is not asked again")
+  sound(m)
+end)
+
+t.test("a name on the card has its theme's colors, and follows day and night", function()
+  local m = window()
+  for _, tag in ipairs({ "LAN", "" }) do
+    card(m, chosen({ name = "harlequin" }, { clan_tag = tag }))
+    for _, mode in ipairs({ "day", "night" }) do
+      StickMUD.settings.set("theme", mode)
+      m.advance(0)
+      local name, four = piece(m, "name"), StickMUD.theme.nameColors.harlequin[mode]
+      t.eq(colorsIn(name.text), { four[1], StickMUD.theme.between(four[2], four[3]), four[4] }, mode)
+      t.eq({ said(m, "name"), name.accessibleName, name.tooltip }, { "Bob", "Bob" })
+      t.ok(getLabelSizeHint(name.name) <= name.w)
+      sound(m)
+    end
+    m.receive("Game.Players.Info", bob())
+    m.advance(0)
+    t.eq(colorsIn(piece(m, "name").text), {}, "it stays when the flair is gone")
+  end
+end)
+
+t.test("a long name in several colors is written smaller and then cut, and its tag stands behind it", function()
+  local cut = {}
+  for _, size in ipairs({ { 1440, 900 }, { 360, 700 } }) do
+    for _, text in ipairs({ 14, 24 }) do
+      local m = window({ width = size[1], height = size[2] }, { chosen({ name = "bones" }, { name = "bartholomew",
+        clan_tag = "WWWWW" }) })
+      local undo = spread(m, 6)
+      StickMUD.settings.set("textSize", { players = text })
+      open(m, "Bartholomew")
+      local name, tag = piece(m, "name"), piece(m, "tag")
+      local note = size[1] .. " with text of " .. text
+      t.ok(getLabelSizeHint(name.name) <= name.w, note .. ": the name is wider than its label")
+      t.ok(tag.x >= name.x + name.w and tag.x + tag.w <= piece(m, "who").x + piece(m, "who").w, note)
+      t.eq({ name.accessibleName, name.tooltip }, { "Bartholomew", said(m, "name") ~= "Bartholomew" and "Bartholomew"
+        or nil }, note)
+      cut[#cut + 1] = name.tooltip ~= nil
+      undo()
+    end
+  end
+  t.eq(cut, { false, false, false, true }, "it is written smaller before it is cut")
+end)
+
+t.test("the light goes over a name in several colors on the card and in the list, and leaves them", function()
+  local m = window(nil, { chosen({ name = "warlord", movement = "on" }) })
+  card(m, chosen({ name = "warlord", movement = "on" }))
+  local still = StickMUD.parts.manyColors("Bob", "warlord")
+  t.eq(colorsIn(still)[1], "#f3f5f7")
+  m.advance(0.1)
+  t.eq(colorsIn(piece(m, "name").text)[1], StickMUD.theme.color("fire_tint"))
+  t.eq({ said(m, "name"), piece(m, "name").accessibleName }, { "Bob", "Bob" })
+  StickMUD.settings.set("theme", "day")
+  m.advance(0.1)
+  t.eq(colorsIn(piece(m, "name").text)[2], StickMUD.theme.color("fire_tint"), "it goes on by day")
+  StickMUD.settings.set("movement", false)
+  m.advance(0)
+  t.eq(colorsIn(piece(m, "name").text)[1], "#4f5b68")
+  StickMUD.settings.set("theme", "night")
+  m.advance(0)
+  t.has(piece(m, "name").text, still)
+  StickMUD.settings.set("movement", true)
+  StickMUD.card.close()
+  t.has(pieces(m, "Bob").text.text, still)
+  m.hover(pieces(m, "Bob").base.name)
+  m.advance(0.2)
+  t.eq(colorsIn(pieces(m, "Bob").text.text)[2], StickMUD.theme.color("fire_tint"))
+  m.advance(0.4)
+  t.has(pieces(m, "Bob").text.text, still, "it rests")
 end)
 
 t.test("the heart shows before the game has answered", function()
@@ -2394,7 +2737,7 @@ t.test("with the gold edge and everything on it the card stays inside every wind
       local m = window({ width = size[1], height = size[2] })
       StickMUD.settings.set("textSize", { players = text })
       m.receive("Room.Players", { { name = "bob", fullname = "Bob" } })
-      card(m, t.copy(filled(), chosen({}, { tier = 6, words = ("W"):rep(32), afk = 1, opt_in_pk = 1, coder = 400 })))
+      card(m, t.copy(filled(), chosen({}, { tier = 9, words = ("W"):rep(32), afk = 1, opt_in_pk = 1, coder = 400 })))
       sound(m)
       local card = m.widget("sm_over_card")
       t.ok(card.y + card.h <= m.widget("sm_strip_back").y or size[2] < 700 or text == 24, "it covers the strip")

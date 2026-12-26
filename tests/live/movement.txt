@@ -83,7 +83,7 @@ tidy card
 do StickMUD.settings.set("textSize", {})
 do StickMUD.card.close()
 do assert(not startMovie("sm_popup_band"), "it outlives the card")
-gmcp Char.Flair {"tier": 5, "tier_name": "Fabled", "shown": 1, "blocked": 0, "words": "Hunting wraiths in Eidolon", "choices": {"card": "gold", "name": "fire", "banner": "fire", "frame": "flames", "scene": "fire", "movement": "off"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}}}
+gmcp Char.Flair {"tier": 5, "tier_name": "Fabled", "shown": 1, "blocked": 0, "words": "Hunting wraiths in Eidolon", "choices": {"card": "gold", "name": "fire", "banner": "fire", "frame": "flames", "scene": "fire", "movement": "off", "edge": "none", "crest": "none", "sweep": "none"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}, "edge": {"none": 0, "wildfire": 7, "riptide": 7, "wildwood": 7, "gale": 7, "starfall": 7, "winter": 7, "warlord": 7, "bones": 7, "clockwork": 7, "harlequin": 7}, "crest": {"none": 0, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "sweep": {"none": 0, "wildfire": 9, "riptide": 9, "wildwood": 9, "gale": 9, "starfall": 9, "winter": 9, "warlord": 9, "bones": 9, "clockwork": 9, "harlequin": 9}}}
 do StickMUD.panels.open("flair")
 wait 1
 shot preview-still
@@ -98,7 +98,7 @@ wait 0.5
 shot preview4
 wait 0.5
 shot preview5
-do assert(startMovie("sm_panel_flair_look_card_band") and startMovie("sm_panel_flair_look_card_frame"), "the preview stands still")
+do assert(startMovie("sm_panel_flair_look_card_band") and (StickMUD.panels.defs.flair.plan.small or startMovie("sm_panel_flair_look_card_frame")), "the preview stands still")
 tidy flair
 # Away and back: it goes on from where it was held.
 do StickMUD.panels.open("sound")

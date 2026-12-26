@@ -56,9 +56,9 @@ end
 -- much height, as it needs), or html instead of both, right (plain), icon, iconToken, portrait (a path), tip, name,
 -- onClick, onMenu (right-click), actions, heading, last (no line below), dim, indent (in steps as wide as an icon).
 -- A row with a note also takes: pointed (the note while the mouse is on it, if steady), textToken (the color of the
--- text), tag (a few letters after the text), heart (true for one after that), framed (a line of gold around the
--- portrait), banner (a path) and moves (a light goes over the text while the mouse is on it, if steady). The light and
--- the color stay away from a text that reaches the strong part of the banner.
+-- text, or a theme for several), tag (a few letters after the text), heart (true for one after that), framed (a line of
+-- gold around the portrait), banner (a path) and moves (a light goes over the text while the mouse is on it, if steady).
+-- The light and the color stay away from a text that reaches the strong part of the banner.
 -- An action: text, tip, onClick, and mark, true for a sign that only takes the click along.
 function parts.list(parent, options)
   local list = parts.scroll(parent, options.id or "list", options.box or { 0, 0, "100%", "100%" })
@@ -124,16 +124,14 @@ function parts.list(parent, options)
     row.drawn = nil
   end
 
-  local function firstLine(item, room, size)
-    return "<b>" .. parts.escape(parts.shorten(tostring(item.text or ""), room, size, "text", true)) .. "</b>"
+  local function firstLine(item, room, size, token)
+    local text = parts.shorten(item.text or "", room, size, "text", true, token)
+    return "<b>" .. parts.colored(text, token) .. "</b>"
   end
 
   -- The text above its note, as HTML, and how high that is.
   local function twoLines(item, room, size, token, on)
-    local color, text = StickMUD.theme.color, firstLine(item, room, size)
-    if token then
-      text = string.format('<span style="color: %s;">%s</span>', color(token), text)
-    end
+    local color, text = StickMUD.theme.color, firstLine(item, room, size, token)
     local note = item.wraps and parts.wrap(item.note, room, size - 1)
       or parts.escape(parts.shorten(on and item.pointed or item.note, room, size - 1))
     local html = string.format('%s<br><span style="font-size: %dpx; color: %s;">%s</span>', text, size - 1,
@@ -164,8 +162,8 @@ function parts.list(parent, options)
   end
 
   -- The tag and the heart behind the text, as far as there is room. The heart gets it first.
-  local function signs(row, item, left, top, room, size)
-    local at, first = parts.width(firstLine(item, room, size), size)
+  local function signs(row, item, left, top, room, size, token)
+    local at, first = parts.width(firstLine(item, room, size, token), size)
     local side = math.floor(size * 1.1)
     local heart = item.heart and at + 6 + side <= room
     local letters = item.tag and "<b>" .. parts.escape(item.tag) .. "</b>"
@@ -308,12 +306,12 @@ function parts.list(parent, options)
       if item.note then
         local token, tall = item.textToken, nil
         glows = item.moves
-        if (token or glows) and left + parts.width(firstLine(item, room, size), size) > calm then
+        if (token or glows) and left + parts.width(firstLine(item, room, size, token), size) > calm then
           token, glows = nil, false
         end
         html, tall = twoLines(item, room, size, token)
         if item.tag or item.heart or next(row.signs) then
-          signs(row, item, left, y + math.floor((high - tall) / 2), room, size)
+          signs(row, item, left, y + math.floor((high - tall) / 2), room, size, token)
         end
         if options.steady then
           function row.turn()
@@ -326,7 +324,7 @@ function parts.list(parent, options)
             parts.place(row.text, left, y, room, high + needs - tall)
             if row.on and glows then
               local note = line:sub(line:find("<br>", 1, true), -1)
-              parts.gleam(row.text, parts.shorten(tostring(item.text), room, size, "text", true), token, size,
+              parts.gleam(row.text, parts.shorten(item.text, room, size, "text", true, token), token, size,
                 function(name) return "<b>" .. name .. "</b>" .. note end)
             else
               parts.still(row.text)

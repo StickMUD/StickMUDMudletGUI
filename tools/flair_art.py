@@ -677,19 +677,21 @@ def lzw(pixels, depth):
     return bytes(packed)
 
 
-def write_gif(path, pictures, colors):
+def write_gif(path, pictures, colors, delay=DELAY, again=True):
     """pictures: for each step the rows of numbers, 0 for transparent, else the number of a color from 1 on."""
     width, height, depth = len(pictures[0][0]), len(pictures[0]), 4
     table = b"".join(bytes(color) for color in [(0, 0, 0), *colors]).ljust(3 << depth, b"\0")
     written = struct.pack("<6sHHBBB", b"GIF89a", width, height, 0xF0 | depth - 1, 0, 0) + table
-    written += b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0"
+    if again:
+        written += b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0"
     for rows in pictures:
-        used = [y for y, row in enumerate(rows) if any(row)]
-        columns = [x for x, column in enumerate(zip(*rows)) if any(column)]
+        # A step with nothing in it keeps one empty pixel.
+        used = [y for y, row in enumerate(rows) if any(row)] or [0]
+        columns = [x for x, column in enumerate(zip(*rows)) if any(column)] or [0]
         top, bottom, left, right = used[0], used[-1] + 1, columns[0], columns[-1] + 1
         data = lzw(b"".join(row[left:right] for row in rows[top:bottom]), depth)
         # 9: 0 is transparent, and what a step drew goes before the next one.
-        written += struct.pack("<BBBBHBB", 0x21, 0xF9, 4, 9, DELAY, 0, 0)
+        written += struct.pack("<BBBBHBB", 0x21, 0xF9, 4, 9, delay, 0, 0)
         written += struct.pack("<BHHHHBB", 0x2C, left, top, right - left, bottom - top, 0, depth)
         written += b"".join(bytes([len(part)]) + part for part in (data[i:i + 255] for i in range(0, len(data), 255)))
         written += b"\0"

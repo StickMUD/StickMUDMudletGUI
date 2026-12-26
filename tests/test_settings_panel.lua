@@ -431,7 +431,8 @@ t.test("settings: Movement is on at first, is only about what this player sees, 
   local m = window("settings")
   t.eq(get("movement"), true)
   t.ok(find(m, "settings", "Movement: On, chosen"))
-  t.has(all(m, "settings"), "This is only about what you see.")
+  t.has(all(m, "settings"), "Some players' cards have pictures and edges that move, a light that goes over the name, "
+    .. "and a sweep when they open. With Off, none of it moves. This is only about what you see.")
   press(m, "settings", "Movement: Off")
   t.eq({ get("movement"), m.sent }, { false, {} })
   t.ok(find(m, "settings", "Movement: Off, chosen"))
@@ -658,8 +659,8 @@ t.test("about: version, credits, licenses and links", function()
   local m = window("settings", "about")
   local said = all(m, "settings")
   for _, part in ipairs({ "Version " .. StickMUD.app.version, "MIT License",
-    "The race portraits, the realm scenes, the frames, the banners and the moving pictures belong to StickMUD "
-      .. "Entertainment, LLC.",
+    "The race portraits, the realm scenes, the frames, the banners, the moving pictures and the themes belong to "
+      .. "StickMUD Entertainment, LLC.",
     "The icons, with the mark and the signs of the five realms, are under the same license.", "Vollkorn",
     "Grenze Gotisch", "Commit Mono", "SIL Open Font License 1.1", "https://discord.gg/BduazjAKxR" }) do
     t.has(said, part)
@@ -1037,6 +1038,22 @@ t.test("the words on the banner button have the same room at both sides at each 
 end)
 
 -- ---- Room for it all --------------------------------------------------------------------------------------------
+
+t.test("about: the longest text is whole in the smallest window, with the largest text", function()
+  local m = window("settings", "about", { width = 800, height = 600 })
+  StickMUD.settings.set("width", "narrow")
+  StickMUD.settings.set("textSize", { settings = 24 })
+  m.advance(0)
+  local label, count = m.widget("sm_panel_settings_about_page_art"), 0
+  for line in (label.html:match("^<div[^>]*>(.*)</div>$") .. "<br>"):gmatch("(.-)<br/?>") do
+    count = count + 1
+    t.ok(StickMUD.parts.width(line, 24) <= label.w, line)
+  end
+  t.ok(count > 5 and count * 24 * 1.5 <= label.h, count .. " lines in " .. label.h)
+  t.has(plain(label.html), "LLC first.")
+  local _, sideways = m.scrolls("sm_panel_settings_about_page")
+  t.ok(not sideways, "it moves sideways")
+end)
 
 t.test("everything has a name and stays inside, narrow and wide, with large text, by day and by night", function()
   local m = window("settings", nil, { width = 1000, height = 700 })

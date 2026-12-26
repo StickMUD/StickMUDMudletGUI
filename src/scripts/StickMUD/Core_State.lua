@@ -39,7 +39,7 @@ local slots = {
 }
 local worn = { Yes = true, No = true, Damaged = true }
 
--- What each part of a player's flair can be, its default first.
+-- What each part of a player's flair can be, its default first, in the order in which "Your flair" shows it.
 local looks = {
   card = { "gold", "fire", "water", "earth", "wind", "spirit" },
   name = { "plain", "gold", "fire", "water", "earth", "spirit" },
@@ -47,7 +47,15 @@ local looks = {
   frame = { "none", "line", "laurel", "thorns", "flames", "stars" },
   scene = { "none", "fire", "water", "earth", "wind", "spirit" },
   movement = { "off", "on" },
+  edge = { "none" }, crest = { "none" }, sweep = { "none" },
 }
+for _, theme in ipairs({ "wildfire", "riptide", "wildwood", "gale", "starfall", "winter", "warlord", "bones",
+  "clockwork", "harlequin" }) do
+  for _, part in ipairs({ "name", "edge", "crest", "sweep" }) do
+    table.insert(looks[part], theme)
+  end
+end
+state.looks = looks
 local canBe = {}
 for part, values in pairs(looks) do
   canBe[part] = {}
@@ -55,7 +63,9 @@ for part, values in pairs(looks) do
     canBe[part][value] = true
   end
 end
-local highestTier, longestWords, longestTag = 6, 32, 5
+local highestTier, longestWords, longestTag = 9, 32, 5
+-- God-like in a game with six tiers. A seven or eight shows that the game has nine by now.
+local lastOfSix = 6
 
 local exitOrder = {}
 for i, names in ipairs({
@@ -975,10 +985,41 @@ local function tier(v)
   return v and v >= 0 and v <= highestTier and v % 1 == 0 and v or nil
 end
 
--- The tier somebody has. One of a newer game, above those known here, has all of them.
+-- The tier somebody has. One of a newer game, above those known here, has all of them. Until Char.Flair tells how many
+-- the game has it counts as one of nine: a guest gets none, and nobody is then said to have a statue who has not.
 local function tierOf(body)
   local v = number(body.tier)
-  return v and v >= 0 and v % 1 == 0 and math.min(v, highestTier) or 0
+  if not (v and v >= 0 and v % 1 == 0) then
+    return 0
+  end
+  return state.game.sixTiers and v == lastOfSix and highestTier or math.min(v, highestTier)
+end
+
+-- Reads the tiers of a list and of answers again that came before the game showed that it has six.
+local function recount()
+  local function counted(one)
+    if one.tier ~= lastOfSix then
+      return one
+    end
+    local made = copy(one)
+    made.tier = highestTier
+    return made
+  end
+  local players, changed = {}, {}
+  for i, one in ipairs(state.players) do
+    players[i] = counted(one)
+  end
+  for name, answer in pairs(state.details) do
+    local now = counted(answer)
+    if now.tier ~= answer.tier then
+      state.details[name] = now
+      changed[#changed + 1] = name
+    end
+  end
+  publish("players", players)
+  for _, name in ipairs(changed) do
+    bus.emit("player", name)
+  end
 end
 
 -- The game alone judges what a tier allows. A newer game may send what this package cannot draw.
@@ -996,6 +1037,12 @@ on["Char.Flair"] = function(body)
     return
   end
   local sent, needed = list(body.parts), {}
+  local before = state.game.sixTiers
+  -- The part came with the ninth tier.
+  state.game.sixTiers = type(sent.edge) ~= "table"
+  if before == nil and state.game.sixTiers then
+    recount()
+  end
   for part, values in pairs(canBe) do
     local tiers = list(sent[part])
     needed[part] = {}

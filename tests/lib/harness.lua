@@ -294,7 +294,7 @@ local function newWorld(options)
     now = 1700000000, borders = { top = 0, right = 0, bottom = 0, left = 0 }, fonts = {}, files = {},
     unreadable = {},
     widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
-    debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, denied = false,
+    announced = {}, debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, denied = false,
     mapperButton = "default", toolbarMap = false, keyboard = "main", autoClear = options.autoClear == true,
     separator = options.separator or ";;", showSentText = options.showSentText or "script", printed = {},
     mapColors = { ground = { 0, 0, 0, 255 }, lines = { 192, 192, 192 } }, rooms = {},
@@ -328,7 +328,8 @@ function t.mudlet(options)
   local m = {
     sent = world.sent, gmcpSent = world.gmcpSent, opened = world.opened, files = world.files, debug = world.debug,
     calls = world.calls, commands = world.commands, home = world.home, printed = world.printed,
-    went = {},
+    -- What a screen reader was told of labels that are live regions, in order.
+    announced = world.announced, went = {},
     -- The paths of files that are there, but that the computer opens for nobody.
     unreadable = world.unreadable,
   }
@@ -594,6 +595,8 @@ function t.mudlet(options)
       echoes = widget.echoes, style = widget.style, tooltip = widget.tooltip, accessibleName = widget.accessibleName,
       accessibleRole = widget.accessibleRole, liveRegion = widget.liveRegion, background = widget.background,
       image = widget.image, movie = widget.movie, movies = widget.movies,
+      -- For how many seconds the picture has moved since its first step.
+      movieAt = widget.movie and (widget.moviePaused and widget.movieBegan or world.now - widget.movieBegan) or nil,
       moviePaused = widget.moviePaused, tint = widget.tint, cursor = widget.cursor, font = widget.font,
       fontSize = widget.fontSize,
       wrap = widget.wrap, indent = widget.indent, bgColor = widget.bgColor, scrollBar = widget.scrollBar,

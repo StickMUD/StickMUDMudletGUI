@@ -1,40 +1,54 @@
 local bus, card, panels, parts, state = StickMUD.bus, StickMUD.card, StickMUD.panels, StickMUD.parts, StickMUD.state
-local settings, support, tiles = StickMUD.settings, StickMUD.support, StickMUD.flairTiles
+local finery, settings, support = StickMUD.finery, StickMUD.settings, StickMUD.support
+local tiles = StickMUD.flairTiles
 local timers, typing = StickMUD.timers, StickMUD.typing
 local lower, capital = state.lower, state.capital
 -- Kept from here, as another script may put a panel of its own in the place of that one.
 local rowOf = panels.defs.players.row
 
 local inset, gap, scrollBar, rowHeight = 14, 7, 12, 52
--- How many lines of the text at least stay free for the choices.
-local leastLines = 9
--- The least height of the choices and of the preview of the card, and of that one without the row above it.
-local leastHigh, leastAlone = 60, 40
+-- With less height than this left for the preview the row above it goes. If that does not give it as much, it scrolls
+-- and is as high as the second.
+local wholePreview, scrolledPreview = 120, 150
+-- The preview's card gets this width before its edge has more than the least room at each side, up to all of it.
+local leastCard, leastSide, edgeSide = 256, 14, 50
+-- How wide a card is in the window: the crest stays as large against the preview's card as against that one.
+local usualCard = 380
+-- With less of an edge above the card, or less room for a line of words, its head is drawn in the small way.
+local leastTop, leastWords = 65, 4.6
 -- For how many seconds the game may still answer what was sent. It does not answer what it refuses.
 local patience = 5
 local switchTitle = "Show that I support StickMUD"
+local unseen = string.format("Others see this once you turn on “%s”.", switchTitle)
+-- For when some of what the player has on stays unseen after that, too.
+local unseenChanges = string.format("Others see your changes once you turn on “%s”.", switchTitle)
+-- For when some of them are seen at once.
+local unseenSome = string.format("Others see some of your changes only once you turn on “%s”.", switchTitle)
+local othersGo = "You can make other changes now."
+-- Of what is kept beside something that others see with the switch alone.
+local keptBeside = "Some of this is kept until you have %s. Others see all the rest once you turn on “%s”."
+local tooLong = "Words can be %d characters long at most. Yours are %d."
+local splitsLine = "Your words can't have “%s” in them, because Mudlet splits a line there."
 
 local panel = { id = "flair", title = "Your flair", icon = "heart", topics = { "flair", "players", "player" },
   picks = {}, text = "", base = "" }
 
 local onOff = { { id = "on", text = "On" }, { id = "off", text = "Off" } }
 
--- The parts in their order, each with its values. "called" is its name in a sentence, and "least" how wide a choice has
--- to be for its picture.
+-- The parts in the order of their tiers. "called" is a part's name in a sentence, "least" how wide a choice has to be
+-- for its picture, and "wider" the note in a game that has edges.
 local sections = {
-  { part = "card", title = "Card color", called = "the card color", note = "the band behind your portrait",
-    values = { "gold", "fire", "water", "earth", "wind", "spirit" } },
-  { part = "name", title = "Name", called = "the name color",
-    values = { "plain", "gold", "fire", "water", "earth", "spirit" } },
-  { part = "banner", title = "Banner in the list", called = "the banner", least = 76,
-    values = { "none", "fire", "water", "earth", "wind", "spirit" } },
-  { part = "frame", title = "Portrait frame", called = "the frame", least = 50,
-    values = { "none", "line", "laurel", "thorns", "flames", "stars" } },
-  { part = "scene", title = "Scene on your card", called = "the scene", least = 76,
-    values = { "none", "fire", "water", "earth", "wind", "spirit" } },
+  { part = "card", title = "Card color", called = "the card color", note = "the band behind your portrait" },
+  { part = "name", title = "Name", called = "the name color" },
+  { part = "banner", title = "Banner in the list", called = "the banner", least = 76 },
+  { part = "frame", title = "Portrait frame", called = "the frame", least = 50 },
+  { part = "scene", title = "Scene on your card", called = "the scene", least = 76 },
   { part = "movement", title = "Movement", called = "movement",
     note = "in your scene and frame, and a light over your name",
-    values = { "off", "on" }, words = { off = "Still", on = "Moving" } },
+    wider = "in scene, frame and edge, and a light on your name", words = { off = "Still", on = "Moving" } },
+  { part = "edge", title = "Edge around your card", called = "the edge", least = 76, note = "moves with movement on" },
+  { part = "crest", title = "Crest on your card", called = "the crest", least = 76, note = "at its top" },
+  { part = "sweep", title = "Sweep across your card", called = "the sweep", least = 76, note = "when it opens" },
 }
 
 -- ---- What is worn and what is tried on --------------------------------------------------------------------------
@@ -70,11 +84,11 @@ local function wordsProblem()
   end
   local letters, separator = select(2, words:gsub("[^\128-\191]", "")), typing.splits("flair words " .. words)
   if letters > state.longestWords then
-    return string.format("Words can be %d characters long at most. Yours are %d.", state.longestWords, letters)
+    return tooLong:format(state.longestWords, letters)
   elseif lower(words) == "off" then
     return string.format("“%s” alone would remove your words.", words)
   elseif separator then
-    return string.format("Your words can't have “%s” in them, because Mudlet splits a line there.", separator)
+    return splitsLine:format(separator)
   end
 end
 
@@ -87,9 +101,10 @@ end
 
 -- The commands that make what is worn into what is tried on, each { command, part, value }, as far as the player's tier
 -- goes and without those that wait for an answer. Then the highest tier that one of these needs, whether others see any
--- of it change, whether there are some that wait, and the parts above the player's tier, each { called, tier }.
+-- of it change, whether there are some that wait, the parts above the player's tier, each { called, tier }, and whether
+-- others see some of it change with the switch off too.
 local function changes()
-  local commands, highest, seen, waiting, above = {}, 0, false, false, {}
+  local commands, highest, seen, waiting, above, free = {}, 0, false, false, {}, false
   local function add(command, part, value)
     if panel.sent and panel.sent[part] == value then
       waiting = true
@@ -98,6 +113,7 @@ local function changes()
     local tier = part ~= "words" and need(part, value) or 0
     commands[#commands + 1] = { command, part, value }
     highest, seen = math.max(highest, tier), seen or part == "words" or isSeen(part)
+    free = free or part == "words" or tier == 0 and need(part, state.flair.choices[part]) == 0
   end
   local words = newWords()
   if words then
@@ -112,7 +128,7 @@ local function changes()
       add(string.format("flair %s %s", section.part, value), section.part, value)
     end
   end
-  return commands, highest, seen, waiting, above
+  return commands, highest, seen, waiting, above, free
 end
 
 -- The highest tier that a part needs of those the player has chosen, and has kept when a tier ended.
@@ -179,6 +195,69 @@ end
 
 -- ---- The choices ------------------------------------------------------------------------------------------------
 
+-- What a short end's sentence can be: with a tier's name, or without.
+local shorter = {
+  comes = "With %s you can wear all of it.", rest = "Some of it comes with %s. You can wear the rest now.",
+  others = "Some of it comes with %s. You can make other changes now.",
+  again = "Others see this again when you have %s.",
+  both = "Others see this when you have %s and show that you support StickMUD.",
+  againAll = "Others see all of this again when you have %s.",
+  bothAll = "Others see all of this when you have %s and show your support.",
+  beside = "Show your support, and others see all but what needs %s.",
+  some = "Others see some of your changes only when you show your support.",
+}
+
+-- Draws the sentence on the page or at the end: at is { x, y, wide, high, html }. Mudlet announces a live region's new
+-- text, so a label that takes over a sentence gets its text before it is one.
+local function drawSays(self, sheet, parent, at, tip, whole)
+  local label = sheet.take("says", function()
+    return parts.label(parent, "says", { 0, 0, 10, 10 }, "dim")
+  end)
+  local x, y, wide, high, html = unpack(at)
+  local other = self.saysLabel ~= label
+  if other then
+    label:setLiveRegion(self.said == whole and "off" or "polite")
+  end
+  parts.tip(sheet.label("says", "dim", x, y, wide, high, html, self.textSize), tip, whole)
+  if other then
+    label:setLiveRegion("polite")
+  end
+  self.saysLabel, self.said = label, whole
+end
+
+-- How many lines the sentence of a short end can have in this width. As many are always kept for it.
+local function mostLines(self, wide)
+  local size, most = self.textSize, 1
+  if self.lines and self.lines.wide == wide and self.lines.size == size then
+    return self.lines.most
+  end
+  local function count(says)
+    most = math.max(most, (select(2, parts.wrap(says, wide, size))))
+  end
+  for _, tier in ipairs(support.tiers) do
+    for _, one in pairs(shorter) do
+      count(one:format(tier.name))
+    end
+  end
+  count(unseen)
+  count(unseenChanges)
+  count(splitsLine:format(";;"))
+  count(tooLong:format(state.longestWords, 999))
+  self.lines = { wide = wide, size = size, most = most }
+  return most
+end
+
+-- The sentence of a short end. Its tip and its spoken name have the longer one, but the short one is announced.
+local function fillSays(self, form, says, whole)
+  form.own(function(sheet, page, x, y, wide)
+    local html, lines = parts.wrap(says, wide, self.textSize)
+    local lineHigh = self.textSize * 1.45
+    drawSays(self, sheet, page, { x, y, wide, math.ceil(lines * lineHigh), html },
+      says ~= whole and whole or nil, whole)
+    return math.ceil(math.max(lines, mostLines(self, wide)) * lineHigh) + 4
+  end)
+end
+
 local function fillWords(self, form)
   local flair = state.flair
   form.own(function(sheet, page, x, y, wide)
@@ -212,29 +291,75 @@ local function fillWords(self, form)
   end)
 end
 
+local function play()
+  local flair = panel.look.player.flair
+  if card.moves(flair) then
+    panel.finery.sweep(panel.at, flair.sweep)
+  end
+end
+
+local function fillPlay(form)
+  local worn = panel.wanted("sweep") ~= "none"
+  local says, why = "It goes over your card once, each time somebody opens it.", nil
+  if panel.wanted("movement") ~= "on" then
+    why = "It plays only with movement on. Choose “Moving” under Movement."
+  elseif not settings.get("movement") then
+    why = "Movement is off in Settings, so it doesn't play for you. Turn it on there to see it."
+  end
+  form.own(function(sheet, page, x, y)
+    local high = math.floor(panel.textSize * 1.9) + 2
+    local button = sheet[worn and "take" or "ready"]("sweep_play", function()
+      return parts.button(page, { x, y, 10, high }, { id = "sweep_play", text = "Play", size = panel.textSize,
+        onClick = play })
+    end)
+    if not worn then
+      return 0
+    end
+    button.setText("Play", why or "Play it on the card above", why and "Play. " .. why)
+    parts.place(button, x, y, parts.width("Play", panel.textSize) + 24, high)
+    return high + 6
+  end)
+  if worn then
+    form.words("sweep_says", why or says, "dim")
+  end
+end
+
 local function fill(form)
   local self, flair = panel, state.flair
+  if self.plan.short then
+    fillSays(self, form, self.plan.shown, self.plan.says)
+  end
   fillWords(self, form)
   for _, section in ipairs(sections) do
-    local values, lowest = {}, nil
-    for _, value in ipairs(section.values) do
+    local values, lowest, tiers = {}, nil, {}
+    for _, value in ipairs(state.looks[section.part]) do
       local tier = need(section.part, value)
       if tier then
         values[#values + 1] = value
-        lowest = tier > 0 and math.min(tier, lowest or tier) or lowest
+        if tier > 0 then
+          lowest, tiers[tier] = math.min(tier, lowest or tier), true
+        end
       end
     end
     if #values > 1 then
       form.gap(10)
       local tier = need(section.part, panel.wanted(section.part)) or 0
       local covered = section.part == "card" and panel.wanted("scene") ~= "none"
+      local note = covered and "your scene is in front of it" or need("edge", "none") and section.wider or section.note
       form.own(function(sheet, page, x, y, wide)
-        local high = tiles.title(self, sheet, page, section.part, section.title,
-          covered and "your scene is in front of it" or section.note, tier > 0 and tier or lowest, x, y, wide)
+        local high = tiles.title(self, sheet, page, section.part, section.title, note,
+          tier > 0 and tier or lowest, x, y, wide, tiers)
         return high + tiles.draw(self, sheet, page, section, values, x, y + high, wide)
       end)
       if section.part == "movement" and panel.wanted("movement") == "on" and not settings.get("movement") then
         form.words("movement_still", "Movement is off in Settings, so nothing moves for you.", "dim")
+      elseif section.part == "movement" and panel.wanted("movement") == "on" and panel.wanted("frame") ~= "none"
+        and panel.plan.small then
+        form.words("frame_still", "Your frame moves on your card. The preview is too small for that.", "dim")
+      elseif section.part == "edge" and panel.wanted("edge") ~= "none" and panel.wanted("movement") ~= "on" then
+        form.words("edge_still", "It stands still until you choose “Moving” under Movement.", "dim")
+      elseif section.part == "sweep" then
+        fillPlay(form)
       end
     end
   end
@@ -274,47 +399,81 @@ local function comesWith(above)
     high > low and string.format(", and %s with %s", card.together(names[high]), support.tiers[high].name) or "")
 end
 
--- What there is to say of all that is not above the player's tier.
-local function aboutRest(commands, waiting, above)
+-- What there is to say beside the parts that need a higher tier. lapsed is whether some of these are kept from a tier
+-- that ended.
+local function aboutRest(commands, waiting, above, lapsed)
   if commands[1] then
-    return "You can wear the rest now."
+    return lapsed and othersGo or "You can wear the rest now."
   elseif waiting then
-    return "The rest is sent to the game."
+    return lapsed and "Your other changes are sent." or "The rest is sent to the game."
+  elseif lapsed then
+    return "Some of it is kept for you."
   end
-  local flair = state.flair
-  local worn, kept = flair.words ~= nil, false
+  local worn = state.flair.words ~= nil
   for _, section in ipairs(sections) do
-    local value = flair.choices[section.part]
-    if not panel.picks[section.part] and value ~= section.values[1] then
-      worn, kept = true, kept or (need(section.part, value) or 0) > flair.tier
-    end
+    worn = worn or not panel.picks[section.part]
+      and state.flair.choices[section.part] ~= state.looks[section.part][1]
   end
-  return string.format("You're trying %s on%s.", above[2] and "them" or "it",
-    worn and not kept and ", and wearing the rest" or "")
+  return worn and "You're wearing the rest." or above[2] and "You're trying them on." or "You're trying it on."
 end
 
--- The ids of the buttons, or none when there is nothing to do, and the sentence beside them.
+-- What there is to say of what is kept when nothing is tried on, and the shorter sentence.
+local function keptSays(name)
+  local flair = state.flair
+  -- Whether something else is on, and whether that needs the switch.
+  local beside, switched = flair.words ~= nil, false
+  for _, section in ipairs(sections) do
+    local value = flair.choices[section.part]
+    local tier = need(section.part, value) or 0
+    if value ~= state.looks[section.part][1] and tier <= flair.tier then
+      beside, switched = true, switched or tier > 0
+    end
+  end
+  local some, it = beside and "Some of this" or "This", beside and "that" or "it"
+  if flair.shown then
+    return string.format("%s is kept for you. Others see %s again when you have %s.", some, it, name),
+      shorter[beside and "againAll" or "again"]:format(name)
+  elseif switched then
+    return keptBeside:format(name, switchTitle), shorter.beside:format(name)
+  end
+  return string.format("%s is kept for you. Others see %s when you have %s and turn on “%s”.", some, it, name,
+    switchTitle), shorter[beside and "bothAll" or "both"]:format(name)
+end
+
+-- The ids of the buttons, or none when there is nothing to do, the sentence beside them, and a shorter one if there is.
 local function verdict()
   local flair, problem = state.flair, wordsProblem()
-  local commands, highest, seen, waiting, above = changes()
+  local commands, highest, seen, waiting, above, free = changes()
   local kept = wornTier()
-  local unseen = string.format("Others see this once you turn on “%s”.", switchTitle)
+  -- All on the preview that needs a higher tier, picked or kept from one that ended. Then the highest of these tiers,
+  -- whether some of it is kept, and whether others see all that no pick replaces.
+  local locked, needed, lapsed, open = {}, 0, false, true
+  for _, section in ipairs(sections) do
+    local tier, picked = need(section.part, panel.wanted(section.part)) or 0, panel.picks[section.part]
+    if tier > flair.tier then
+      locked[#locked + 1] = { section.called, tier }
+      needed, lapsed = math.max(needed, tier), lapsed or not picked
+    end
+    open = open and (picked ~= nil or isSeen(section.part))
+  end
   if problem then
     return {}, problem
   elseif above[1] then
     return commands[1] and { "wear", "patreon_too" } or { "patreon" },
-      comesWith(above) .. " " .. aboutRest(commands, waiting, above)
+      comesWith(locked) .. " " .. aboutRest(commands, waiting, above, lapsed),
+      shorter[not commands[1] and "comes" or lapsed and "others" or "rest"]:format(support.tiers[needed].name)
   elseif commands[1] then
-    return { "wear" }, highest > 0 and (flair.shown and "You can wear everything you have picked." or unseen)
-      or seen and "Everyone sees this once you wear it."
+    if highest > 0 and free and not flair.shown then
+      return { "wear" }, unseenSome, shorter.some
+    end
+    return { "wear" }, highest > 0 and (flair.shown and "You can wear everything you have picked."
+      or lapsed and unseenChanges or unseen)
+      or seen and (open and "Everyone sees this once you wear it." or "Everyone sees your changes once you wear them.")
       or "Others can't see this now, so nothing changes for them."
   elseif waiting then
     return {}, "Sent to the game."
   elseif kept > flair.tier then
-    local name = support.tiers[kept].name
-    return { "patreon" }, flair.shown
-      and string.format("This is kept for you. Others see it again when you have %s.", name)
-      or string.format("This is kept for you. Others see it when you have %s and turn on “%s”.", name, switchTitle)
+    return { "patreon" }, keptSays(support.tiers[kept].name)
   end
   return {}, kept > 0 and not flair.shown and unseen or "You're wearing this."
 end
@@ -343,27 +502,32 @@ local buttons = {
   patreon_too = { text = "See it on Patreon", tip = "Opens " .. support.address, onClick = support.open },
 }
 
--- Returns how high it is.
-local function drawEnd(self)
-  local size, sheet, box = self.textSize, self.ending, self.endBox
-  local ids, says = verdict()
+local bothButtons = { "wear", "patreon_too" }
+
+local function textOf(id, short)
+  return short and id == "patreon_too" and "Patreon" or buttons[id].text
+end
+
+-- The places of these buttons, how high one is, and where the next one would stand.
+local function layButtons(self, ids, size, short)
   local wide, high = self.w - 2 * inset, math.floor(size * 1.9) + 2
-  local x, y = inset, 10
-  for _, id in ipairs(ids) do
-    local what = buttons[id]
-    local buttonWide = math.min(parts.width("<b>" .. what.text .. "</b>", size) + 24
-      + (what.main and parts.notchWidth(high) or 0), wide)
+  local x, y, places = inset, 10, {}
+  for i, id in ipairs(ids) do
+    local buttonWide = math.min(parts.width("<b>" .. textOf(id, short) .. "</b>", size) + 24
+      + (buttons[id].main and parts.notchWidth(high) or 0), wide)
     if x > inset and x + buttonWide > inset + wide then
       x, y = inset, y + high + 4
     end
-    -- A button keeps the text size it was made with.
-    local own = id .. size
-    parts.place(sheet.take(own, function()
-      return parts.button(box, { x, y, buttonWide, high }, { id = own, text = what.text, tip = what.tip,
-        main = what.main, size = size, surface = "field", onClick = what.onClick })
-    end), x, y, buttonWide, high)
+    places[i] = { x, y, buttonWide, high }
     x = x + buttonWide + gap
   end
+  return places, high, x, y
+end
+
+-- Where the buttons and the sentence stand: the buttons' places, the sentence's, and how high all of it is.
+local function layEnd(self, ids, says)
+  local size, wide = self.textSize, self.w - 2 * inset
+  local places, high, x, y = layButtons(self, ids, size)
   -- The words are beside the buttons when there is room, unless all of it is lower with them below.
   local room = ids[1] and inset + wide - x - gap or wide
   local html, lines = parts.wrap(says, math.max(room, size), size)
@@ -375,32 +539,117 @@ local function drawEnd(self)
     x = x + gap
   end
   local tall = math.max(math.ceil(lines * lineHigh), y == 10 and high or 0)
-  sheet.take("says", function()
-    local new = parts.label(box, "says", { 0, 0, 10, 10 }, "dim")
-    new:setLiveRegion("polite")
-    return new
-  end)
-  parts.tip(sheet.label("says", "dim", x, y, room, tall, html, size), nil, says)
-  sheet.block("line", "line", 0, 0, self.w, 1)
-  sheet.finish()
-  return y + tall + 10
+  return places, { x, y, room, tall, html }, y + tall + 10
 end
 
--- The card's top in at most this height, as far as it can be made that low. Returns how high it is.
-local function drawCard(self, player, wide, room)
+-- How high the end is at most, and when that is too much of the panel, the text size of a short end: one that has only
+-- the buttons, side by side, and is always as high. Its sentence is then at the top of the choices.
+local function plannedEnd(self)
+  local size, all = self.textSize, {}
+  for i, section in ipairs(sections) do
+    -- Each card color is free.
+    if section.part ~= "card" then
+      all[#all + 1] = { section.called, i }
+    end
+  end
+  local _, _, high = layEnd(self, bothButtons, comesWith(all) .. " " .. othersGo)
+  -- Up to the usual text size the sentence may take more, as the choices still have enough beside it.
+  if high <= self.h * (size <= 14 and 0.4 or 0.25) then
+    return high
+  end
+  local _, tall, _, y = layButtons(self, bothButtons, size, true)
+  while y > 10 and size > 10 do
+    size = size - 1
+    _, tall, _, y = layButtons(self, bothButtons, size, true)
+  end
+  return y + tall + 10, size
+end
+
+-- Returns how high it is.
+local function drawEnd(self, plan, ids, says)
+  local short, sheet, box = plan.short, self.ending, self.endBox
+  local size = short or self.textSize
+  local places, words, high
+  if short then
+    places, high = layButtons(self, ids, size, true), plan.endHigh
+  else
+    places, words, high = layEnd(self, ids, says)
+  end
+  for i, id in ipairs(ids) do
+    local what, x, y, wide, tall = buttons[id], unpack(places[i])
+    -- A button keeps the text size it was made with.
+    local own = id .. size
+    local button = sheet.take(own, function()
+      return parts.button(box, { x, y, wide, tall }, { id = own, text = what.text, tip = what.tip,
+        main = what.main, size = size, surface = "field", onClick = what.onClick })
+    end)
+    button.setText(textOf(id, short), what.tip or short and says, short and what.text .. ". " .. (what.tip or says))
+    parts.place(button, x, y, wide, tall)
+  end
+  if words then
+    drawSays(self, sheet, box, words, nil, says)
+  end
+  sheet.block("line", "line", 0, 0, self.w, 1)
+  sheet.finish()
+  return high
+end
+
+-- ---- The preview of the card ------------------------------------------------------------------------------------
+
+-- How the preview is laid out in a panel of this size. It goes by all that can be tried on, not by what is: the choices
+-- would else move away under the mouse. They get half of what is above the end when that is at its highest.
+local function planned(self)
+  local size, crest = self.textSize, parts.themeSizes.crest
+  local endHigh, short = plannedEnd(self)
+  local rowHigh = math.floor(rowHeight * size / 14 + 0.5)
+  local half = math.floor((self.h - endHigh) / 2) - 1
+  if half - rowHigh < wholePreview then
+    rowHigh = 0
+  end
+  local high = math.max(half - rowHigh, 1)
+  local whole = high < wholePreview and scrolledPreview or high
+  local wide = self.w - (whole > high and scrollBar or 0)
+  -- In a narrow panel the edge's outer ends are cut off at the sides.
+  local side = math.min(edgeSide, math.floor(wide * 0.11), math.max(math.floor((wide - leastCard) / 2), leastSide))
+  -- With room for the gold line of the higher tiers.
+  local across, head = wide - 2 * side, card.briefHigh(size) + card.edge(#support.tiers)
+  local widest = math.floor(crest.line * math.min(across / usualCard, 1))
+  local top, small = math.min(whole - head, widest), nil
+  -- More would only be empty.
+  local most = head + card.sceneDrop
+  if top < leastTop or across - card.besideWords < leastWords * size then
+    top = math.min(math.floor(whole * 0.4), widest)
+    small, most = card.smallPart(across, whole - top)
+  end
+  whole = math.min(whole, top + most)
+  high = math.min(high, whole)
+  return { rowHigh = rowHigh, high = high, whole = whole, wide = wide, side = side, top = top, crest = top / crest.line,
+    small = small, short = short, endHigh = endHigh }
+end
+
+-- The card's top, with its edge and its crest. Returns the card's box as far as it is in sight.
+local function drawCard(self, player, plan)
   local look, edge = self.look, card.edge(player.tier)
   local line = edge or 0
+  local side, top = finery.margins(player.flair, plan.crest)
+  side, top = math.min(side, plan.side), math.min(top, plan.top)
+  -- The card goes on below what is in sight, so its edge has no lower side here.
+  local at = { x = side, y = top, w = plan.wide - 2 * side, h = plan.whole - top, more = 60 }
   look.player, look.size = player, self.textSize
   look.name = capital(player.name)
   look.key, look.valid = lower(player.name), true
-  local high = card.preview(look, wide - 2 * line, room - 2 * line) + 2 * line
+  if plan.small then
+    card.small(look, at.w - 2 * line, at.h - line, plan.small, plan.rowHigh == 0)
+  else
+    card.preview(look, at.w - 2 * line, at.h - line)
+  end
   parts.shown(self.edge, edge ~= nil)
   if edge then
-    parts.style(self.edge, "popup_gold", edge)
-    parts.place(self.edge, 0, 0, wide, high)
+    parts.style(self.edge, "popup_gold_open", edge)
+    parts.place(self.edge, at.x, at.y, at.w, at.h)
   end
-  parts.place(look.box, line, line, wide - 2 * line, high - 2 * line)
-  return high
+  parts.place(look.box, at.x + line, at.y + line, at.w - 2 * line, at.h - line)
+  return at
 end
 
 -- ---- The panel --------------------------------------------------------------------------------------------------
@@ -415,12 +664,13 @@ function panel:note()
 end
 
 function panel:build(box)
-  self.input = nil
+  self.input, self.said, self.saysLabel = nil, nil, nil
   self.row = parts.list(box, { id = "row", rowHeight = rowHeight, steady = true })
   self.view = parts.scroll(box, "look", { 0, 0, 10, 10 })
   self.edge = parts.label(self.view, "edge", { 0, 0, 10, 10 }, "text")
   local inside = parts.container(self.view.name .. "_card", self.view, { 0, 0, 10, 10 })
   self.look = { box = inside, sheet = parts.sheet(inside) }
+  self.finery = finery.on(self.view)
   self.line = parts.label(box, "line", { 0, 0, 10, 1 }, "block", "line")
   self.form = parts.form(box, "form", { 0, 0, 10, 10 })
   self.endBox = parts.container(box.name .. "_end", box, { 0, 0, 10, 10 })
@@ -443,26 +693,27 @@ function panel:draw(topic, name)
   for _, mark in ipairs(one.actions) do
     mark.onClick = nil
   end
-  local rowHigh, endHigh = math.floor(rowHeight * size / 14 + 0.5), drawEnd(self)
-  -- With large text in a low window the choices need the room of the row.
-  local fits = self.h - rowHigh - endHigh - 1 >= 2 * leastHigh
-  parts.shown(self.row, fits)
-  if fits then
+  local plan = planned(self)
+  local ids, says, less = verdict()
+  local endHigh = drawEnd(self, plan, ids, says)
+  plan.shown, plan.says = less or says, says
+  self.plan = plan
+  parts.shown(self.row, plan.rowHigh > 0)
+  if plan.rowHigh > 0 then
     self.row.size = size
-    parts.place(self.row, 0, 0, self.w, rowHigh)
+    parts.place(self.row, 0, 0, self.w, plan.rowHigh)
     self.row.set({ one })
-  else
-    rowHigh = 0
   end
 
-  local room = math.max(self.h - rowHigh - endHigh - leastLines * size, fits and leastHigh or leastAlone)
-  local high = drawCard(self, player, self.w, room)
-  if high > room then
-    drawCard(self, player, self.w - scrollBar, room)
-    high = room
+  local before = #self.look.box.windows
+  self.at = drawCard(self, player, plan)
+  self.finery.dress(self.at, player.flair, card.moves(player.flair), { w = plan.wide, h = plan.whole }, nil, plan.crest)
+  -- Mudlet puts what the card has just got over the edge and the crest.
+  if #self.look.box.windows > before then
+    self.finery.raise()
   end
-  parts.place(self.view, 0, rowHigh, self.w, high)
-  local top = rowHigh + high
+  parts.place(self.view, 0, plan.rowHigh, self.w, plan.high)
+  local top = plan.rowHigh + plan.high
   parts.place(self.line, 0, top, self.w, 1)
   parts.place(self.form, 0, top + 1, self.w, math.max(self.h - top - 1 - endHigh, 1))
   self.form.draw(size, fill)
@@ -478,6 +729,7 @@ end
 
 function panel:away()
   card.rest(self.look)
+  self.finery.undress()
 end
 
 bus.on("flair", "flair panel", function()

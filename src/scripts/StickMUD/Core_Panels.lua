@@ -240,6 +240,13 @@ local function putAway(self)
   end
 end
 
+-- Lets a panel that is on screen end what it has running before its widgets are deleted.
+local function rest(self)
+  if self.away and kept(self.id).shown and kept(self.id).built then
+    call(self, "away")
+  end
+end
+
 -- Puts a panel's box on the window. It draws when it was not there, and when its size is new.
 local function put(self, x, y, w, h)
   local own = kept(self.id)
@@ -476,11 +483,12 @@ end
 -- Optional: options(self) -> menu items; available(self) -> boolean; tabs(self) -> list, front, with pickTab(self, id);
 -- note(self) -> a word for the tab row; badge, the number of new things, on its tab; news(self, topic, ...), for every
 -- event while the panel is hidden -> true when it has something new, which a badge tells by itself; guest, true for a
--- panel that comes and goes by itself; away(self), when it is put away or fails to draw. A panel's timer has the owner
--- "panel." and its id, and ends when it is put away.
+-- panel that comes and goes by itself; away(self), when it is put away, fails to draw or goes with the GUI. A panel's
+-- timer has the owner "panel." and its id, and ends when it is put away.
 function panels.register(def)
   local old = panels.defs[def.id]
   if old and old.box then
+    rest(old)
     parts.still()
     old.box:delete()
     panels.kept[def.id] = nil
@@ -630,6 +638,9 @@ function panels.stop()
     panels.timer = nil
   end
   parts.still()
+  for _, def in pairs(panels.defs) do
+    rest(def)
+  end
   panels.due, panels.hosts, panels.kept, panels.level = {}, {}, {}, 0
   panels.guest, panels.under = nil, nil
   for id, def in pairs(panels.defs) do

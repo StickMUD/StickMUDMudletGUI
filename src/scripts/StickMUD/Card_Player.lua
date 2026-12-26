@@ -2,13 +2,17 @@ StickMUD.card = StickMUD.card or {}
 
 local card = StickMUD.card
 local bus, layout, panels, parts = StickMUD.bus, StickMUD.layout, StickMUD.panels, StickMUD.parts
-local settings, state = StickMUD.settings, StickMUD.state
+local settings, state, finery = StickMUD.settings, StickMUD.state, StickMUD.finery
 local lower, capital = state.lower, state.capital
 
 local width, inset, bandHeight, side, scrollBar = 366, 18, 52, 30, 12
 local portraitWidth, portraitHeight = 104, 116
 -- A frame's picture is wider than the portrait by this at each side, and the usual gap below that is less.
 local frameEdge, gap = 16, 10
+-- How much wider the paper around a portrait on a scene is.
+local matEdge = 4
+-- Where the portrait stands without a scene, how far from it the words are, and what of their width is not text.
+local portraitLeft, portraitTop, wordsGap, wordsPad = inset + 6, bandHeight - 24, 8, 22
 -- A scene's greatest height, and how much lower the portrait then stands.
 local sceneHeight, sceneDrop = 132, 46
 -- The size of its picture, and which part shows of what is too high for the band: 0 is the top, 1 the bottom.
@@ -126,7 +130,7 @@ local function marks(player, details)
   end
   local tier = player and player.tier or 0
   add("support", "heart_full", tier >= 1 and "Supports StickMUD", true)
-  add("statue", "statue", tier >= 6 and "Has a statue in the game", true)
+  add("statue", "statue", tier >= 9 and "Has a statue in the game", true)
   return made
 end
 
@@ -322,8 +326,13 @@ local function drawBand(self, flair, wide, high)
   parts.movie(self.band, movie)
 end
 
-local function drawPortrait(self, flair, x, y, wide, high)
+-- At a part of its size, or as large as it is. A moving picture has only one size, so a smaller frame stands still.
+local function drawPortrait(self, flair, x, y, wide, high, part)
   local player = self.player
+  local across, tall, reach = portraitWidth, portraitHeight, frameEdge
+  if part then
+    across, tall, reach = math.floor(across * part), math.floor(tall * part), math.floor(reach * part)
+  end
   local portrait = self.sheet.take("portrait", function()
     -- A look can change while the card is open, and what is made last lies on top. So all are made here, in order.
     local function add(id)
@@ -332,11 +341,11 @@ local function drawPortrait(self, flair, x, y, wide, high)
       return new
     end
     self.bandLine, self.mat = add("band_line"), add("mat")
-    local new = parts.portrait(self.box, { x, y, portraitWidth, portraitHeight })
+    local new = parts.portrait(self.box, { x, y, across, tall })
     self.frame = add("frame")
     return new
   end)
-  parts.place(portrait, x, y, portraitWidth, portraitHeight)
+  parts.place(portrait, x, y, across, tall)
   portrait.set(parts.portraitPath(player and player.race, player and player.gender))
   local scene, frame = flair.scene ~= "none", parts.framePath(flair.frame)
   parts.shown(self.bandLine, scene)
@@ -347,19 +356,19 @@ local function drawPortrait(self, flair, x, y, wide, high)
     parts.place(self.bandLine, 0, high - 1, wide, 1)
     -- The scenes are ink on paper too, and without this the portrait would have no edge on them.
     parts.style(self.mat, "block", "field")
-    parts.place(self.mat, x - 4, y - 4, portraitWidth + 8, portraitHeight + 8)
+    parts.place(self.mat, x - matEdge, y - matEdge, across + 2 * matEdge, tall + 2 * matEdge)
   end
-  local burns = parts.movie(self.frame, moving(flair, "frame"))
+  local burns = parts.movie(self.frame, not part and moving(flair, "frame") or nil)
   if frame then
     parts.style(self.frame, burns and "text" or "icon", not burns and frame or nil)
-    parts.place(self.frame, x - frameEdge, y - frameEdge, portraitWidth + 2 * frameEdge, portraitHeight + 2 * frameEdge)
+    parts.place(self.frame, x - reach, y - reach, across + 2 * reach, tall + 2 * reach)
   end
 end
 
 -- On a slip of paper with its tip toward the portrait, in as many lines as fit above the end. Large words are written
 -- smaller before they are cut.
-local function drawWords(self, x, y, wide, bottom)
-  local words, size, room = self.player.words, self.size, wide - 22
+local function drawWords(self, x, y, wide, bottom, least)
+  local words, size, room = self.player.words, least or self.size, wide - wordsPad
   local html, lines, most
   local function write(some)
     html, lines = parts.wrap({ { text = some, style = "i" } }, room, size)
@@ -375,7 +384,7 @@ local function drawWords(self, x, y, wide, bottom)
     shown = parts.shorten(words, limit, size)
     limit = limit - size
   end
-  local label = self.sheet.label("words", "words", x, y, parts.width(html, size) + 22,
+  local label = self.sheet.label("words", "words", x, y, parts.width(html, size) + wordsPad,
     math.ceil(lines * size * 1.45) + 8, html, size)
   parts.tip(label, shown ~= words and words or nil, self.name .. "'s words: " .. words)
   parts.place(self.sheet.take("words_tip", function()
@@ -383,37 +392,60 @@ local function drawWords(self, x, y, wide, bottom)
   end), x - 7, y + 8, 8, 12)
 end
 
--- A scene is as high as it can be with this end of the head at the lowest.
-local function drawHead(self, wide, lowest)
+-- The player's name in a room of this width, as large as it can be up to this size. Returns what of it shows, its size
+-- and its height. It is not made smaller than the least size, or than in the head of a card.
+local function sizeName(self, token, room, big, least)
+  while big > (least or self.size * 1.3) and parts.width(parts.colored(self.name, token), big, "heading") > room do
+    big = big - 1
+  end
+  return parts.shorten(self.name, room, big, "heading", false, token), big,
+    (select(2, parts.width("Rowena", big, "heading")))
+end
+
+local function drawName(self, flair, shown, big, x, y, wide, high)
+  local token = parts.nameToken(flair.name)
+  self.nameLabel = self.sheet.label("name", "heading", x, y, wide, high, parts.colored(shown, token), big)
+  parts.tip(self.nameLabel, shown ~= self.name and self.name or nil, self.name)
+  if card.moves(flair) then
+    parts.gleam(self.nameLabel, shown, token, big, function(html) return html end)
+  else
+    parts.still(self.nameLabel)
+  end
+end
+
+-- A scene is as high as it can be with this end of the head at the lowest. self.low is then how far down a crest can
+-- come without hiding something. With brief it leaves out the line below the name when there is no room for it.
+local function drawHead(self, wide, lowest, brief)
   local sheet, player, size = self.sheet, self.player, self.size
   local flair = player and player.flair or plain
+  local token = parts.nameToken(flair.name)
   local scene, below = flair.scene ~= "none", flair.frame ~= "none" and frameEdge or gap
 
-  -- A long name is written smaller before it is cut.
-  local whole, big = wide - 2 * inset, math.floor(size * 2.55)
+  local whole = wide - 2 * inset
   local tag = player and player.tag and "<b>" .. parts.escape(player.tag) .. "</b>"
   local tagWide = tag and parts.width(tag, size - 2, "mono") + 12
   local room = tag and whole - tagWide - gap or whole
-  while big > size * 1.3 and parts.width(parts.escape(self.name), big, "heading") > room do
-    big = big - 1
-  end
-  local shown = parts.shorten(self.name, room, big, "heading")
-  local nameHigh = select(2, parts.width("Rowena", big, "heading"))
+  local shown, big, nameHigh = sizeName(self, token, room, math.floor(size * 2.55))
   local html, lines = parts.wrap(who(self), whole, size)
   local whoHigh = math.ceil(lines * size * 1.45)
 
-  local x, y = inset + 6, bandHeight - 24
+  local x, y = portraitLeft, portraitTop
   local after = portraitHeight + below + nameHigh + whoHigh + 12
+  local tells = not brief or y + after <= lowest
+  if not tells then
+    after = after - whoHigh - 8
+  end
   local drop = scene and math.max(math.min(lowest - y - after, sceneDrop), 0) or 0
   local high = bandHeight + math.floor(drop * (sceneHeight - bandHeight) / sceneDrop + 0.5)
   y = y + drop
   drawBand(self, flair, wide, high)
   drawPortrait(self, flair, x, y, wide, high)
+  self.low = y - (flair.frame ~= "none" and frameEdge or scene and matEdge or 0)
   local nameAt = y + portraitHeight + below
   if player then
     drawPresence(self, x + portraitWidth - 14, y + portraitHeight - 14, player.away)
     -- Beside the portrait, clear of a frame, and in line with the words.
-    local right, chip = x + portraitWidth + 8 + below, math.floor((size - 1) * 1.75)
+    local right, chip = x + portraitWidth + wordsGap + below, math.floor((size - 1) * 1.75)
     local top = high + (player.words and 9 or 14)
     -- With a ground of their own the signs can stand on a scene, and leave the words the room below it.
     local signs = drawSigns(self, right, scene and high - chip - 8 or top, chip, scene and "chip_solid" or "chip")
@@ -422,25 +454,17 @@ local function drawHead(self, wide, lowest)
     end
   end
 
-  local token, name = parts.nameToken(flair.name), parts.escape(shown)
-  local nameWide = tag and parts.width(name, big, "heading") or room
-  if token then
-    name = string.format('<span style="color: %s;">%s</span>', StickMUD.theme.color(token), name)
-  end
-  self.nameLabel = sheet.label("name", "heading", inset, nameAt, nameWide, nameHigh, name, big)
-  parts.tip(self.nameLabel, shown ~= self.name and self.name or nil, self.name)
-  if card.moves(flair) then
-    parts.gleam(self.nameLabel, shown, token, big, function(html) return html end)
-  else
-    parts.still(self.nameLabel)
-  end
+  local nameWide = tag and parts.width(parts.colored(shown, token), big, "heading") or room
+  drawName(self, flair, shown, big, inset, nameAt, nameWide, nameHigh)
   if tag then
     local tall = math.floor((size - 1) * 1.4)
     local label = sheet.label("tag", "tag", inset + nameWide + gap, nameAt + math.floor((nameHigh - tall) / 2), tagWide,
       tall, tag, size - 2, "center")
     parts.tip(label, nil, "Clan " .. player.tag)
   end
-  sheet.label("who", "dim", inset, nameAt + nameHigh, whole, whoHigh, html, size)
+  if tells then
+    sheet.label("who", "dim", inset, nameAt + nameHigh, whole, whoHigh, html, size)
+  end
   return y + after
 end
 
@@ -455,16 +479,75 @@ local function drawMarks(self, list, y)
   end
 end
 
--- The top of a card with its marks, for a look at what a player tries on. Returns how high it is. self is as the head
--- needs it: box, sheet, size, name, key, valid and player, who can be made up.
-function card.preview(self, wide, lowest)
+-- The next three are for a look at what a player tries on. self is as the head needs it: box, sheet, size, name, key,
+-- valid and player, who can be made up.
+
+-- What of a card's width is not for the words beside the portrait, and how much lower a scene can make the portrait.
+card.besideWords, card.sceneDrop = portraitLeft + portraitWidth + wordsGap + frameEdge + inset + wordsPad, sceneDrop
+local framedWidth, framedHeight = portraitWidth + 2 * frameEdge, portraitHeight + 2 * frameEdge
+-- The room above and below a small portrait, and the least height of the band beside it.
+local smallTop, smallBottom, smallBand = 8, 6, 20
+
+-- How high the top of a card is down to the name, with a frame and without a scene.
+function card.briefHigh(size)
+  return portraitTop + portraitHeight + frameEdge
+    + select(2, parts.width("Rowena", math.floor(size * 2.55), "heading")) + 4
+end
+
+-- The part of its size that a portrait has in a small head of this size, and the height such a head has a use for: that
+-- of the frame, and 30 points of the band above it.
+function card.smallPart(wide, high)
+  local around = smallTop + smallBottom
+  local part = math.min((high - around) / framedHeight, wide * 0.42 / framedWidth, 0.85)
+  return part, math.floor(framedHeight * part) + around + 30
+end
+
+-- The top of a card in this height. The line below the name and the marks are there when they have room.
+function card.preview(self, wide, high)
   local details = state.details[self.key]
   local list = marks(self.player, details and not details.missing and details or nil)
   local signsHigh = list[1] and side + 14 or 0
-  local y = drawHead(self, wide, lowest - signsHigh)
-  drawMarks(self, list, y)
+  local whoHigh = select(2, parts.wrap(who(self), wide - 2 * inset, self.size)) * self.size * 1.45
+  if card.briefHigh(self.size) + math.ceil(whoHigh) + 8 + signsHigh > high then
+    list, signsHigh = {}, 0
+  end
+  drawMarks(self, list, drawHead(self, wide, high - signsHigh, true))
   self.sheet.finish()
-  return y + signsHigh
+end
+
+-- The same where that is too high: the portrait and its frame at this part of their size, and beside them the name and
+-- the words. The words go where they leave the band too little, or if they are always to be there, all gets smaller.
+function card.small(self, wide, high, part, always)
+  local flair, size, token = self.player.flair, self.size, parts.nameToken(self.player.flair.name)
+  local x = smallTop + math.floor(frameEdge * part)
+  local y = high - smallBottom - math.floor((portraitHeight + frameEdge) * part)
+  local left = x + math.floor((portraitWidth + frameEdge) * part) + 10
+  local room = wide - left - 10
+  local shown, big, nameHigh, line
+  local function measure(largest)
+    shown, big, nameHigh = sizeName(self, token, room, largest, math.min(self.size, 14) * 1.3)
+    line = math.ceil(size * 1.45)
+    return high - nameHigh - 8
+  end
+  local free = measure(math.min(math.floor(size * 2.55), math.floor(high * 0.3)))
+  local words = self.player.words and (always or free - line - 6 >= math.max(high * 0.2, smallBand))
+  if words then
+    while free - line - 6 < smallBand and (big > 14 or size > 10) do
+      if big <= 14 then
+        size = size - 1
+      end
+      free = measure(math.max(big - 1, 14))
+    end
+    free = math.min(math.max(free - 2 * line - 8, math.floor(high * 0.3)), free - line - 6)
+  end
+  local band = math.max(math.min(free, math.floor(wide * pictureHeight / pictureWidth)), 1)
+  drawBand(self, flair, wide, band)
+  drawPortrait(self, flair, x, y, wide, band, part)
+  drawName(self, flair, shown, big, left, band + 2, room, nameHigh)
+  if words then
+    drawWords(self, left + 6, band + nameHigh + 3, room - 6, high, size)
+  end
+  self.sheet.finish()
 end
 
 -- Holds what moves on a preview, and ends the light over its name, until it is drawn again.
@@ -630,7 +713,12 @@ local function draw(self)
   y = y + buttonsHigh
   self.sheet.finish()
   local to, free = anchor()
-  self.popup.place(to, whole, y + edges, free, edge)
+  local flair = self.player and self.player.flair
+  local left, top, right, bottom = finery.margins(flair)
+  self.popup.place(to, whole, y + edges, free, edge,
+    top > 0 and { left, top, right, bottom, layout.r.strip.y } or nil)
+  self.popup.low = self.low + edges / 2
+  finery.dress(self.popup, flair, flair and card.moves(flair))
 end
 
 -- ---- Opening and closing ----------------------------------------------------------------------------------------
@@ -673,6 +761,9 @@ function card.open(name)
   end
   self.player = present(key)
   draw(self)
+  if self.player and card.moves(self.player.flair) then
+    finery.sweep(popup, self.player.flair.sweep)
+  end
   -- Nothing tells of an answer that does not come.
   if self.valid and state.waiting(key) then
     StickMUD.timers.every("card", function()
