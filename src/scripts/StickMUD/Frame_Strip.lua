@@ -185,7 +185,8 @@ function strip.draw()
   local enemy = vitals.enemy
   local enemyLeast = enemy and enemyWidth(enemy) or 0
   local least = 3 * leastGauge + 2 * gap + (enemy and enemyLeast + gap or 0)
-  local room = r.w - left - edge - (r.row and 0 or least + gap)
+  -- Each width below ends with a gap, and the last thing in a row needs none.
+  local room = r.w - left - edge - (r.row and -between or least + gap)
   local all = #state.effects
   local count, used = 0, 0
   local function more(n)
