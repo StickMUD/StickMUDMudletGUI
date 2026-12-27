@@ -12,7 +12,7 @@ support.tiers = {
   { name = "Legendary", adds = "A gold edge around your card." },
   { name = "Mythical", adds = "A living edge around your card, in one of ten themes." },
   { name = "Unearthly", adds = "A crest on your card, and a name in several colors." },
-  { name = "God-like", adds = "A sweep across your card when it opens, and a mark for your statue in the game." },
+  { name = "God-like", adds = "A sweep across your card when it opens." },
 }
 
 local panel = { id = "support", title = "Support StickMUD", icon = "heart", topics = { "flair" } }

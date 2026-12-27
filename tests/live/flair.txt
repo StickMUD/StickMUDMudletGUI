@@ -38,19 +38,19 @@ point players row Nerys
 do return liveCard("Brannoc")
 gmcp Game.Players.Info {"name": "brannoc", "level": 240, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "words": "The forge is lit", "clan_tag": "EMBER", "tier": 9, "flair": {"name": "fire", "banner": "fire", "frame": "flames", "scene": "fire", "movement": "on"}, "alignment": "good", "age": "41d 6h", "deity": "boccob", "kingdom": "Eidolon", "clan": "ember", "clan_name": "The Ember Forge"}
 wait 0.5
-do local made = liveWorn() assert(made == "heart, statue, words, gold edge, moving frame flames, scene fire, moving scene fire, light", made) return made
+do local made = liveWorn() assert(made == "heart, words, gold edge, moving frame flames, scene fire, moving scene fire, light", made) return made
 shot card-brannoc
 tidy card
 do return liveCard("Nerys")
 gmcp Game.Players.Info {"name": "nerys", "level": 231, "race": "deep gnome", "guild": "mage", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "words": "Ask me about the old lighthouses", "clan_tag": "TIDE", "tier": 9, "flair": {"name": "water", "banner": "water", "frame": "laurel", "scene": "water", "movement": "on"}, "alignment": "good", "age": "41d 6h", "deity": "boccob", "kingdom": "Eidolon", "clan": "tide", "clan_name": "The Tidewatch"}
 wait 0.5
-do local made = liveWorn() assert(made == "heart, statue, words, gold edge, moving frame laurel, scene water, moving scene water, light", made) return made
+do local made = liveWorn() assert(made == "heart, words, gold edge, moving frame laurel, scene water, moving scene water, light", made) return made
 shot card-nerys
 tidy card
 do return liveCard("Isolde")
 gmcp Game.Players.Info {"name": "isolde", "level": 150, "race": "aasimar", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "words": "Come and see my statue", "tier": 9, "flair": {"name": "gold", "banner": "wind", "frame": "line", "card": "wind"}, "alignment": "good", "age": "41d 6h", "deity": "boccob", "kingdom": "Eidolon"}
 wait 0.5
-do local made = liveWorn() assert(made == "heart, statue, words, gold edge, frame line", made) return made
+do local made = liveWorn() assert(made == "heart, words, gold edge, frame line", made) return made
 shot card-isolde
 tidy card
 do return liveCard("Corvin")
@@ -99,11 +99,11 @@ tidy card
 do return liveCard("Brannoc")
 do StickMUD.settings.set("movement", false)
 wait 0.5
-do local made = liveWorn() assert(made == "heart, statue, words, gold edge, frame flames, scene fire", made) return made
+do local made = liveWorn() assert(made == "heart, words, gold edge, frame flames, scene fire", made) return made
 shot still
 do StickMUD.settings.set("movement", true)
 wait 0.5
-do local made = liveWorn() assert(made == "heart, statue, words, gold edge, moving frame flames, scene fire, moving scene fire, light", made) return made
+do local made = liveWorn() assert(made == "heart, words, gold edge, moving frame flames, scene fire, moving scene fire, light", made) return made
 do StickMUD.card.close()
 # Tamsin has the fifth tier and has chosen everything, and others see none of what needs a tier
 gmcp Char.Flair {"tier": 5, "tier_name": "Fabled", "shown": 0, "blocked": 0, "words": "Off to the harbor", "choices": {"card": "wind", "name": "water", "banner": "wind", "frame": "stars", "scene": "wind", "movement": "on", "edge": "none", "crest": "none", "sweep": "none"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}, "edge": {"none": 0, "wildfire": 7, "riptide": 7, "wildwood": 7, "gale": 7, "starfall": 7, "winter": 7, "warlord": 7, "bones": 7, "clockwork": 7, "harlequin": 7}, "crest": {"none": 0, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "sweep": {"none": 0, "wildfire": 9, "riptide": 9, "wildwood": 9, "gale": 9, "starfall": 9, "winter": 9, "warlord": 9, "bones": 9, "clockwork": 9, "harlequin": 9}}}

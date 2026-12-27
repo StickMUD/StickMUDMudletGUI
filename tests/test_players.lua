@@ -2607,10 +2607,8 @@ t.test("all that is written on the card reads at 4.5:1 with every color and scen
       local ink = piece(m, "name").text:match("color: (#%x+)")
       t.eq(ink, look.name ~= "plain" and color((look.name == "gold" and "or" or look.name) .. "_tint") or nil,
         look.name)
-      for _, id in ipairs({ "support", "statue" }) do
-        local sign = piece(m, "mark_" .. id .. "_icon").style:match("icons/[%w_]+%-(%x+)")
-        t.ok(contrast("#" .. sign, (paint(piece(m, "mark_" .. id)))) >= 4.5, id)
-      end
+      local sign = piece(m, "mark_support_icon").style:match("icons/[%w_]+%-(%x+)")
+      t.ok(contrast("#" .. sign, (paint(piece(m, "mark_support")))) >= 4.5, "support")
     end
     for _, id in ipairs({ "staff", "away", "pk", "words", "name", "tag", "who" }) do
       t.ok(seen[on(id)], id .. " was not looked at")
@@ -2618,23 +2616,19 @@ t.test("all that is written on the card reads at 4.5:1 with every color and scen
   end
 end)
 
-t.test("the heart is there from the first tier, the gold edge from the sixth, the statue only at the ninth", function()
+t.test("the heart is there from the first tier, and the gold edge from the sixth", function()
   local m = window()
   local plainEdge = "border: 1px solid " .. StickMUD.theme.color("dim")
   for tier = 0, 9 do
     m.receive("Game.Players.List", { chosen({}, { tier = tier }) })
     card(m, chosen({}, { tier = tier }))
-    local heart, statue, edge, box = piece(m, "mark_support"), piece(m, "mark_statue"), m.widget("sm_over_card"),
-      m.widget(on("back"))
-    t.eq({ heart ~= nil, statue ~= nil }, { tier > 0, tier == 9 }, tier)
+    local heart, edge, box = piece(m, "mark_support"), m.widget("sm_over_card"), m.widget(on("back"))
+    t.eq(heart ~= nil, tier > 0, tier)
     if heart then
       t.eq({ heart.tooltip, heart.accessibleName }, { "Supports StickMUD", "Supports StickMUD" })
       t.has(heart.style, "background-color: " .. StickMUD.theme.color("or_fill"))
       t.has(piece(m, "mark_support_icon").style, "icons/heart_full-")
       t.ok(heart.x > piece(m, "mark_deity").x and heart.y == piece(m, "mark_deity").y, "after the earned ones")
-    end
-    if statue then
-      t.eq({ statue.tooltip, statue.accessibleName }, { "Has a statue in the game", "Has a statue in the game" })
     end
     t.has(edge.style, tier >= 6 and "double " .. StickMUD.theme.color("or_fill") or plainEdge)
     local line = tier >= 6 and 7 or 1
@@ -2642,18 +2636,6 @@ t.test("the heart is there from the first tier, the gold edge from the sixth, th
     t.eq(box.w, 364, "the card is as wide inside as ever")
     sound(m)
   end
-end)
-
-t.test("a card that is open when the game shows that it has six tiers has the statue at once", function()
-  local m = window()
-  m.receive("Game.Players.List", { chosen({}, { tier = 6 }) })
-  card(m, chosen({}, { tier = 6 }))
-  t.eq(piece(m, "mark_statue"), nil)
-  m.receive("Char.Flair", t.copy(fixtures["Char.Flair"], { parts = fixtures.sixTiers }))
-  m.advance(0)
-  t.ok(piece(m, "mark_statue"))
-  t.eq(asked(m), {}, "the game is not asked again")
-  sound(m)
 end)
 
 t.test("a name on the card has its theme's colors, and follows day and night", function()

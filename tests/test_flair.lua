@@ -2086,19 +2086,17 @@ t.test("the switch is there only with a tier, sends its command, and shows what 
   t.eq(commands(m), { "flair show off" })
 end)
 
-t.test("the gold edge is on the preview from the sixth tier and the statue at the ninth, once it is shown", function()
-  for _, one in ipairs({ { 5, 1, false, false }, { 6, 1, true, false }, { 8, 1, true, false }, { 9, 1, true, true },
-    { 9, 0, false, false }, { 6, 1, true, true, fixtures.sixTiers } }) do
-    local tier, shown, edge, statue, parts = unpack(one, 1, 5)
+t.test("the gold edge is on the preview from the sixth tier, once it is shown", function()
+  for _, one in ipairs({ { 5, 1, false }, { 6, 1, true }, { 8, 1, true }, { 9, 1, true }, { 9, 0, false },
+    { 6, 1, true, fixtures.sixTiers } }) do
+    local tier, shown, edge, parts = unpack(one, 1, 4)
     local m = window(flair({ tier = tier, shown = shown, parts = parts }))
-    t.eq({ piece(m, "sm_panel_flair_look_edge") ~= nil, piece(m, card .. "mark_statue") ~= nil }, { edge, statue },
-      tier .. (parts and " of six" or ""))
+    t.eq(piece(m, "sm_panel_flair_look_edge") ~= nil, edge, tier .. (parts and " of six" or ""))
   end
   local m = window(flair({ tier = 9, shown = 1 }))
   local edge, band = piece(m, "sm_panel_flair_look_edge"), piece(m, card .. "band")
   t.has(edge.style, "double " .. theme.color("or_fill"))
   t.eq({ band.x - edge.x, band.y - edge.y, edge.w - band.w }, { 7, 7, 14 })
-  t.ok(piece(m, card .. "mark_statue"))
 end)
 
 t.test("a name in a theme's colors has them in the row and on the card, with the light, and when it is kept", function()
@@ -2298,7 +2296,7 @@ t.test("Support lists the nine tiers and what each adds, and thanks a donor by t
     "Legendary", "A gold edge around your card.",
     "Mythical", "A living edge around your card, in one of ten themes.",
     "Unearthly", "A crest on your card, and a name in several colors.",
-    "God-like", "A sweep across your card when it opens, and a mark for your statue in the game.",
+    "God-like", "A sweep across your card when it opens.",
     "Each tier includes the ones before it. Flair changes how you look to others and nothing else. Edges move and "
       .. "sweeps play only with Movement set to “Moving” in “Your flair”.",
     "Try it on",
