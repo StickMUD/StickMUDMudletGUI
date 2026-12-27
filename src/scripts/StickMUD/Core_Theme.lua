@@ -276,6 +276,10 @@ local styles = {
     return hover(label("transparent", c("ink")), string.format("background-color: %s;", c("sunk")))
   end,
   chip = function() return boxed("transparent", c("ink"), "line") end,
+  chip_edge = function(token)
+    return label("transparent", c("ink"), string.format(
+      "border: 1px solid %s; border-left: 3px solid %s; padding: 3px 0px 0px 0px;", c("line"), c(token)))
+  end,
   chip_solid = function() return boxed(c("field"), c("ink"), "line") end,
   chip_gold = function() return boxed(c("or_fill"), c("or_on"), "or_fill") end,
   chip_off = function() return boxed(c("sunk"), c("dim"), "sunk") end,

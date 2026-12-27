@@ -7,14 +7,15 @@ local version = 1
 
 -- "slots" comes before "front", which is checked against it.
 local keys = {
-  "mode", "width", "theme", "accent", "movement", "matchGame", "gameColors", "slots", "front", "hidden", "textSize",
-  "chat", "watched", "own",
+  "mode", "width", "effectsRow", "theme", "accent", "movement", "matchGame", "gameColors", "slots", "front", "hidden",
+  "textSize", "chat", "watched", "own",
 }
 
 local slotNames = { "sideTop", "sideBottom", "secondTop", "secondBottom" }
 
 local defaults = {
-  mode = "balanced", width = "normal", theme = "auto", accent = "auto", movement = true, matchGame = false,
+  mode = "balanced", width = "normal", effectsRow = false, theme = "auto", accent = "auto", movement = true,
+  matchGame = false,
   slots = {
     sideTop = { "map", "watch", "room", "bag" }, sideBottom = { "chat" },
     secondTop = { "character", "effects", "skills" }, secondBottom = { "players", "party", "events" },
@@ -146,7 +147,7 @@ function clean.matchGame(value)
     return value, true
   end
 end
-clean.movement = clean.matchGame
+clean.movement, clean.effectsRow = clean.matchGame, clean.matchGame
 
 function clean.gameColors(value)
   if value == nil then

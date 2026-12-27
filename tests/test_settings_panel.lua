@@ -441,6 +441,14 @@ t.test("settings: Movement is on at first, is only about what this player sees, 
   t.eq(get("movement"), false)
 end)
 
+t.test("settings: the effects get a row of their own, which is off at first", function()
+  local m = window("settings")
+  t.ok(find(m, "settings", "Effects on their own row: Off, chosen"))
+  press(m, "settings", "Effects on their own row: On")
+  t.eq({ get("effectsRow"), StickMUD.layout.r.strip.row, m.sent }, { true, 34, {} })
+  t.ok(find(m, "settings", "Effects on their own row: On, chosen"))
+end)
+
 t.test("settings: a layout that the window has no room for says so", function()
   local m = window("settings", nil, { width = 1000, height = 700 })
   press(m, "settings", "Layout: Full")
@@ -532,7 +540,7 @@ end)
 t.test("settings: the reset asks first, and says what it changes and what not", function()
   local m = window("settings")
   local changes = { mode = "full", width = "wide", theme = "day", accent = "fire", hidden = { bag = true },
-    textSize = { chat = 18 }, matchGame = true, movement = false }
+    textSize = { chat = 18 }, matchGame = true, movement = false, effectsRow = true }
   for key, value in pairs(changes) do
     StickMUD.settings.set(key, value)
   end
@@ -546,7 +554,7 @@ t.test("settings: the reset asks first, and says what it changes and what not", 
   m.click("sm_popup_yes")
   m.advance(0)
   t.eq({ get("mode"), get("width"), get("theme"), get("accent"), get("hidden"), get("textSize"), get("matchGame"),
-    get("movement") }, { "balanced", "normal", "auto", "auto", {}, {}, false, true })
+    get("movement"), get("effectsRow") }, { "balanced", "normal", "auto", "auto", {}, {}, false, true, false })
   t.ok(StickMUD.panels.isVisible("settings"))
   t.ok(find(m, "settings", "Layout: Balanced, chosen"))
   t.eq(m.sent, {})

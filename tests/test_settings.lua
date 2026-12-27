@@ -84,7 +84,7 @@ end)
 t.test("every kind of value comes back from the file", function()
   local settings, m = start()
   local chosen = {
-    width = "wide", theme = "day", accent = "water", matchGame = true,
+    width = "wide", theme = "day", accent = "water", matchGame = true, effectsRow = true,
     gameColors = { fg = { 1, 2, 3 }, bg = { 4, 5, 6 } }, hidden = { bag = true, help = true },
     textSize = { chat = 12, map = 9 }, chat = { times = true, tab = "Guild" }, watched = { intro = true },
   }
@@ -140,6 +140,7 @@ end)
 t.test("a wrong value in the file gives that key its default and keeps the rest", function()
   local settings, m = start({ [path] = {
     version = 1, mode = "loud", width = 3, theme = "day", accent = "pink", matchGame = "yes", gameColors = "red",
+    effectsRow = 1,
     slots = "none", front = 7, hidden = { bag = true, nonsense = true, map = "yes" },
     textSize = { chat = "big", map = 12, nonsense = 10, bag = 2.5, room = 0 },
     chat = { times = "yes", tab = "Clan" }, watched = { intro = true, [2] = true, other = 1 }, extra = true,

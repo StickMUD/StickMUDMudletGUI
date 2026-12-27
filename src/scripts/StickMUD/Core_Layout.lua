@@ -7,7 +7,7 @@ local leastColumns = 80
 -- The main window's scroll bar and the gap beside it.
 local scrollBar = 16
 local railWidth, tabRow, mapLine, momentHeight = 46, 32, 34, 64
-local quietStrip, strip = 46, 54
+local quietStrip, strip, effectsRow = 46, 54, 34
 
 -- Percent of the window, least and most.
 local sides = { narrow = { 22, 260, 340 }, normal = { 27, 300, 430 }, wide = { 32, 340, 520 } }
@@ -35,7 +35,9 @@ function layout.compute(w, h, o)
     mode = "balanced"
   end
 
-  local tall = math.min(mode == "quiet" and quietStrip or strip, math.floor((h - top) / 2))
+  local tall, half = mode == "quiet" and quietStrip or strip, math.floor((h - top) / 2)
+  local row = o.effectsRow and tall + effectsRow <= half and effectsRow or nil
+  tall = math.min(tall + (row or 0), half)
   local railX, bottom = w - rail, h - tall
   local height = bottom - top
   local secondX = railX - second
@@ -59,7 +61,7 @@ function layout.compute(w, h, o)
     mode = mode,
     borders = { right = w - sideX, bottom = tall },
     rail = { x = railX, y = top, w = rail, h = height },
-    strip = { x = left, y = bottom, w = w - left, h = tall },
+    strip = { x = left, y = bottom, w = w - left, h = tall, row = row },
     drawer = { x = sideX - drawer, y = top, w = drawer, h = height },
     moment = mode == "quiet" and { x = sideX - drawer, y = bottom - moment, w = drawer, h = moment }
       or { x = sideX, y = top, w = side, h = moment },
@@ -93,17 +95,17 @@ local function measure()
   local borders = getBorderSizes()
   local o = {
     mode = settings.get("mode"), width = settings.get("width"), charWidth = calcFontSize("main"), left = borders.left,
-    top = borders.top,
+    top = borders.top, effectsRow = settings.get("effectsRow"),
   }
-  return table.concat({ w, h, o.mode, o.width, o.charWidth, o.left, o.top }, " "), w, h, o, borders
+  return table.concat({ w, h, o.mode, o.width, o.charWidth, o.left, o.top, tostring(o.effectsRow) }, " "), w, h, o, borders
 end
 
 -- Whether we have set these, at any size of the window.
 local function areOurs(borders)
-  if borders.bottom == quietStrip then
+  if borders.bottom == quietStrip or borders.bottom == quietStrip + effectsRow then
     return borders.right == railWidth
   end
-  return borders.bottom == strip and borders.right >= railWidth + sides.narrow[2]
+  return (borders.bottom == strip or borders.bottom == strip + effectsRow) and borders.right >= railWidth + sides.narrow[2]
     and borders.right <= railWidth + fullSide[3] + fullSecond[3]
 end
 
