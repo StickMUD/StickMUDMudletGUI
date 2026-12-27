@@ -23,6 +23,7 @@ there was a Lua error, or when something a script looks for is not there. Only f
 | `bag.txt` | the Bag panel: before the first list, empty, full, a container open, both questions, 60 things |
 | `character.txt` | the Character panel: nothing known, a mage, a lowered stat, the daily incentive, all of it damaged, long words, large text |
 | `effects.txt` | the Effects panel: none, each kind, an ability used again, a long cure, 40 that count down |
+| `effectsrow.txt` | the strip with the effects on a row of their own: a fight, Quiet, 20 effects, and back to one row. Also for 1000x700, day and night |
 | `skills.txt` | the Skills panel: the tree closed and open, gains, three real guild pages, one of them very long, 300 skills |
 | `players.txt` | the Players panel: before the first list, 14 players, the filter, 100 players and how long each refresh takes, large text |
 | `flair.txt` | flair as a whole, with invented players: none, the tiers 1 to 5 and 9, two with everything, and a supporter who does not show it. The list, each card, "Your flair", and the own row and card before and after the switch. Also for 1000x700, day and night |

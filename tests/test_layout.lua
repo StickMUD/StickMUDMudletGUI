@@ -61,6 +61,36 @@ t.test("balanced has a side column of 27% and a strip of 54", function()
   t.eq(r.moment, { x = 1006, y = 0, w = 388, h = 64 })
 end)
 
+t.test("a row for the effects makes the strip taller, unless it would take more than half of the window", function()
+  local function strip(mode, h)
+    return compute(1440, h, mode, { effectsRow = true })
+  end
+  local r = strip("balanced", 900)
+  t.eq({ r.borders.bottom, r.strip }, { 88, { x = 0, y = 812, w = 1440, h = 88, row = 34 } })
+  t.eq(r.rail.h, 812)
+  t.eq(strip("quiet", 900).strip, { x = 0, y = 820, w = 1440, h = 80, row = 34 })
+  t.eq(strip("balanced", 176).strip.h, 88)
+  t.eq(strip("balanced", 175).strip, { x = 0, y = 121, w = 1440, h = 54 })
+end)
+
+t.test("the row for the effects comes and goes with its setting", function()
+  local m = ready()
+  local list = heard()
+  StickMUD.layout.start()
+  StickMUD.settings.set("effectsRow", true)
+  t.eq({ m.borders().bottom, list[#list].strip.row }, { 88, 34 })
+  StickMUD.settings.set("effectsRow", false)
+  t.eq({ m.borders().bottom, list[#list].strip.row }, { 54, nil })
+end)
+
+t.test("a border with the row for the effects is known as ours without the settings", function()
+  for _, ours in ipairs({ { right = 434, bottom = 88 }, { right = 46, bottom = 80 } }) do
+    local m, layout = begin(ours)
+    layout.stop()
+    t.eq(m.borders(), { top = 0, right = 0, bottom = 0, left = 0 })
+  end
+end)
+
 t.test("quiet has only the rail and a strip of 46", function()
   local r = compute(1440, 900, "quiet")
   t.eq(r.mode, "quiet")

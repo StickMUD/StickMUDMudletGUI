@@ -1,0 +1,35 @@
+# The strip with the effects on a row of their own under the gauges.
+text Myth Street exists in a state of beautiful impossibility, where the boundary between truth and fiction has worn gossamer-thin.
+text The obvious exits are north, east, south, west.
+gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
+gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja", "gold": 1204, "bank": 35000}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+gmcp Comm.Channel.List [{"name": "newbie", "caption": "Newbie channel", "command": "newbie"}, {"name": "ninja", "caption": "Ninja guild channel", "command": "ninja"}, {"name": "chat", "caption": "Chat channel", "command": "chat"}]
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "[Newbie Tam] how do I sell all of this?"}
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "orin", "text": "[Newbie Orin] find a shop, then sell all"}
+gmcp Comm.Channel.Text {"channel": "ninja", "talker": "rina", "text": "Genin Rina > Ninja >> the caravan leaves tonight"}
+gmcp Comm.Channel.Text {"channel": "chat", "talker": "jord", "text": "{CHAT} Jord: anyone for the boss in Darkhill?"}
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": 0, "text": "Rowena tells you: meet me at the bank, I have your sword."}
+gmcp Room.Info {"exits": {"north": 8, "up": 9}, "environment": "City", "map": "", "coords": "0,0,0", "details": ["shop"], "name": "Market square", "num": 22, "area": "City of Eidolon"}
+lua fight.lua
+wait 1
+shot off
+do StickMUD.settings.set("effectsRow", true)
+wait 1
+see strip Backstab
+shot on
+do StickMUD.layout.setMode("quiet")
+wait 1
+shot quiet
+do StickMUD.layout.setMode("balanced")
+fixture effects20 Char.Abilities.Add
+wait 1
+shot twenty
+do StickMUD.panels.open("settings")
+wait 1
+see settings Effects on their own row
+shot settings
+do StickMUD.settings.set("effectsRow", false)
+wait 1
+shot off_again
+lua check.lua

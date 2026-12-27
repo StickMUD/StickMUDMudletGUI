@@ -72,6 +72,13 @@ function pages.layout(form)
     form.words("width_says", "Full has widths of its own.", "dim")
   end
   form.gap(8)
+  form.switch("effects_row", "Effects on their own row", onOff, settings.get("effectsRow") and "on" or "off",
+    function(value)
+      settings.set("effectsRow", value == "on")
+    end)
+  form.words("effects_row_says", "With On, the strip at the bottom is taller. Your effects and cooldowns are under the "
+    .. "gauges there, as many as fit.", "dim")
+  form.gap(8)
   form.choice("theme", "Day or night", themes, settings.get("theme"), setter("theme"))
   form.words("theme_says", "Auto is Day when the game window's background is light, and Night when it is dark.", "dim")
   form.gap(8)

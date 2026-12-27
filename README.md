@@ -103,6 +103,8 @@ you:
 
 - **Settings** has the layout, the width of the column, day or night, the accent color, and which panels show. The
   game's channels and sounds are there too.
+- **"Effects on their own row" in Settings** makes the strip at the bottom taller and puts your effects and cooldowns
+  under the gauges, so that more of them fit.
 - **"Movement" in Settings** is for what moves on players' cards: the pictures and the edges, the light that goes over
   names, and the sweep when a card opens. Turn it off to keep all of it still. It only changes what you see yourself.
 - **Each panel's menu**, the three dots at its top right, moves the panel to another place, makes its text smaller or

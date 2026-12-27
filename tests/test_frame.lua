@@ -1036,6 +1036,68 @@ t.test("effects count down once a second, and only while one has an end", functi
   t.eq(changesDuring(m, function() m.advance(5) end), 0)
 end)
 
+local function inRow(options, count, enemy)
+  local m = window(options)
+  StickMUD.settings.set("effectsRow", true)
+  m.receive("Char.Vitals", vitals({ enemy = enemy }))
+  effects(count, 65)
+  m.advance(0)
+  return m
+end
+
+local function shownEffects(m)
+  local count = 0
+  while visible(m, "sm_strip_effect" .. count + 1) do
+    count = count + 1
+  end
+  return count
+end
+
+t.test("in a row of their own the effects are under the gauges, and more of them fit", function()
+  local m = inRow({ width = 1000 }, 6, "Wraith")
+  t.eq(shownEffects(m), 6)
+  t.ok(not visible(m, "sm_strip_more"))
+  local box, gauge, last = m.widget("sm_strip"), m.widget("sm_strip_health"), nil
+  for i = 1, 6 do
+    local chip = m.widget("sm_strip_effect" .. i)
+    t.ok(chip.y >= gauge.y + gauge.h and chip.y + chip.h <= box.y + box.h, "effect " .. i .. " is not in its row")
+    t.ok(not last or chip.x > last.x + last.w, "effect " .. i .. " covers the one before")
+    last = chip
+  end
+  t.eq(m.widget("sm_strip_effect1").x, gauge.x)
+  t.ok(visible(m, "sm_strip_enemy"))
+  StickMUD.settings.set("effectsRow", false)
+  m.advance(0)
+  t.ok(shownEffects(m) <= 3)
+  t.eq(plainText(m.widget("sm_strip_more")), "+" .. 6 - shownEffects(m))
+end)
+
+t.test("what does not fit in the row of the effects is counted at its end", function()
+  for _, mode in ipairs({ "quiet", "full" }) do
+    for width = 400, 1920, 95 do
+      local m = inRow({ width = width }, 40, "Wraith")
+      StickMUD.layout.setMode(mode)
+      m.advance(0)
+      local shown, more, note = shownEffects(m), m.widget("sm_strip_more"), mode .. " at " .. width
+      t.ok(shown >= 1, note)
+      t.eq(plainText(more), "+" .. 40 - shown, note)
+      local last = m.widget("sm_strip_effect" .. shown)
+      t.eq({ more.y, more.h }, { last.y, last.h }, note)
+      t.ok(more.x > last.x + last.w and more.x + more.w <= width, note)
+    end
+  end
+end)
+
+t.test("in their row the effects count down, and an edge has the color of the kind", function()
+  local m = inRow({}, 2)
+  t.has(plainText(m.widget("sm_strip_effect1")), "1m 05s")
+  t.eq(changesDuring(m, function() m.advance(1) end), 2)
+  t.has(plainText(m.widget("sm_strip_effect1")), "1m 04s")
+  for i, token in ipairs({ "earth_fill", "fire_fill" }) do
+    t.has(m.widget("sm_strip_effect" .. i).style, "border-left: 3px solid " .. StickMUD.theme.color(token))
+  end
+end)
+
 t.test("a cooldown that ends leaves the strip without an error", function()
   local m = window()
   m.receive("Char.Vitals", vitals())

@@ -19,6 +19,10 @@ local kindWords = {
   cooldown = "ready again soon",
 }
 
+local kindEdges = {
+  affliction = "fire_fill", buff = "earth_fill", defense = "water_fill", ability = "or_fill", cooldown = "dim",
+}
+
 local function open(id)
   return function(which)
     if which == "LeftButton" and panels.there(id) then
@@ -53,7 +57,6 @@ end
 
 local function makeChip(i)
   local chip = parts.label(strip.box, "effect" .. i, { 0, 0, 10, chipHeight }, "chip")
-  parts.style(chip, "chip", nil, "3px 0px 0px 21px")
   chip.good = parts.label(strip.box, "effect" .. i .. "_sign", { 0, 0, 8, 8 }, "block", "earth_tint")
   chip.good:enableClickthrough()
   parts.click(chip, open("effects"))
@@ -61,7 +64,8 @@ local function makeChip(i)
   return chip
 end
 
-local function sign(chip, kind)
+local function sign(chip, kind, inRow)
+  parts.style(chip, inRow and "chip_edge" or "chip", inRow and (kindEdges[kind] or "dim") or nil, "3px 0px 0px 21px")
   if kind == "affliction" then
     parts.style(chip.good, "icon", function() return parts.tinted("bad", "fire_tint") end)
   elseif kind == "cooldown" then
@@ -84,7 +88,7 @@ local function tick()
   end
 end
 
-local function drawChips(right, count, y)
+local function drawChips(right, count, y, inRow)
   local x, ticking = right, false
   for i = count, 1, -1 do
     local effect = state.effects[i]
@@ -96,7 +100,7 @@ local function drawChips(right, count, y)
     parts.shown(chip.good, true)
     parts.place(chip, x, y, wide, chipHeight)
     parts.place(chip.good, x + 8, y + 9, 8, 8)
-    sign(chip, effect.kind)
+    sign(chip, effect.kind, inRow)
     local html, digits = chipHtml(effect)
     chip.digits = digits
     parts.write(chip, html, size)
@@ -181,26 +185,34 @@ function strip.draw()
   local enemy = vitals.enemy
   local enemyLeast = enemy and enemyWidth(enemy) or 0
   local least = 3 * leastGauge + 2 * gap + (enemy and enemyLeast + gap or 0)
-  local room = r.w - left - edge - least - gap
+  local room = r.w - left - edge - (r.row and 0 or least + gap)
   local all = #state.effects
   local count, used = 0, 0
   local function more(n)
     return n < all and parts.width("<b>+" .. all - n .. "</b>", size, "mono") + 4 + between or 0
   end
-  while count < all and (count < 3 or r.w >= 1250) do
+  while count < all and (r.row or count < 3 or r.w >= 1250) do
     local wide = chipWidth(state.effects[count + 1]) + between
     if used + wide + more(count + 1) > room then
       break
     end
     count, used = count + 1, used + wide
   end
-  local right = r.w - edge
+  local tall = gaugeHeight + (r.row or 0)
+  local y = math.floor((r.h + 1 - tall) / 2)
+  local chipY = r.row and y + tall - chipHeight or math.floor((r.h + 1 - chipHeight) / 2)
+  -- In a row of their own the effects begin at the left, and the gauges get the whole width above them.
+  local right = r.row and left + used + more(count) - between or r.w - edge
   local rest = all - count
   parts.shown(strip.more, rest > 0)
   if rest > 0 then
     local wide = more(count) - between
     right = right - wide
-    parts.place(strip.more, right, 1, wide, r.h - 1)
+    if r.row then
+      parts.place(strip.more, right, chipY, wide, chipHeight)
+    else
+      parts.place(strip.more, right, 1, wide, r.h - 1)
+    end
     parts.write(strip.more, "<b>+" .. rest .. "</b>", size, "right")
     local names = {}
     for i = count + 1, all do
@@ -209,15 +221,16 @@ function strip.draw()
     parts.tip(strip.more, "Also " .. table.concat(names, ", "))
     right = right - between
   end
-  right = drawChips(right, count, math.floor((r.h + 1 - chipHeight) / 2))
-  if all > 0 then
+  right = drawChips(right, count, chipY, r.row)
+  if r.row then
+    right = r.w - edge
+  elseif all > 0 then
     right = right + between - gap
   end
 
   local free = right - left - 2 * gap - (enemy and gap or 0)
   local wide = math.floor(math.min(free / (enemy and 4.5 or 3), (free - enemyLeast) / 3))
   wide = math.max(leastGauge, math.min(mostGauge, wide))
-  local y = math.floor((r.h + 1 - gaugeHeight) / 2)
   -- "312 / 400" on all three, or "312" on all three when one of them has no room.
   local short = false
   for _, gauge in ipairs(gauges) do
