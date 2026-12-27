@@ -1088,6 +1088,23 @@ t.test("what does not fit in the row of the effects is counted at its end", func
   end
 end)
 
+t.test("the row of the effects is used to its last pixel", function()
+  local m = inRow({ width = 1920 }, 8, "Wraith")
+  local r, last = StickMUD.layout.r.strip, m.widget("sm_strip_effect8")
+  local function widthOf(w)
+    r.w = w
+    StickMUD.strip.draw()
+    return { shownEffects(m), visible(m, "sm_strip_more") and plainText(m.widget("sm_strip_more")) or "" }
+  end
+  local exact = last.x + last.w - r.x + 14
+  t.eq(widthOf(exact), { 8, "" })
+  t.eq(widthOf(exact - 1), { 7, "+1" })
+  local more = m.widget("sm_strip_more")
+  exact = more.x + more.w - r.x + 14
+  t.eq(widthOf(exact), { 7, "+1" })
+  t.eq(widthOf(exact - 1), { 6, "+2" })
+end)
+
 t.test("in their row the effects count down, and an edge has the color of the kind", function()
   local m = inRow({}, 2)
   t.has(plainText(m.widget("sm_strip_effect1")), "1m 05s")
