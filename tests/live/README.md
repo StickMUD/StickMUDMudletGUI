@@ -30,6 +30,7 @@ there was a Lua error, or when something a script looks for is not there. Only f
 | `flairlist.txt` | the Players panel with every kind of flair, a row that is pointed at, large text, the same players without any, and how long a list of 60 with everything takes |
 | `cardflair.txt` | what players chose for their card: free parts, each scene and frame, the ninth tier, long words, large text, all of it taken back, and one's own card. Also for 1000x700 |
 | `flairpanel.txt` | "Your flair" and Support: a game without flair, things tried on above the tier, wearing them, words that cannot go, the switch, a tier that ends, a block, the ninth tier, large text. Also for 1000x700 and 800x600 |
+| `service.txt` | the supporter service: the list and cards before and after the game turns it on, "Your flair" that is read, tried on and saved there, the ten tiers in Support, the way back, and a service that is slow, refuses, fails or does not answer. Also for 1000x700 and 800x600, day and night |
 | `themes.txt` | the ten themes in "Your flair": each new section, an edge and a crest on the preview in a narrow, a normal and a wide panel, that the choices have half of the room and stay where they are, every theme, "Play" and what keeps it from playing, the other look, large text also with only a scene and only an edge, the panel put away, a game that has no themes, all of it worn. Also for 1000x700 and 800x600, day and night |
 | `finery.txt` | the edge and the crest around a card: standing still and moving, two themes mixed, one without the other, another player, the setting Movement, day and night, taken back, smaller windows with the card open, and the end. Only for 1440x900, day and night |
 | `sweep.txt` | the theme that goes over a card once when it opens: how many steps and how long each takes, three moments of an "across" theme and of riptide, the other themes, a close in the middle, another player, a movement turned off, a click and typing under it, twenty openings, a smaller window. Only for 1440x900, day and night |
@@ -72,6 +73,12 @@ Room, Bag and Chat; `tidy` looks at the one panel it is given.
 `left.lua` tells what is in Mudlet at that moment, for the scripts from `upgrade.txt` on: borders, widgets of ours and of
 others, widgets that Mudlet still has though no script knows them, event handlers that were not there at its first look,
 timers, files, and how often the line about a restart was printed.
+
+The rig stands in for the supporter service too, with the tiers in `tests/service/tiers.json`. `service.txt` can also
+play its first part with a service that runs on this computer. Its characters and tiers have to be there before, as the
+top of the script says. The service's token for the game goes into `SUPPORTERS_GAME_TOKEN`:
+
+    tests/live/run.sh tests/live/service.txt 1440x900 night --service http://127.0.0.1:<port>
 
 `LIVE_HOME=/some/folder` keeps the profile there, and the next run with it starts from what this one saved.
 

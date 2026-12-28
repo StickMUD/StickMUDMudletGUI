@@ -514,6 +514,62 @@ t.test("send, sendGMCP and openUrl are kept, and nothing goes out when not conne
   t.eq(sendGMCP("Char.Items.Inv"), true)
 end)
 
+t.test("a request is kept with its address, and its answer or error comes with that address back", function()
+  local m, got = t.mudlet{}, {}
+  for _, event in ipairs({ "sysGetHttpDone", "sysGetHttpError", "sysPutHttpDone", "sysPutHttpError" }) do
+    registerAnonymousEventHandler(event, function(...)
+      local all = { ... }
+      t.eq(table.remove(all), { headers = {}, cookies = {} })
+      got[#got + 1] = all
+    end)
+  end
+  local headers = { Authorization = "Bearer x" }
+  t.eq({ getHTTP("https://example.net/a?b=1,2#17") }, { true, "https://example.net/a?b=1,2#17" })
+  t.eq({ putHTTP("{}", "https://example.net/b#18", headers) }, { true, "https://example.net/b#18" })
+  headers.Authorization = nil
+  t.eq(m.http, { { method = "GET", url = "https://example.net/a?b=1,2#17", headers = {} },
+    { method = "PUT", url = "https://example.net/b#18", headers = { Authorization = "Bearer x" }, body = "{}" } })
+  getHTTP("https://example.net/c#19")
+  putHTTP("{}", "https://example.net/d#20")
+  t.eq(got, {}, "nothing comes by itself")
+  m.answer(2, "two")
+  m.answer(1, "one")
+  m.fail(3, "Connection refused")
+  m.fail(4, "Host requires authentication")
+  t.eq(got, { { "sysPutHttpDone", "https://example.net/b#18", "two" },
+    { "sysGetHttpDone", "https://example.net/a?b=1,2#17", "one" },
+    { "sysGetHttpError", "Connection refused", "https://example.net/c#19" },
+    { "sysPutHttpError", "Host requires authentication", "https://example.net/d#20" } })
+  t.ok(not pcall(m.answer, 1, "again"), "a request ends once")
+  t.ok(not pcall(m.fail, 5, "there is none"))
+end)
+
+t.test("a request that Mudlet refuses is no request, and a wrong type is an error", function()
+  local m = t.mudlet{}
+  for _, address in ipairs({ "http://127.0.0.1:99999/a", "ftp://example.net/a" }) do
+    local taken, why = getHTTP(address)
+    t.eq(taken, nil)
+    t.has(why, "getHTTP: url is invalid")
+    t.eq((putHTTP("", address)), nil)
+  end
+  for problem, call in pairs({
+    ["getHTTP: bad argument #1 type"] = function() getHTTP(nil) end,
+    ["getHTTP: bad argument #2 type (headers as a table"] = function() getHTTP("http://localhost:1/", "x") end,
+    ['getHTTP: bad argument #2 type (custom header "a" must'] = function()
+      getHTTP("http://localhost:1/", { a = 1 })
+    end,
+    ["getHTTP: bad argument #2 type (custom header names"] = function() getHTTP("http://localhost:1/", { "a" }) end,
+    ["putHTTP: bad argument #1 type"] = function() putHTTP({}, "http://localhost:1/") end,
+    ["putHTTP: bad argument #2 type"] = function() putHTTP("", nil) end,
+    ["putHTTP: bad argument #3 type"] = function() putHTTP("", "http://localhost:1/", 5) end,
+  }) do
+    local done, why = pcall(call)
+    t.eq(done, false, problem)
+    t.has(why, problem)
+  end
+  t.eq({ m.http, #m.takeErrors() }, { {}, 7 })
+end)
+
 t.test("with GMCP off nothing goes out and nothing comes, and a change counts from the next connection", function()
   local m = t.mudlet{ gmcp = false }
   t.eq({ getConfig("enableGMCP"), { sendGMCP("Core.Ping") } }, { false, { nil, "GMCP is not currently enabled" } })

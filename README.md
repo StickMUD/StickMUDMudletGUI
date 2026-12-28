@@ -141,6 +141,8 @@ python3 tools/pack.py
   own script set is replaced, and an uninstall leaves it empty.
 - `sysDataSendRequest` comes twice for each button whose command you see in the game window: first with the command,
   which the GUI stops, and then with a backslash before it, which goes to the game.
+- The GUI asks `supporters.stickmud.com` how players look, once the game tells it to. It sends nothing there but the ids
+  of characters, and in "Your flair" what you change there with a short-lived pass from the game.
 
 ### Releasing
 

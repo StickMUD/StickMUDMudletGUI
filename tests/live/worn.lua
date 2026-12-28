@@ -1,6 +1,7 @@
--- For flair.txt. liveWorn() says what the open card shows of a player's flair beside its colors, and liveRowWorn(name)
--- what the row in the Players panel shows, each in one order with commas between, or "nothing". Frames, scenes and
--- banners go by the file of the picture that shows.
+-- For flair.txt and service.txt. liveWorn() says what the open card shows of a player's flair beside its colors, and
+-- liveRowWorn(name) what the row in the Players panel shows, each in one order with commas between, or "nothing".
+-- Frames, scenes and banners go by the file of the picture that shows. liveWear() clicks "Wear this", whose name has the
+-- text size in it.
 local function shows(name)
   local found, widget = pcall(liveFind, name)
   return found and not widget.hidden and widget
@@ -49,4 +50,13 @@ function liveRowWorn(name)
     end
   end
   error("no row begins with " .. name)
+end
+
+function liveWear()
+  for name, widget in pairs(StickMUD.panels.defs.flair.endBox.windowList) do
+    if name:find("_wear%d+$") and not widget.hidden then
+      return liveClick(name)
+    end
+  end
+  error("there is no \"Wear this\"")
 end

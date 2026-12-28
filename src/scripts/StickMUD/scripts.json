@@ -27,6 +27,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Core Looks"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core Settings"
     },
     {

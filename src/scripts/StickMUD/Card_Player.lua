@@ -2,7 +2,7 @@ StickMUD.card = StickMUD.card or {}
 
 local card = StickMUD.card
 local bus, layout, panels, parts = StickMUD.bus, StickMUD.layout, StickMUD.panels, StickMUD.parts
-local settings, state, finery = StickMUD.settings, StickMUD.state, StickMUD.finery
+local settings, state, finery, looks = StickMUD.settings, StickMUD.state, StickMUD.finery, StickMUD.looks
 local lower, capital = state.lower, state.capital
 
 local width, inset, bandHeight, side, scrollBar = 366, 18, 52, 30, 12
@@ -59,8 +59,9 @@ local function present(key)
   elseif not (row and told) then
     return row or told
   end
-  return { gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level, race = told.race,
-    guild = told.guild, tier = told.tier, words = told.words, tag = told.tag, flair = told.flair }
+  return { id = told.id, gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level,
+    race = told.race, guild = told.guild, heart = told.heart, line = told.line, words = told.words, tag = told.tag,
+    flair = told.flair }
 end
 
 -- "a, b and c".
@@ -128,8 +129,7 @@ local function marks(player, details)
     add("ranking", "ranking", ranked[1] and table.concat(ranked, ", "))
     add("deity", "god", details.deity and "Follows " .. capital(details.deity))
   end
-  local tier = player and player.tier or 0
-  add("support", "heart_full", tier >= 1 and "Supports StickMUD", true)
+  add("support", "heart_full", player and player.heart and "Supports StickMUD", true)
   return made
 end
 
@@ -225,7 +225,7 @@ local function actions(self, wide)
       add("invite", "Invite", "Ask " .. self.name .. " to join your party", "party invite " .. key)
     end
   end
-  if self.own and state.flair and panels.there("flair") then
+  if self.own and (state.flair or state.look) and panels.there("flair") then
     add("flair", "Your flair", "Choose how others see you", nil, function()
       card.close()
       -- What is open already would close.
@@ -558,9 +558,9 @@ function card.rest(self)
   parts.restMovie(self.frame)
 end
 
--- How wide the gold line around a card is at this tier, or nil.
-function card.edge(tier)
-  return tier >= 6 and goldEdge or nil
+-- How wide the gold line around a card is, or nil when it has none.
+function card.edge(line)
+  return line and goldEdge or nil
 end
 
 -- Breaks what stands in the rows into lines, and says how high all of them are.
@@ -670,7 +670,7 @@ end
 local function draw(self)
   self.size = settings.get("textSize").players or 14
   self.own = self.key == lower(state.status.name or "")
-  local edge = self.player and card.edge(self.player.tier)
+  local edge = self.player and card.edge(self.player.line)
   local edges = 2 * (edge or 1)
   local whole = math.min(width - 2 + edges + math.max(self.size - 14, 0) * 12, Geyser:get_width())
   local wide = whole - edges
@@ -759,6 +759,15 @@ function card.open(name)
     state.player(key)
   end
   self.player = present(key)
+  -- The player can come, or get an id, while the card is open.
+  local function follow()
+    local id = self.player and self.player.id
+    if id ~= self.id then
+      self.id = id
+      looks.show("card", { id }, 60)
+    end
+  end
+  follow()
   draw(self)
   if self.player and card.moves(self.player.flair) then
     finery.sweep(popup, self.player.flair.sweep)
@@ -785,6 +794,7 @@ function card.open(name)
     if self.player and not before then
       self.problem = nil
     end
+    follow()
     self.soon()
   end
   bus.on("players", "card", look)
@@ -811,6 +821,7 @@ function card.open(name)
     if popup.closed then
       parts.still(self.nameLabel)
       StickMUD.timers.stop("card")
+      looks.show("card")
       bus.off("card")
     end
   end)

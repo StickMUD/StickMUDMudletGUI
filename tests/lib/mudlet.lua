@@ -1254,6 +1254,47 @@ return function(world)
     return true
   end
 
+  local function checkHeaders(caller, position, headers)
+    if headers ~= nil and type(headers) ~= "table" then
+      complain(string.format("%s: bad argument #%d type (headers as a table expected, got %s!)", caller, position,
+        type(headers)))
+    end
+    for name, value in pairs(headers or {}) do
+      if type(name) ~= "string" then
+        complain(string.format("%s: bad argument #%d type (custom header names must be strings, got %s)", caller,
+          position, type(name)))
+      elseif type(value) ~= "string" then
+        complain(string.format('%s: bad argument #%d type (custom header "%s" must have a string value, got %s)',
+          caller, position, name, type(value)))
+      end
+    end
+  end
+
+  -- Its answer or its error comes when the test says so, with m.answer or m.fail.
+  local function request(caller, method, url, headers, body)
+    if not url:find("^https?://") or (tonumber(url:match("^%a+://[^/?#]*:(%d+)")) or 0) > 65535 then
+      return nil, caller .. ": url is invalid, reason: it is no address of the web"
+    end
+    local kept = {}
+    for name, value in pairs(headers or {}) do
+      kept[name] = value
+    end
+    world.http[#world.http + 1] = { method = method, url = url, headers = kept, body = body }
+    return true, url
+  end
+
+  function api.getHTTP(url, headers)
+    url = needString("getHTTP", 1, url)
+    checkHeaders("getHTTP", 2, headers)
+    return request("getHTTP", "GET", url, headers)
+  end
+
+  function api.putHTTP(data, url, headers)
+    data, url = needString("putHTTP", 1, data), needString("putHTTP", 2, url)
+    checkHeaders("putHTTP", 3, headers)
+    return request("putHTTP", "PUT", url, headers, data)
+  end
+
   function api.debugc(...)
     local parts = {}
     for i = 1, select("#", ...) do
@@ -1312,7 +1353,8 @@ return function(world)
   color_table = colorTable
   gmcp = {}
   mudlet = { cursor = cursors }
-  yajl = { to_string = json.encode, to_value = json.decode }
+  yajl = { to_string = json.encode, null = json.null,
+    to_value = function(text) return json.decode(text, json.null) end }
 
   os.time = function(when)
     return when and stdTime(when) or math.floor(world.now)
