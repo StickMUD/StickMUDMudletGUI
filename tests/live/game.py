@@ -8,8 +8,9 @@ as the game does, waits until Mudlet has installed it, and then plays the script
 comment.
 
 It also stands in for the supporter service, with the tiers in tests/service/tiers.json. With --service it uses one that
-runs on this computer, as the game does: with the token in SUPPORTERS_GAME_TOKEN. After Char.Look the game gives a pass
-for that character each time Mudlet asks with Char.Look.Edit, but only one a second.
+runs on this computer, at http://127.0.0.1:<port> or http://localhost:<port>, as the game does: with the token in
+SUPPORTERS_GAME_TOKEN. After Char.Look the game gives a pass for that character each time Mudlet asks with
+Char.Look.Edit, but only one a second.
 
     gmcp <Message> <json>   sends a GMCP message. "now+90" in it becomes the time 90 seconds from now, as a number, and
                             "service" the address of the supporter service.
@@ -25,6 +26,8 @@ for that character each time Mudlet asks with Char.Look.Edit, but only one a sec
                             from now on the supporter service does what it should, refuses each save with the sentence,
                             fails, or answers nothing until this word comes again. With --service a script ends at the
                             first that is not "good".
+    stale                   the next answer to GET /looks is as it was before the last save, as from a cache. Not with
+                            --service.
     asked <count> [request] fails if the supporter service did not get as many requests of this kind, such as
                             GET /looks, or of any, since this word was last there. Not with --service.
     text <line>             sends a line of game text
@@ -97,6 +100,8 @@ class StandIn:
         self.tiers = json.loads((HERE.parent / "service" / "tiers.json").read_text("utf-8"))
         self.names = [None, *(tier["name"] for tier in self.tiers["tiers"])]
         self.looks = {}
+        self.before = {}
+        self.stale = False
         self.passes = {}
         self.given = 0
         self.asked = []
@@ -125,9 +130,8 @@ class StandIn:
         self.passes[who] = f"pass-{self.given}"
         return {"token": self.passes[who], "expires_in": 600}
 
-    def seen(self, who):
-        """What others see of somebody."""
-        look = self.looks[who]
+    def seen(self, look):
+        """What others see of it."""
         have = self.names.index(look["tier"]) if look["shown"] else 0
         flair = {part: value for part, value in look["choices"].items() if value != self.tiers["defaults"][part]
                  and self.names.index(self.tiers["parts"][part][value]) <= have}
@@ -153,7 +157,9 @@ class StandIn:
             ids = re.fullmatch(r"ids=([0-9a-f]{32}(?:,[0-9a-f]{32}){0,99})", urllib.parse.unquote(query))
             if not ids:
                 return 400, {"error": "Ask for up to 100 ids, and nothing else."}
-            return 200, {"looks": {who: self.seen(who) for who in ids.group(1).split(",") if who in self.looks}}
+            looks = {**self.looks, **self.before} if self.stale else self.looks
+            self.stale = False
+            return 200, {"looks": {who: self.seen(looks[who]) for who in ids.group(1).split(",") if who in looks}}
         who = next((who for who, given in self.passes.items() if bearer == f"Bearer {given}"), None)
         if not who:
             return 401, {"error": "This pass is not good."}
@@ -164,6 +170,7 @@ class StandIn:
             if not change or set(change) - {"choices", "words", "shown"}:
                 return 200, {"refused": "That can't be changed."}
             look = self.looks[who]
+            self.before = {who: look}
             self.looks[who] = {**look, **change, "choices": {**look["choices"], **change.get("choices", {})}}
         return 200, self.looks[who]
 
@@ -172,10 +179,13 @@ class Running:
     """A supporter service that runs on this computer, with what the game asks of it."""
 
     def __init__(self, address):
+        if not re.fullmatch(r"http://(127\.0\.0\.1|localhost):[0-9]+", address):
+            raise Stop("--service takes only http://127.0.0.1:<port> or http://localhost:<port>")
         self.address = address
-        self.token = os.environ.get("SUPPORTERS_GAME_TOKEN")
-        if not self.token:
-            raise Stop("--service needs the game's token in SUPPORTERS_GAME_TOKEN")
+        self.token = os.environ.get("SUPPORTERS_GAME_TOKEN", "").strip()
+        # Python names a header that it can't send, with its value.
+        if not re.fullmatch(r"[!-~]+", self.token):
+            raise Stop("--service needs the game's token in SUPPORTERS_GAME_TOKEN, with no space or line break in it")
         self.defaults = self.ask("GET", "/tiers")["defaults"]
 
     def ask(self, method, path, body=None, headers=None):
@@ -350,7 +360,7 @@ class Game:
                     self.passed = time.monotonic()
                     try:
                         given = self.service.give_pass(self.own)
-                    except (Stop, OSError, http.client.HTTPException) as problem:
+                    except (Stop, OSError, ValueError, http.client.HTTPException) as problem:
                         self.note(f"no pass: {problem}")
                         given = {"error": "Your flair can't be changed right now."}
                     self.send_gmcp("Char.Look.Pass", json.dumps(given))
@@ -548,6 +558,8 @@ class Game:
         elif word == "service":
             how, _, sentence = rest.partition(" ")
             self.service.behave(how, sentence)
+        elif word == "stale":
+            self.stand_in.stale = True
         elif word == "asked":
             count, _, what = rest.partition(" ")
             self.asked(int(count), what)

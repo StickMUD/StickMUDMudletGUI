@@ -26,6 +26,7 @@ gmcp Game.Players.List [{"name": "brannoc", "id": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b
 wait 1
 do local made = liveRowWorn("Brannoc") assert(made == "color, tag, heart, banner fire", made) return made
 shot before-list
+tidy players
 do return liveCard("Brannoc")
 gmcp Game.Players.Info {"name": "brannoc", "id": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0", "level": 240, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "EMBER", "words": "The forge is lit", "tier": 9, "flair": {"name": "fire", "banner": "fire", "frame": "flames", "scene": "fire", "movement": "on"}, "alignment": "good", "age": "41d 6h", "deity": "boccob", "kingdom": "Eidolon"}
 wait 0.7
@@ -38,6 +39,7 @@ wait 1
 see support Exceptional
 unseen support Basic
 shot before-support
+tidy support
 do StickMUD.panels.open("players")
 asked 0
 # The game turns the service on
@@ -110,8 +112,11 @@ shot shown
 tidy flair
 do local made = liveRowWorn("Tamsin") assert(made == "tag, heart", made) return made
 # An answer of before the save does not bring the old look back
+see players Gone fishing
+stale
 do StickMUD.looks.known["7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a"].at = 0
 wait 2
+asked 1 GET /looks
 do local made = liveRowWorn("Tamsin") assert(made == "tag, heart", made) return made
 see players Gone fishing
 shot list-after
@@ -145,20 +150,24 @@ tidy support
 # The way back, with "Your flair" open
 do StickMUD.panels.open("flair")
 wait 0.5
-asked 4 PUT /look
+asked 2 PUT /look
 gmcp Char.Flair {"tier": 0, "tier_name": "", "shown": 0, "blocked": 0, "words": "Off to the harbor", "choices": {"card": "wind", "name": "plain", "banner": "none", "frame": "none", "scene": "none", "movement": "off", "edge": "none", "crest": "none", "sweep": "none"}, "parts": {"card": {"gold": 0, "fire": 0, "water": 0, "earth": 0, "wind": 0, "spirit": 0}, "name": {"plain": 0, "gold": 1, "fire": 4, "water": 4, "earth": 4, "spirit": 4, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "banner": {"none": 0, "fire": 2, "water": 2, "earth": 2, "wind": 2, "spirit": 2}, "frame": {"none": 0, "line": 3, "laurel": 3, "thorns": 3, "flames": 3, "stars": 3}, "scene": {"none": 0, "fire": 4, "water": 4, "earth": 4, "wind": 4, "spirit": 4}, "movement": {"off": 0, "on": 5}, "edge": {"none": 0, "wildfire": 7, "riptide": 7, "wildwood": 7, "gale": 7, "starfall": 7, "winter": 7, "warlord": 7, "bones": 7, "clockwork": 7, "harlequin": 7}, "crest": {"none": 0, "wildfire": 8, "riptide": 8, "wildwood": 8, "gale": 8, "starfall": 8, "winter": 8, "warlord": 8, "bones": 8, "clockwork": 8, "harlequin": 8}, "sweep": {"none": 0, "wildfire": 9, "riptide": 9, "wildwood": 9, "gale": 9, "starfall": 9, "winter": 9, "warlord": 9, "bones": 9, "clockwork": 9, "harlequin": 9}}}
 gmcp Game.Players.List [{"name": "brannoc", "id": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0", "level": 240, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "EMBER", "words": "The forge is lit", "tier": 9, "flair": {"name": "fire", "banner": "fire", "frame": "flames", "scene": "fire", "movement": "on"}}, {"name": "isolde", "id": "15151515151515151515151515151515", "level": 150, "race": "aasimar", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "words": "Come and see my statue", "tier": 9, "flair": {"name": "gold", "banner": "wind", "frame": "line", "card": "wind"}}, {"name": "hild", "id": "41414141414141414141414141414141", "level": 100, "race": "dwarf", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "tier": 1, "flair": {"name": "gold"}}, {"name": "wystan", "id": "3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e", "level": 90, "race": "elf", "guild": "mage", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "LAN", "words": "Reading in the library", "flair": {"card": "spirit"}}, {"name": "osric", "id": "05050505050505050505050505050505", "level": 80, "race": "human", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "tamsin", "id": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "LAN", "words": "Off to the harbor", "flair": {"card": "wind"}}]
 wait 0.5
-see flair You're wearing this.
+see flair Off to the harbor
+unseen flair Gone fishing
+unseen flair Show that I support StickMUD
 shot back-flair
 tidy flair
 do StickMUD.panels.open("support")
 see support Exceptional
 unseen support Basic
 shot back-support
+tidy support
 see players The forge is lit
 do local made = liveRowWorn("Brannoc") assert(made == "color, tag, heart, banner fire", made) return made
 shot back-list
+tidy players
 wait 3
 asked 0
 # The service is on again and answers nothing
@@ -174,6 +183,7 @@ do local made = liveRowWorn("Brannoc") assert(made == "tag", made) return made
 do local made = liveRowWorn("Tamsin") assert(made == "tag", made) return made
 do StickMUD.panels.open("players")
 shot list-failed
+tidy players
 do StickMUD.panels.open("flair")
 wait 2
 see flair Your flair can't be loaded right now.
