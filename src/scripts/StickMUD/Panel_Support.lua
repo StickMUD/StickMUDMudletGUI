@@ -15,6 +15,11 @@ support.tiers = {
   { name = "God-like", adds = "A sweep across your card when it opens." },
 }
 
+-- The tiers, the lowest first.
+function support.list()
+  return state.flair and state.flair.tiers or support.tiers
+end
+
 local panel = { id = "support", title = "Support StickMUD", icon = "heart", topics = { "flair" } }
 
 function support.open()
@@ -26,7 +31,7 @@ local function fill(form)
   local flair = state.flair
   if flair and flair.tier > 0 then
     form.words("thanks", string.format("Thank you for supporting StickMUD. Your tier is %s.",
-      support.tiers[flair.tier].name))
+      support.list()[flair.tier].name))
     form.gap(8)
   end
   form.words("why", "StickMUD is free, and has been since 1991. Patrons pay for the server and the work that keeps the "
@@ -40,7 +45,7 @@ local function fill(form)
   end
   form.gap(8)
   form.heading("tiers", "What each tier adds")
-  for i, tier in ipairs(support.tiers) do
+  for i, tier in ipairs(support.list()) do
     form.row("tier" .. i, tier.name, tier.adds, {})
   end
   form.words("include", "Each tier includes the ones before it. Flair changes how you look to others and nothing else. "

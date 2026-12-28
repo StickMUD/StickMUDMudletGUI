@@ -185,7 +185,8 @@ local function madeUp()
         tag = one.tag, staff = one.staff, away = one.away, pk = one.pk }
     end
   end
-  made.tier, made.flair = flair.shown and flair.tier or 0, {}
+  local tier = flair.shown and flair.tier or 0
+  made.heart, made.line, made.flair = tier >= flair.marks.heart, tier >= flair.marks.line, {}
   made.words = state.wordsOf(flair.blocked and flair.words or not flair.blocked and trim(panel.text) or nil)
   for _, section in ipairs(sections) do
     made.flair[section.part] = panel.wanted(section.part)
@@ -234,7 +235,7 @@ local function mostLines(self, wide)
   local function count(says)
     most = math.max(most, (select(2, parts.wrap(says, wide, size))))
   end
-  for _, tier in ipairs(support.tiers) do
+  for _, tier in ipairs(support.list()) do
     for _, one in pairs(shorter) do
       count(one:format(tier.name))
     end
@@ -379,7 +380,8 @@ end
 -- ---- What stays in sight ----------------------------------------------------------------------------------------
 
 -- Which part comes with which tier. Of more than two tiers only the highest is named, as it includes the others.
-local function comesWith(above)
+-- highName is said in place of its name, to measure the sentence.
+local function comesWith(above, highName)
   local tiers, names, all = {}, {}, {}
   for i, one in ipairs(above) do
     local called, tier = unpack(one)
@@ -392,11 +394,11 @@ local function comesWith(above)
   table.sort(tiers)
   local low, high = tiers[1], tiers[#tiers]
   if #tiers > 2 then
-    return string.format("With %s you get the %s.", support.tiers[high].name, card.together(all))
+    return string.format("With %s you get the %s.", highName or support.list()[high].name, card.together(all))
   end
   return string.format("%s %s with %s%s.", capital(card.together(names[low])),
-    names[low][2] and "come" or "comes", support.tiers[low].name,
-    high > low and string.format(", and %s with %s", card.together(names[high]), support.tiers[high].name) or "")
+    names[low][2] and "come" or "comes", support.list()[low].name,
+    high > low and string.format(", and %s with %s", card.together(names[high]), support.list()[high].name) or "")
 end
 
 -- What there is to say beside the parts that need a higher tier. lapsed is whether some of these are kept from a tier
@@ -461,7 +463,7 @@ local function verdict()
   elseif above[1] then
     return commands[1] and { "wear", "patreon_too" } or { "patreon" },
       comesWith(locked) .. " " .. aboutRest(commands, waiting, above, lapsed),
-      shorter[not commands[1] and "comes" or lapsed and "others" or "rest"]:format(support.tiers[needed].name)
+      shorter[not commands[1] and "comes" or lapsed and "others" or "rest"]:format(support.list()[needed].name)
   elseif commands[1] then
     if highest > 0 and free and not flair.shown then
       return { "wear" }, unseenSome, shorter.some
@@ -473,7 +475,7 @@ local function verdict()
   elseif waiting then
     return {}, "Sent to the game."
   elseif kept > flair.tier then
-    return { "patreon" }, keptSays(support.tiers[kept].name)
+    return { "patreon" }, keptSays(support.list()[kept].name)
   end
   return {}, kept > 0 and not flair.shown and unseen or "You're wearing this."
 end
@@ -552,7 +554,11 @@ local function plannedEnd(self)
       all[#all + 1] = { section.called, i }
     end
   end
-  local _, _, high = layEnd(self, bothButtons, comesWith(all) .. " " .. othersGo)
+  local longest = ""
+  for _, tier in ipairs(support.list()) do
+    longest = #tier.name > #longest and tier.name or longest
+  end
+  local _, _, high = layEnd(self, bothButtons, comesWith(all, longest) .. " " .. othersGo)
   -- Up to the usual text size the sentence may take more, as the choices still have enough beside it.
   if high <= self.h * (size <= 14 and 0.4 or 0.25) then
     return high
@@ -612,7 +618,7 @@ local function planned(self)
   -- In a narrow panel the edge's outer ends are cut off at the sides.
   local side = math.min(edgeSide, math.floor(wide * 0.11), math.max(math.floor((wide - leastCard) / 2), leastSide))
   -- With room for the gold line of the higher tiers.
-  local across, head = wide - 2 * side, card.briefHigh(size) + card.edge(#support.tiers)
+  local across, head = wide - 2 * side, card.briefHigh(size) + card.edge(true)
   local widest = math.floor(crest.line * math.min(across / usualCard, 1))
   local top, small = math.min(whole - head, widest), nil
   -- More would only be empty.
@@ -629,7 +635,7 @@ end
 
 -- The card's top, with its edge and its crest. Returns the card's box as far as it is in sight.
 local function drawCard(self, player, plan)
-  local look, edge = self.look, card.edge(player.tier)
+  local look, edge = self.look, card.edge(player.line)
   local line = edge or 0
   local side, top = finery.margins(player.flair, plan.crest)
   side, top = math.min(side, plan.side), math.min(top, plan.top)
@@ -660,7 +666,7 @@ end
 
 function panel:note()
   local flair = state.flair
-  return flair and flair.tier > 0 and support.tiers[flair.tier].name .. ", thank you" or nil
+  return flair and flair.tier > 0 and support.list()[flair.tier].name .. ", thank you" or nil
 end
 
 function panel:build(box)

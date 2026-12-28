@@ -33,7 +33,7 @@ function panel.row(player)
   local function open()
     StickMUD.card.open(name)
   end
-  local words, tag, heart = player.words, player.tag, player.tier > 0
+  local words, tag, heart = player.words, player.tag, player.heart
   local marks = {}
   local said = name .. (tag and ", clan " .. tag or "") .. (heart and ", Supports StickMUD" or "")
     .. (words and ", " .. words or "") .. ", " .. what

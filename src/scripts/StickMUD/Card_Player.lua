@@ -60,7 +60,7 @@ local function present(key)
     return row or told
   end
   return { gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level, race = told.race,
-    guild = told.guild, tier = told.tier, words = told.words, tag = told.tag, flair = told.flair }
+    guild = told.guild, heart = told.heart, line = told.line, words = told.words, tag = told.tag, flair = told.flair }
 end
 
 -- "a, b and c".
@@ -128,8 +128,7 @@ local function marks(player, details)
     add("ranking", "ranking", ranked[1] and table.concat(ranked, ", "))
     add("deity", "god", details.deity and "Follows " .. capital(details.deity))
   end
-  local tier = player and player.tier or 0
-  add("support", "heart_full", tier >= 1 and "Supports StickMUD", true)
+  add("support", "heart_full", player and player.heart and "Supports StickMUD", true)
   return made
 end
 
@@ -558,9 +557,9 @@ function card.rest(self)
   parts.restMovie(self.frame)
 end
 
--- How wide the gold line around a card is at this tier, or nil.
-function card.edge(tier)
-  return tier >= 6 and goldEdge or nil
+-- How wide the gold line around a card is, or nil when it has none.
+function card.edge(line)
+  return line and goldEdge or nil
 end
 
 -- Breaks what stands in the rows into lines, and says how high all of them are.
@@ -670,7 +669,7 @@ end
 local function draw(self)
   self.size = settings.get("textSize").players or 14
   self.own = self.key == lower(state.status.name or "")
-  local edge = self.player and card.edge(self.player.tier)
+  local edge = self.player and card.edge(self.player.line)
   local edges = 2 * (edge or 1)
   local whole = math.min(width - 2 + edges + math.max(self.size - 14, 0) * 12, Geyser:get_width())
   local wide = whole - edges

@@ -66,6 +66,8 @@ end
 local highestTier, longestWords, longestTag = 9, 32, 5
 -- God-like in a game with six tiers. A seven or eight shows that the game has nine by now.
 local lastOfSix = 6
+-- The lowest tier with a heart, and the lowest with a gold line.
+local oldMarks = { heart = 1, line = 6 }
 
 local exitOrder = {}
 for i, names in ipairs({
@@ -1057,6 +1059,7 @@ on["Char.Flair"] = function(body)
     words = oneLine(body.words, longestWords),
     choices = look(body.choices),
     parts = needed,
+    marks = oldMarks,
   })
 end
 
@@ -1064,6 +1067,7 @@ local function player(body)
   body = list(body)
   local name = text(body.name)
   if name then
+    local tier = tierOf(body)
     return {
       name = name,
       race = text(body.race),
@@ -1073,7 +1077,9 @@ local function player(body)
       staff = flag(body.coder),
       away = flag(body.afk),
       pk = flag(body.opt_in_pk),
-      tier = tierOf(body),
+      tier = tier,
+      heart = tier >= oldMarks.heart,
+      line = tier >= oldMarks.line,
       words = oneLine(body.words, longestWords),
       tag = oneLine(body.clan_tag, longestTag),
       flair = look(body.flair),
@@ -1093,10 +1099,11 @@ end
 
 -- The answer as it is with the flair of a newer list, or nil when that is the same.
 local function withFlairOf(row, answer)
-  if row.tier ~= answer.tier or row.words ~= answer.words or row.tag ~= answer.tag
-    or not same(row.flair, answer.flair) then
+  if row.tier ~= answer.tier or row.heart ~= answer.heart or row.line ~= answer.line or row.words ~= answer.words
+    or row.tag ~= answer.tag or not same(row.flair, answer.flair) then
     local made = copy(answer)
-    made.tier, made.words, made.tag, made.flair = row.tier, row.words, row.tag, copy(row.flair)
+    made.tier, made.heart, made.line = row.tier, row.heart, row.line
+    made.words, made.tag, made.flair = row.words, row.tag, copy(row.flair)
     return made
   end
 end

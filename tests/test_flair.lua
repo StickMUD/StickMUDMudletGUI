@@ -2324,3 +2324,44 @@ t.test("Support goes back to what it was when the game no longer tells of flair"
   m.advance(0)
   t.eq(#supportWords(m), 3)
 end)
+
+-- ---- Another list of tiers --------------------------------------------------------------------------------------
+
+local four = {
+  { name = "Copper", adds = "A heart." }, { name = "Silver", adds = "A banner." },
+  { name = "Gold", adds = "A gold edge." }, { name = "Platinum", adds = "Everything else." },
+}
+
+t.test("the panels go by a list of tiers of another length, with its own names, heart and gold line", function()
+  local parts = t.copy(fixtures["Char.Flair"].parts, {})
+  for part, values in pairs(parts) do
+    parts[part] = {}
+    for value, tier in pairs(values) do
+      parts[part][value] = math.min(tier, 4)
+    end
+  end
+  for _, size in ipairs({ { 1440, 900 }, { 1000, 700 }, { 800, 600 } }) do
+    local note = size[1] .. "x" .. size[2]
+    local m = window(flair({ tier = 3, shown = 1, parts = parts }), { width = size[1], height = size[2] })
+    StickMUD.state.flair.tiers, StickMUD.state.flair.marks = four, { heart = 1, line = 3 }
+    StickMUD.panels.refresh("flair")
+    m.advance(0)
+    t.eq(m.debug, {}, note)
+    t.eq(StickMUD.panels.defs.flair:note(), "Gold, thank you", note)
+    t.has(says(m, page .. "crest_tag"), "Platinum", note)
+    t.has(piece(m, "sm_panel_flair_look_edge").style, "double ", note)
+    StickMUD.panels.open("support")
+    m.advance(0)
+    t.eq(m.debug, {}, note)
+    local shown = {}
+    for _, widget in ipairs(m.widgets()) do
+      if widget.visible and widget.name:find("sm_panel_support", 1, true) then
+        shown[#shown + 1] = plain(widget.text or "")
+      end
+    end
+    local all = table.concat(shown, " ")
+    t.has(all, "Your tier is Gold.", note)
+    t.has(all, "Platinum", note)
+    t.ok(not all:find("Fabled", 1, true), note)
+  end
+end)
