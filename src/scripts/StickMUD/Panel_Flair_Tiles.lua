@@ -25,15 +25,16 @@ function tiles.title(self, sheet, page, id, title, note, tier, x, y, wide, other
   title = "<b>" .. parts.escape(parts.shorten(title, wide, size, "text", true)) .. "</b>"
   local titleWide = parts.width(title, size)
   if tier and tier > 0 then
-    local have, name = tier <= state.flair.tier, support.tiers[tier].name
-    local html, tall = "<b>" .. name .. "</b>", math.floor(size * 1.45)
+    local have, name = tier <= state.flair.tier, support.list()[tier].name
+    local html, tall = "<b>" .. parts.escape(name) .. "</b>", math.floor(size * 1.45)
     local endWide, tagWide = parts.notchWidth(tall), parts.width(html, size - 2) + 14
     -- The letters of the title stand above the middle of its line, by about a seventh of their size.
     local at, top = x + wide - tagWide - endWide, y + math.floor((high - tall) / 2) - math.floor(size / 7 + 0.5)
     -- Below as soon as one of the others has no room: the choices would else move when that one is picked.
     local widest = tagWide
     for other in pairs(others or {}) do
-      widest = math.max(widest, parts.width("<b>" .. support.tiers[other].name .. "</b>", size - 2) + 14)
+      widest = math.max(widest, parts.width("<b>" .. parts.escape(support.list()[other].name) .. "</b>",
+        size - 2) + 14)
     end
     if at + tagWide - widest < x + titleWide + 8 then
       at, top, below = x, y + high, tall + 6
@@ -95,7 +96,7 @@ local function drawTile(self, sheet, page, section, value, x, y, wide, high)
   local id, on = section.part .. "_" .. value, self.wanted(section.part) == value
   local tile = sheet.label(id, on and "tile_on" or "tile", x, y, wide, high)
   local tier = state.flair.parts[section.part][value]
-  local comes = tier > 0 and "Comes with " .. support.tiers[tier].name or nil
+  local comes = tier > 0 and "Comes with " .. support.list()[tier].name or nil
   local word = wordOf(section, value)
   parts.tip(tile, word .. (comes and ". " .. comes or ""), string.format("%s: %s%s%s", section.title, word,
     on and ", chosen" or "", comes and ". " .. comes or ""))

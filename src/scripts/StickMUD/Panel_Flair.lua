@@ -1,5 +1,5 @@
 local bus, card, panels, parts, state = StickMUD.bus, StickMUD.card, StickMUD.panels, StickMUD.parts, StickMUD.state
-local finery, settings, support = StickMUD.finery, StickMUD.settings, StickMUD.support
+local finery, looks, settings, support = StickMUD.finery, StickMUD.looks, StickMUD.settings, StickMUD.support
 local tiles = StickMUD.flairTiles
 local timers, typing = StickMUD.timers, StickMUD.typing
 local lower, capital = state.lower, state.capital
@@ -29,6 +29,8 @@ local othersGo = "You can make other changes now."
 local keptBeside = "Some of this is kept until you have %s. Others see all the rest once you turn on “%s”."
 local tooLong = "Words can be %d characters long at most. Yours are %d."
 local splitsLine = "Your words can't have “%s” in them, because Mudlet splits a line there."
+local howToLink = "Do you support StickMUD already? Type “link discord” in the game, and then “link share yes”. Your "
+  .. "tier can take some hours to show."
 
 local panel = { id = "flair", title = "Your flair", icon = "heart", topics = { "flair", "players", "player" },
   picks = {}, text = "", base = "" }
@@ -53,6 +55,15 @@ local sections = {
 
 -- ---- What is worn and what is tried on --------------------------------------------------------------------------
 
+-- Two systems give the player's flair. With flair.service it comes from the supporter service, which gets all changes
+-- in one request and says how that went. Without, the game has it. It gets a command for each change, and tells of no
+-- refusal.
+
+-- Whether the service has not answered a save yet.
+local function isSaving()
+  return state.saving ~= nil and state.saving.doing == "saving"
+end
+
 local function trim(text)
   return text:match("^ *(.-) *$")
 end
@@ -68,6 +79,7 @@ end
 
 function panel.pick(part, value)
   panel.picks[part] = value
+  looks.heard()
   panels.refresh("flair")
 end
 
@@ -85,6 +97,8 @@ local function wordsProblem()
   local letters, separator = select(2, words:gsub("[^\128-\191]", "")), typing.splits("flair words " .. words)
   if letters > state.longestWords then
     return tooLong:format(state.longestWords, letters)
+  elseif state.flair.service then
+    return nil
   elseif lower(words) == "off" then
     return string.format("“%s” alone would remove your words.", words)
   elseif separator then
@@ -99,25 +113,25 @@ local function isSeen(part)
   return tier == 0 or flair.shown and tier <= flair.tier
 end
 
--- The commands that make what is worn into what is tried on, each { command, part, value }, as far as the player's tier
--- goes and without those that wait for an answer. Then the highest tier that one of these needs, whether others see any
--- of it change, whether there are some that wait, the parts above the player's tier, each { called, tier }, and whether
--- others see some of it change with the switch off too.
+-- What makes what is worn into what is tried on, each { part, value } and the words first, as far as the player's tier
+-- goes and without what waits for an answer. Then the highest tier that one of these needs, whether others see any of
+-- it change, whether there are some that wait, the parts above the player's tier, each { called, tier }, and whether
+-- others see some of it change with the switch off too. While the service saves, all waits.
 local function changes()
-  local commands, highest, seen, waiting, above, free = {}, 0, false, false, {}, false
-  local function add(command, part, value)
-    if panel.sent and panel.sent[part] == value then
+  local made, highest, seen, waiting, above, free = {}, 0, false, isSaving(), {}, false
+  local function add(part, value)
+    if isSaving() or panel.sent and panel.sent[part] == value then
       waiting = true
       return
     end
     local tier = part ~= "words" and need(part, value) or 0
-    commands[#commands + 1] = { command, part, value }
+    made[#made + 1] = { part, value }
     highest, seen = math.max(highest, tier), seen or part == "words" or isSeen(part)
     free = free or part == "words" or tier == 0 and need(part, state.flair.choices[part]) == 0
   end
   local words = newWords()
   if words then
-    add("flair words " .. (words == "" and "off" or words), "words", words)
+    add("words", words)
   end
   for _, section in ipairs(sections) do
     local value = panel.picks[section.part]
@@ -125,10 +139,10 @@ local function changes()
     if tier and tier > state.flair.tier then
       above[#above + 1] = { section.called, tier }
     elseif value then
-      add(string.format("flair %s %s", section.part, value), section.part, value)
+      add(section.part, value)
     end
   end
-  return commands, highest, seen, waiting, above, free
+  return made, highest, seen, waiting, above, free
 end
 
 -- The highest tier that a part needs of those the player has chosen, and has kept when a tier ended.
@@ -140,8 +154,13 @@ local function wornTier()
   return highest
 end
 
--- Takes over what is in the field and what the game has said since the last drawing. Only what the player has not
--- touched goes along with the game.
+-- Whether the game has had its time to answer. The service always says how a save ended.
+local function isOver(sent)
+  return sent ~= nil and not sent.service and timers.now() - sent.at >= patience
+end
+
+-- Takes over what is in the field and what the game or the service has said since the last drawing. Only what the
+-- player has not touched goes along with them.
 local function settle(self)
   local flair = state.flair
   if self.input then
@@ -151,7 +170,8 @@ local function settle(self)
   if self.owner ~= state.chatOwner then
     self.owner, self.picks, self.text, self.base, self.sent = state.chatOwner, {}, worn, worn, nil
   end
-  if self.sent and timers.now() - self.sent.at >= patience then
+  -- What was sent in the other system has no answer to wait for.
+  if isOver(self.sent) or self.sent and self.sent.service ~= flair.service then
     self.sent = nil
   end
   local words, sent = trim(self.text), self.sent or {}
@@ -172,6 +192,9 @@ local function settle(self)
       self.picks[part], sent[part] = nil, nil
     end
   end
+  if self.sent and self.sent.service and not isSaving() then
+    self.sent = nil
+  end
 end
 
 -- The player as others would see them with all of it: as the list has them, or before it does as the status has them.
@@ -185,7 +208,8 @@ local function madeUp()
         tag = one.tag, staff = one.staff, away = one.away, pk = one.pk }
     end
   end
-  made.tier, made.flair = flair.shown and flair.tier or 0, {}
+  local tier = flair.shown and flair.tier or 0
+  made.heart, made.line, made.flair = tier >= flair.marks.heart, tier >= flair.marks.line, {}
   made.words = state.wordsOf(flair.blocked and flair.words or not flair.blocked and trim(panel.text) or nil)
   for _, section in ipairs(sections) do
     made.flair[section.part] = panel.wanted(section.part)
@@ -208,42 +232,46 @@ local shorter = {
 }
 
 -- Draws the sentence on the page or at the end: at is { x, y, wide, high, html }. Mudlet announces a live region's new
--- text, so a label that takes over a sentence gets its text before it is one.
+-- text, so a label that takes over a sentence gets its text before it is one. So does any label with self.quiet, for a
+-- sentence that nobody has to hear of.
 local function drawSays(self, sheet, parent, at, tip, whole)
   local label = sheet.take("says", function()
     return parts.label(parent, "says", { 0, 0, 10, 10 }, "dim")
   end)
   local x, y, wide, high, html = unpack(at)
-  local other = self.saysLabel ~= label
+  local other = self.saysLabel ~= label or self.quiet
   if other then
-    label:setLiveRegion(self.said == whole and "off" or "polite")
+    label:setLiveRegion((self.quiet or self.said == whole) and "off" or "polite")
   end
   parts.tip(sheet.label("says", "dim", x, y, wide, high, html, self.textSize), tip, whole)
   if other then
     label:setLiveRegion("polite")
   end
-  self.saysLabel, self.said = label, whole
+  self.saysLabel, self.said, self.quiet = label, whole, nil
 end
 
 -- How many lines the sentence of a short end can have in this width. As many are always kept for it.
 local function mostLines(self, wide)
-  local size, most = self.textSize, 1
-  if self.lines and self.lines.wide == wide and self.lines.size == size then
+  local size, most, tiers = self.textSize, 1, support.list()
+  if self.lines and self.lines.wide == wide and self.lines.size == size and self.lines.tiers == tiers then
     return self.lines.most
   end
   local function count(says)
     most = math.max(most, (select(2, parts.wrap(says, wide, size))))
   end
-  for _, tier in ipairs(support.tiers) do
+  for _, tier in ipairs(tiers) do
     for _, one in pairs(shorter) do
       count(one:format(tier.name))
     end
+  end
+  for _, one in ipairs(state.flair.service and looks.sentences or {}) do
+    count(one)
   end
   count(unseen)
   count(unseenChanges)
   count(splitsLine:format(";;"))
   count(tooLong:format(state.longestWords, 999))
-  self.lines = { wide = wide, size = size, most = most }
+  self.lines = { wide = wide, size = size, tiers = tiers, most = most }
   return most
 end
 
@@ -270,7 +298,14 @@ local function fillWords(self, form)
     form.words("words_blocked", "An admin has stopped you from setting words.")
     if flair.words then
       form.buttons({ { id = "words_remove", text = "Remove my words", onClick = function()
-        typing.press("flair words off", true)
+        -- A click can come before the panel is drawn without the look.
+        if not state.flair then
+          return
+        elseif state.flair.service then
+          looks.save({ words = "" })
+        else
+          typing.press("flair words off", true)
+        end
       end } })
     end
     return
@@ -329,6 +364,10 @@ local function fill(form)
   if self.plan.short then
     fillSays(self, form, self.plan.shown, self.plan.says)
   end
+  if flair.service and flair.tier == 0 then
+    form.words("link", howToLink, "dim")
+    form.gap(6)
+  end
   fillWords(self, form)
   for _, section in ipairs(sections) do
     local values, lowest, tiers = {}, nil, {}
@@ -366,8 +405,14 @@ local function fill(form)
   if flair.tier > 0 then
     form.gap(10)
     form.switch("shown", switchTitle, onOff, flair.shown and "on" or "off", function(value)
-      typing.press("flair show " .. value, true)
-      -- The switch shows what the game says, not what was pressed.
+      if not state.flair then
+        return
+      elseif state.flair.service then
+        looks.save({ shown = value == "on" })
+      else
+        typing.press("flair show " .. value, true)
+      end
+      -- The switch shows what the game or the service says, not what was pressed.
       panels.refresh("flair")
     end)
     form.words("shown_says", flair.shown and "Others see your tier and what comes with it."
@@ -377,6 +422,8 @@ local function fill(form)
 end
 
 -- ---- What stays in sight ----------------------------------------------------------------------------------------
+
+local allWith = "With %s you get the %s."
 
 -- Which part comes with which tier. Of more than two tiers only the highest is named, as it includes the others.
 local function comesWith(above)
@@ -392,18 +439,20 @@ local function comesWith(above)
   table.sort(tiers)
   local low, high = tiers[1], tiers[#tiers]
   if #tiers > 2 then
-    return string.format("With %s you get the %s.", support.tiers[high].name, card.together(all))
+    return allWith:format(support.list()[high].name, card.together(all))
   end
   return string.format("%s %s with %s%s.", capital(card.together(names[low])),
-    names[low][2] and "come" or "comes", support.tiers[low].name,
-    high > low and string.format(", and %s with %s", card.together(names[high]), support.tiers[high].name) or "")
+    names[low][2] and "come" or "comes", support.list()[low].name,
+    high > low and string.format(", and %s with %s", card.together(names[high]), support.list()[high].name) or "")
 end
 
 -- What there is to say beside the parts that need a higher tier. lapsed is whether some of these are kept from a tier
 -- that ended.
-local function aboutRest(commands, waiting, above, lapsed)
-  if commands[1] then
+local function aboutRest(made, waiting, above, lapsed)
+  if made[1] then
     return lapsed and othersGo or "You can wear the rest now."
+  elseif isSaving() then
+    return "Saving."
   elseif waiting then
     return lapsed and "Your other changes are sent." or "The rest is sent to the game."
   elseif lapsed then
@@ -441,9 +490,9 @@ local function keptSays(name)
 end
 
 -- The ids of the buttons, or none when there is nothing to do, the sentence beside them, and a shorter one if there is.
-local function verdict()
+local function judged()
   local flair, problem = state.flair, wordsProblem()
-  local commands, highest, seen, waiting, above, free = changes()
+  local made, highest, seen, waiting, above, free = changes()
   local kept = wornTier()
   -- All on the preview that needs a higher tier, picked or kept from one that ended. Then the highest of these tiers,
   -- whether some of it is kept, and whether others see all that no pick replaces.
@@ -457,12 +506,12 @@ local function verdict()
     open = open and (picked ~= nil or isSeen(section.part))
   end
   if problem then
-    return {}, problem
+    return {}, isSaving() and "Saving. " .. problem or problem
   elseif above[1] then
-    return commands[1] and { "wear", "patreon_too" } or { "patreon" },
-      comesWith(locked) .. " " .. aboutRest(commands, waiting, above, lapsed),
-      shorter[not commands[1] and "comes" or lapsed and "others" or "rest"]:format(support.tiers[needed].name)
-  elseif commands[1] then
+    return made[1] and { "wear", "patreon_too" } or { "patreon" },
+      comesWith(locked) .. " " .. aboutRest(made, waiting, above, lapsed),
+      shorter[not made[1] and "comes" or lapsed and "others" or "rest"]:format(support.list()[needed].name)
+  elseif made[1] then
     if highest > 0 and free and not flair.shown then
       return { "wear" }, unseenSome, shorter.some
     end
@@ -471,19 +520,56 @@ local function verdict()
       or seen and (open and "Everyone sees this once you wear it." or "Everyone sees your changes once you wear them.")
       or "Others can't see this now, so nothing changes for them."
   elseif waiting then
-    return {}, "Sent to the game."
+    return {}, isSaving() and "Saving." or "Sent to the game."
   elseif kept > flair.tier then
-    return { "patreon" }, keptSays(support.tiers[kept].name)
+    return { "patreon" }, keptSays(support.list()[kept].name)
   end
   return {}, kept > 0 and not flair.shown and unseen or "You're wearing this."
 end
 
+-- The same, with how a save ended in place of the sentence until the player goes on.
+local function verdict()
+  local ids, says, less = judged()
+  local said, problem = state.saving and state.saving.said, wordsProblem()
+  if said then
+    return ids, problem and said .. " " .. problem or said
+  end
+  return ids, says, less
+end
+
+-- All of it goes to the service at once.
+local function save(made)
+  local change, sent = { choices = {} }, { service = true }
+  for _, one in ipairs(made) do
+    local part, value = unpack(one)
+    sent[part] = value
+    if part == "words" then
+      change.words, sent.wrote = value, true
+    else
+      change.choices[part] = value
+    end
+  end
+  if looks.save(change) then
+    panel.sent = sent
+  end
+end
+
 local function wear()
+  if not state.flair then
+    return
+  end
   -- The words may have changed since the button was drawn.
   settle(panel)
-  if not wordsProblem() then
-    for _, one in ipairs((changes())) do
-      local command, part, value = unpack(one)
+  local made = changes()
+  if wordsProblem() then
+    made = {}
+  end
+  if state.flair.service then
+    save(made)
+  else
+    for _, one in ipairs(made) do
+      local part, value = unpack(one)
+      local command = string.format("flair %s %s", part, part == "words" and value == "" and "off" or value)
       if not typing.press(command, true) then
         break
       end
@@ -545,14 +631,22 @@ end
 -- How high the end is at most, and when that is too much of the panel, the text size of a short end: one that has only
 -- the buttons, side by side, and is always as high. Its sentence is then at the top of the choices.
 local function plannedEnd(self)
-  local size, all = self.textSize, {}
-  for i, section in ipairs(sections) do
+  local size, all, tiers = self.textSize, {}, support.list()
+  for _, section in ipairs(sections) do
     -- Each card color is free.
     if section.part ~= "card" then
-      all[#all + 1] = { section.called, i }
+      all[#all + 1] = section.called:gsub("^the ", "")
     end
   end
-  local _, _, high = layEnd(self, bothButtons, comesWith(all) .. " " .. othersGo)
+  local name = tiers[#tiers].name
+  -- The last name of the package's own list is not its longest. For that list the end stays as high as it always was.
+  for _, tier in ipairs(state.flair.tiers or {}) do
+    if parts.width(parts.escape(tier.name), size) > parts.width(parts.escape(name), size) then
+      name = tier.name
+    end
+  end
+  local says = allWith:format(name, card.together(all))
+  local _, _, high = layEnd(self, bothButtons, says .. " " .. othersGo)
   -- Up to the usual text size the sentence may take more, as the choices still have enough beside it.
   if high <= self.h * (size <= 14 and 0.4 or 0.25) then
     return high
@@ -612,7 +706,7 @@ local function planned(self)
   -- In a narrow panel the edge's outer ends are cut off at the sides.
   local side = math.min(edgeSide, math.floor(wide * 0.11), math.max(math.floor((wide - leastCard) / 2), leastSide))
   -- With room for the gold line of the higher tiers.
-  local across, head = wide - 2 * side, card.briefHigh(size) + card.edge(#support.tiers)
+  local across, head = wide - 2 * side, card.briefHigh(size) + card.edge(true)
   local widest = math.floor(crest.line * math.min(across / usualCard, 1))
   local top, small = math.min(whole - head, widest), nil
   -- More would only be empty.
@@ -629,7 +723,7 @@ end
 
 -- The card's top, with its edge and its crest. Returns the card's box as far as it is in sight.
 local function drawCard(self, player, plan)
-  local look, edge = self.look, card.edge(player.tier)
+  local look, edge = self.look, card.edge(player.line)
   local line = edge or 0
   local side, top = finery.margins(player.flair, plan.crest)
   side, top = math.min(side, plan.side), math.min(top, plan.top)
@@ -654,17 +748,18 @@ end
 
 -- ---- The panel --------------------------------------------------------------------------------------------------
 
+-- With the service it is there before the look is.
 function panel.available()
-  return state.flair ~= nil
+  return state.look ~= nil or state.flair ~= nil
 end
 
 function panel:note()
   local flair = state.flair
-  return flair and flair.tier > 0 and support.tiers[flair.tier].name .. ", thank you" or nil
+  return flair and flair.tier > 0 and support.list()[flair.tier].name .. ", thank you" or nil
 end
 
 function panel:build(box)
-  self.input, self.said, self.saysLabel = nil, nil, nil
+  self.input, self.said, self.saysLabel, self.waits = nil, nil, nil, nil
   self.row = parts.list(box, { id = "row", rowHeight = rowHeight, steady = true })
   self.view = parts.scroll(box, "look", { 0, 0, 10, 10 })
   self.edge = parts.label(self.view, "edge", { 0, 0, 10, 10 }, "text")
@@ -677,16 +772,65 @@ function panel:build(box)
   self.ending = parts.sheet(self.endBox)
 end
 
+-- While there is no look yet, the page has only a sentence, and after a failure a button.
+local function fillWait(form)
+  local saving = state.saving or {}
+  form.own(function(sheet, page, x, y, wide)
+    local says = saving.said or "Getting your flair."
+    local html, lines = parts.wrap(says, wide, panel.textSize)
+    local high = math.ceil(lines * panel.textSize * 1.45)
+    drawSays(panel, sheet, page, { x, y, wide, high, html }, nil, says)
+    return high + 8
+  end)
+  if saving.failed then
+    form.buttons({ { id = "again", text = "Try again", main = true, onClick = looks.edit } })
+  end
+end
+
+-- Puts all but the page away, or back.
+local function wait(self, on)
+  if on == (self.waits or false) then
+    return
+  end
+  self.waits = on
+  for _, one in ipairs({ self.row, self.view, self.line, self.endBox }) do
+    parts.shown(one, not on)
+  end
+  if on then
+    card.rest(self.look)
+    self.finery.undress()
+    timers.stop("panel.flair")
+    -- The page can be made anew before the field is needed again.
+    self.text, self.input = self.input and self.input.typed() or self.text, nil
+  end
+end
+
 function panel:draw(topic, name)
   if topic == "player" and name and name ~= lower(state.status.name or "") then
     return
   end
-  settle(self)
   -- Only the answer about a player has the honors that a card shows. Once it is there it is not asked for again.
   local own = lower(state.status.name or "")
   if not state.details[own] then
     state.player(own)
   end
+  -- Each opening asks for the look, and so does a service that has just been turned on.
+  if not self.begun or not (state.flair or state.saving) then
+    self.begun = true
+    looks.edit()
+  end
+  wait(self, state.flair == nil)
+  if self.waits then
+    parts.place(self.form, 0, 0, self.w, self.h)
+    self.form.draw(self.textSize, fillWait)
+    panels.tabs("flair")
+    return
+  end
+  -- What a save ended with is over once the player types on.
+  if self.input and self.input.typed() ~= self.text then
+    looks.heard()
+  end
+  settle(self)
   local size, player = self.textSize, madeUp()
   local one = rowOf(player)
   one.onClick = nil
@@ -721,7 +865,10 @@ function panel:draw(topic, name)
   panels.tabs("flair")
   -- Mudlet does not tell when somebody types into a command line of ours.
   timers.every("panel.flair", function()
-    if self.input and self.input.typed() ~= self.text or self.sent and timers.now() - self.sent.at >= patience then
+    if looks.endSaved() then
+      self.quiet = true
+      panels.refresh("flair")
+    elseif self.input and self.input.typed() ~= self.text or isOver(self.sent) then
       panels.refresh("flair")
     end
   end)
@@ -730,9 +877,23 @@ end
 function panel:away()
   card.rest(self.look)
   self.finery.undress()
+  self.begun, self.quiet = false, nil
+  looks.needTiers("flair", false)
+  looks.heard()
 end
 
 bus.on("flair", "flair panel", function()
+  -- How a save ended counts at once, also while the panel is away.
+  if panel.sent and panel.sent.service then
+    if state.flair then
+      settle(panel)
+      if panel.input and panel.input.typed() ~= panel.text then
+        panel.input:print(panel.text)
+      end
+    else
+      panel.sent = nil
+    end
+  end
   local there = panel.available()
   if there ~= panel.known then
     panel.known = there

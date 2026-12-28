@@ -49,7 +49,7 @@ local function report(id, inside, boxes)
       end
     end
     if i <= 60 then
-      shown[#shown + 1] = string.format("%d,%d %dx%d %s", one.x, one.y, one.w, one.h, one.text:sub(1, 90))
+      shown[#shown + 1] = string.format("%d,%d %dx%d %s", one.x, one.y, one.w, one.h, utf8.sub(one.text, 1, 90))
     end
   end
   shown[#shown + 1] = string.format("%s: %d labels in %dx%d", id, #labels, inside:get_width(), inside:get_height())

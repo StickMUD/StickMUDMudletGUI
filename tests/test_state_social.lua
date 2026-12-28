@@ -465,7 +465,7 @@ t.test("players are sorted by staff, level and name, and guild none is no guild"
   })
   t.eq(column(state.players, "name"), { "cody", "bo", "amy", "zed" })
   t.eq(state.players[3], { name = "amy", race = "elf", level = 40, gender = "female", staff = false, away = true,
-    pk = true, tier = 0, flair = plainLook })
+    pk = true, tier = 0, heart = false, line = false, flair = plainLook })
   t.eq(state.players[1].staff, true)
   local calls = heard("players")
   local same = {}
@@ -510,7 +510,7 @@ t.test("player details are kept and announced when they arrive", function()
     pk = false, alignment = "Neutral", age = "58s", clan = "c1", clanName = "Wolves", clanLeader = true,
     deity = "Ra", rankings = { { skill = "axe", rank = 1 }, { skill = "sword", rank = 2 } },
     sailing = { { route = "North", rank = 1, num = 3 } }, kingdoms = { "Chios" }, nobleTitle = "Baroness",
-    tier = 0, flair = plainLook,
+    tier = 0, heart = false, line = false, flair = plainLook,
   })
   m.receive("Game.Players.Info", reply)
   t.eq(#calls, 1)
@@ -764,6 +764,21 @@ t.test("the state, the colors of a name and what is drawn know the same themes",
   t.eq(names(known), colors, "name")
 end)
 
+local function hearts(one)
+  return { one.heart, one.line }
+end
+
+t.test("a player has a heart from the first tier and a gold line from the sixth", function()
+  for tier, want in pairs({ [0] = { false, false }, [1] = { true, false }, [5] = { true, false }, [6] = { true, true },
+    [7] = { true, true } }) do
+    local m, state = begin()
+    m.receive("Game.Players.List", { player("bob", 5, { tier = tier }) })
+    t.eq(hearts(state.players[1]), want, "in the list, tier " .. tier)
+    m.receive("Game.Players.Info", player("amy", 5, { tier = tier }))
+    t.eq(hearts(state.details.amy), want, "in an answer, tier " .. tier)
+  end
+end)
+
 -- ---- Six tiers or nine ------------------------------------------------------------------------------------------
 
 local function ownFlair(tier, parts)
@@ -878,6 +893,15 @@ t.test("only a six that came before the game showed that it has six tiers is rea
   m.receive("Game.Players.List", { player("ann", 9, { tier = 6 }), player("bob", 8, { tier = 7 }) })
   m.receive("Char.Flair", ownFlair(0, fixtures.sixTiers))
   t.eq(tiers(state), { ann = 9, bob = 7 })
+end)
+
+t.test("the heart and the gold line stay when a list turns out to be of a game with six tiers", function()
+  local m, state = begin()
+  m.receive("Game.Players.List", withTiers())
+  m.receive("Game.Players.Info", player("bob", 8, { tier = 6 }))
+  m.receive("Char.Flair", ownFlair(0, fixtures.sixTiers))
+  t.eq({ state.players[2].tier, hearts(state.players[2]), hearts(state.details.bob) },
+    { 9, { true, true }, { true, true } })
 end)
 
 t.test("words and a tag are one line of plain text, not longer than the game allows", function()
@@ -1006,7 +1030,7 @@ t.test("the player's own flair is there once the game sends it", function()
   local sent = fixtures["Char.Flair"]
   m.receive("Char.Flair", sent)
   t.eq(state.flair, { tier = 5, shown = true, blocked = false, words = "Ask me about ships",
-    choices = sent.choices, parts = sent.parts })
+    choices = sent.choices, parts = sent.parts, marks = { heart = 1, line = 6 } })
   m.receive("Char.Flair", sent)
   t.eq(#calls, 1)
   m.receive("Char.Flair", t.copy(sent, { shown = "0", blocked = "1" }))
@@ -1022,7 +1046,7 @@ end)
 
 t.test("the player's own flair with fields missing or unknown is whole", function()
   local m, state = begin()
-  local nothing = { tier = 0, shown = false, blocked = false, choices = plainLook,
+  local nothing = { tier = 0, shown = false, blocked = false, choices = plainLook, marks = { heart = 1, line = 6 },
     parts = { card = {}, name = {}, banner = {}, frame = {}, scene = {}, movement = {}, edge = {}, crest = {},
       sweep = {} } }
   for _, wrong in ipairs({ "", 7, true, newproxy() }) do

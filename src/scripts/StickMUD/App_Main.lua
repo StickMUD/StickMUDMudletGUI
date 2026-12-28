@@ -1,7 +1,8 @@
 StickMUD.app = StickMUD.app or { handlers = {}, commands = {} }
 
 local app = StickMUD.app
-local bus, chat, drawer, layout, map = StickMUD.bus, StickMUD.chat, StickMUD.drawer, StickMUD.layout, StickMUD.map
+local bus, chat, drawer, layout, looks, map = StickMUD.bus, StickMUD.chat, StickMUD.drawer, StickMUD.layout,
+  StickMUD.looks, StickMUD.map
 local match, moments, panels, phone = StickMUD.match, StickMUD.moments, StickMUD.panels, StickMUD.phone
 local parts, rail, settings, sound, state, strip = StickMUD.parts, StickMUD.rail, StickMUD.settings, StickMUD.sound,
   StickMUD.state, StickMUD.strip
@@ -103,6 +104,7 @@ local function start(afterReset)
   app.running = true
   match.start()
   chooseTheme()
+  looks.start()
   state.start()
   sound.start()
   typing.start()
@@ -169,7 +171,7 @@ function app.stop()
     timers.stop("app")
     drawer.id = nil
     for _, step in ipairs({ moments.stop, parts.closePopup, chat.stop, typing.stop, watch.stop, map.stop, panels.stop,
-      rail.stop, strip.stop, sound.stop, state.stop, layout.stop, match.stop, deleteWidgets }) do
+      rail.stop, strip.stop, sound.stop, state.stop, looks.stop, layout.stop, match.stop, deleteWidgets }) do
       attempt(step)
     end
     setProfileStyleSheet("")

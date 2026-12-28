@@ -1,6 +1,9 @@
 -- A small JSON reader and writer, so the tests need nothing but Lua itself.
 local json = {}
 
+-- What Mudlet's yajl.null is: not a table, and true.
+json.null = newproxy()
+
 local escapes = { ['"'] = '"', ["\\"] = "\\", ["/"] = "/", b = "\b", f = "\f", n = "\n", r = "\r", t = "\t" }
 
 local function utf8Char(code)
@@ -15,7 +18,8 @@ local function utf8Char(code)
     0x80 + math.floor(code / 0x40) % 0x40, 0x80 + code % 0x40)
 end
 
-function json.decode(text)
+-- Without null, a null in the text is nil.
+function json.decode(text, null)
   local at = 1
   local value
 
@@ -116,7 +120,7 @@ function json.decode(text)
     elseif word == "false" then
       return false
     elseif word == "null" then
-      return nil
+      return null
     end
     return tonumber(word) or fail("expected a value")
   end
@@ -138,7 +142,9 @@ end
 -- Keys are sorted so that a test can compare the text.
 function json.encode(value)
   local kind = type(value)
-  if kind == "string" then
+  if value == json.null then
+    return "null"
+  elseif kind == "string" then
     return quote(value)
   elseif kind == "number" then
     return string.format("%.14g", value)
