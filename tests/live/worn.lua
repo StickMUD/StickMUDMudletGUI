@@ -23,7 +23,7 @@ end
 
 function liveWorn()
   local made = {}
-  for _, one in ipairs({ { "mark_support", "heart" }, { "mark_statue", "statue" }, { "words", "words" } }) do
+  for _, one in ipairs({ { "mark_support", "heart" }, { "words", "words" } }) do
     made[#made + 1] = shows("sm_popup_" .. one[1]) and one[2] or nil
   end
   local band, frame = shows("sm_popup_band"), shows("sm_popup_frame")

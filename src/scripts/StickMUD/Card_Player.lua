@@ -130,7 +130,6 @@ local function marks(player, details)
   end
   local tier = player and player.tier or 0
   add("support", "heart_full", tier >= 1 and "Supports StickMUD", true)
-  add("statue", "statue", tier >= 9 and "Has a statue in the game", true)
   return made
 end
 

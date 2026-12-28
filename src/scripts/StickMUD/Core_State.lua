@@ -986,7 +986,7 @@ local function tier(v)
 end
 
 -- The tier somebody has. One of a newer game, above those known here, has all of them. Until Char.Flair tells how many
--- the game has it counts as one of nine: a guest gets none, and nobody is then said to have a statue who has not.
+-- the game has it counts as one of nine: a guest gets none, and nobody then has more than the game gives.
 local function tierOf(body)
   local v = number(body.tier)
   if not (v and v >= 0 and v % 1 == 0) then

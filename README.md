@@ -79,7 +79,7 @@ support for StickMUD, and each tier includes the ones before it:
 | **Legendary** | A gold edge around your card. |
 | **Mythical** | A living edge around your card, in one of ten themes. |
 | **Unearthly** | A crest on your card, and a name in several colors. |
-| **God-like** | A sweep across your card when it opens, and a mark for your statue in the game. |
+| **God-like** | A sweep across your card when it opens. |
 
 - **You can try on everything first**, without a tier. Only you see it, and it looks as it would to others. "Play"
   shows you the sweep.
