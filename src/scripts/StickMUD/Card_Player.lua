@@ -2,7 +2,7 @@ StickMUD.card = StickMUD.card or {}
 
 local card = StickMUD.card
 local bus, layout, panels, parts = StickMUD.bus, StickMUD.layout, StickMUD.panels, StickMUD.parts
-local settings, state, finery = StickMUD.settings, StickMUD.state, StickMUD.finery
+local settings, state, finery, looks = StickMUD.settings, StickMUD.state, StickMUD.finery, StickMUD.looks
 local lower, capital = state.lower, state.capital
 
 local width, inset, bandHeight, side, scrollBar = 366, 18, 52, 30, 12
@@ -59,8 +59,9 @@ local function present(key)
   elseif not (row and told) then
     return row or told
   end
-  return { gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level, race = told.race,
-    guild = told.guild, heart = told.heart, line = told.line, words = told.words, tag = told.tag, flair = told.flair }
+  return { id = told.id, gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level,
+    race = told.race, guild = told.guild, heart = told.heart, line = told.line, words = told.words, tag = told.tag,
+    flair = told.flair }
 end
 
 -- "a, b and c".
@@ -758,6 +759,15 @@ function card.open(name)
     state.player(key)
   end
   self.player = present(key)
+  -- The player can come, or get an id, while the card is open.
+  local function follow()
+    local id = self.player and self.player.id
+    if id ~= self.id then
+      self.id = id
+      looks.show("card", { id }, 60)
+    end
+  end
+  follow()
   draw(self)
   if self.player and card.moves(self.player.flair) then
     finery.sweep(popup, self.player.flair.sweep)
@@ -784,6 +794,7 @@ function card.open(name)
     if self.player and not before then
       self.problem = nil
     end
+    follow()
     self.soon()
   end
   bus.on("players", "card", look)
@@ -810,6 +821,7 @@ function card.open(name)
     if popup.closed then
       parts.still(self.nameLabel)
       StickMUD.timers.stop("card")
+      looks.show("card")
       bus.off("card")
     end
   end)

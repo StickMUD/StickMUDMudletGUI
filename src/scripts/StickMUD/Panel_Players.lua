@@ -1,5 +1,5 @@
 local panels, parts, state, timers = StickMUD.panels, StickMUD.parts, StickMUD.state, StickMUD.timers
-local lower = state.lower
+local looks, lower = StickMUD.looks, state.lower
 
 local inset, gap = 12, 8
 
@@ -112,9 +112,18 @@ end
 function panel:draw()
   self.input.setSize(self.textSize)
   fill(self)
+  local ids = {}
+  for _, player in ipairs(state.players) do
+    ids[#ids + 1] = player.id
+  end
+  looks.show("players", ids)
   panels.tabs("players")
   -- Mudlet does not tell when somebody types into a command line of ours.
   timers.every("panel.players", function() apply(self, self.input.typed()) end)
+end
+
+function panel:away()
+  looks.show("players")
 end
 
 function panel:note()
