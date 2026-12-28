@@ -294,6 +294,7 @@ local function newWorld(options)
     now = 1700000000, borders = { top = 0, right = 0, bottom = 0, left = 0 }, fonts = {}, files = {},
     unreadable = {},
     widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
+    http = {}, answered = {},
     announced = {}, debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, denied = false,
     mapperButton = "default", toolbarMap = false, keyboard = "main", autoClear = options.autoClear == true,
     separator = options.separator or ";;", showSentText = options.showSentText or "script", printed = {},
@@ -328,6 +329,8 @@ function t.mudlet(options)
   local m = {
     sent = world.sent, gmcpSent = world.gmcpSent, opened = world.opened, files = world.files, debug = world.debug,
     calls = world.calls, commands = world.commands, home = world.home, printed = world.printed,
+    -- The requests that went to the web, in order: { method, url, headers, body }.
+    http = world.http,
     -- What a screen reader was told of labels that are live regions, in order.
     announced = world.announced, went = {},
     -- The paths of files that are there, but that the computer opens for nobody.
@@ -496,6 +499,31 @@ function t.mudlet(options)
 
   function m.disconnect()
     world.raise("sysDisconnectionEvent")
+  end
+
+  -- Ends a request of m.http, by its number there. They may end in any order, each once. With both events comes a table
+  -- with the headers and cookies of the answer.
+  local function finish(caller, n, done, words)
+    local one = world.http[n]
+    if not one or world.answered[n] then
+      error("m." .. caller .. ": request " .. tostring(n) .. (one and " is over" or " was never sent"), 3)
+    end
+    world.answered[n] = true
+    local event = (one.method == "PUT" and "sysPutHttp" or "sysGetHttp") .. (done and "Done" or "Error")
+    if done then
+      world.raise(event, one.url, words, { headers = {}, cookies = {} })
+    else
+      world.raise(event, words, one.url, { headers = {}, cookies = {} })
+    end
+  end
+
+  function m.answer(n, body)
+    finish("answer", n, true, body)
+  end
+
+  -- With Mudlet's own words, as "Connection refused".
+  function m.fail(n, message)
+    finish("fail", n, false, message)
   end
 
   -- Opens the map in a window of its own, which keeps createMapper, and so Geyser.Mapper, from working.
