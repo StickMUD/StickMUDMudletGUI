@@ -27,12 +27,18 @@ local function checked(address)
   end
 end
 
+-- Whether that many seconds are over since then. A time in the future shows that the computer's clock was put back.
+local function over(since, seconds)
+  local now = timers.now()
+  return now < since or now - since >= seconds
+end
+
 -- ---- One request at a time --------------------------------------------------------------------------------------
 
 local tick
 
 local function watch()
-  if looks.base and (looks.current or next(looks.shown)) then
+  if looks.base and (looks.current or looks.queue[1] or next(looks.shown)) then
     timers.every("looks", tick)
   else
     timers.stop("looks")
@@ -46,17 +52,23 @@ local function sendNext()
   end
   local one = table.remove(looks.queue, 1)
   looks.number = looks.number + 1
-  one.number, one.sent = looks.number, timers.now()
+  local address = string.format("%s%s#%d", looks.base, one.path, looks.number)
+  -- Refused until Mudlet has taken it, so that an error in a call ends it too.
+  one.address, one.sent, one.refused = address, timers.now(), true
   looks.current = one
-  local address = string.format("%s%s#%d", looks.base, one.path, one.number)
+  watch()
   local headers = { Authorization = one.pass and "Bearer " .. one.pass or nil }
+  local taken, used
   if one.method == "PUT" then
     headers["Content-Type"] = "application/json"
-    one.refused = not putHTTP(one.body, address, headers)
+    taken, used = putHTTP(one.body, address, headers)
   else
-    one.refused = not getHTTP(address, headers)
+    taken, used = getHTTP(address, headers)
   end
-  watch()
+  if taken then
+    -- As Mudlet writes it, and as the event will have it.
+    one.address, one.refused = used, false
+  end
 end
 
 -- how is "done" or "failed". The next request goes out after it, as it may ask for something more urgent.
@@ -87,8 +99,7 @@ function looks.request(method, path, options)
 end
 
 local function isCurrent(address)
-  local number = type(address) == "string" and address:match("#([0-9]+)$")
-  return looks.current ~= nil and tonumber(number) == looks.current.number
+  return looks.current ~= nil and looks.current.address == address
 end
 
 local function answered(_, address, body)
@@ -122,11 +133,11 @@ end
 
 -- The ids on screen whose look is not known or too old, as many as go into one request.
 local function due()
-  local ids, seen, now = {}, {}, timers.now()
+  local ids, seen = {}, {}
   for _, shown in pairs(looks.shown) do
     for _, id in ipairs(shown) do
       local known = looks.known[id]
-      if #ids < idsInRequest and not seen[id] and not (known and now - known.at < freshFor) then
+      if #ids < idsInRequest and not seen[id] and (not known or over(known.at, freshFor)) then
         seen[id] = true
         ids[#ids + 1] = id
       end
@@ -136,7 +147,12 @@ local function due()
 end
 
 local function ask()
-  if not looks.base or looks.asking or timers.now() < looks.again then
+  if not looks.base or looks.asking then
+    return
+  end
+  -- The wait is never longer than it was meant to be, also when the clock was put back.
+  looks.again = math.min(looks.again, timers.now() + (looks.wait or 0))
+  if timers.now() < looks.again then
     return
   end
   local ids = due()
@@ -151,23 +167,24 @@ local function ask()
     looks.again = timers.now() + looks.wait
   end
   looks.request("GET", "/looks?ids=" .. table.concat(ids, ","), { failed = missed, done = function(data)
+    -- It counts as missed until all of it is read.
+    missed()
     local found = data.looks
     if type(found) ~= "table" or found[1] ~= nil then
-      missed()
       return
     end
-    looks.asking, looks.wait = false, nil
     for _, id in ipairs(ids) do
       looks.known[id] = { at = timers.now(), look = read(found[id]) }
     end
     state.redress(ids)
+    looks.wait = nil
     ask()
   end })
 end
 
 function tick()
   local one = looks.current
-  if one and (one.refused or timers.now() - one.sent >= patience) then
+  if one and (one.refused or over(one.sent, patience)) then
     finish("failed", one.refused)
   end
   if looks.base then
@@ -184,7 +201,7 @@ function looks.show(owner, ids, age)
   if age then
     for _, id in ipairs(ids or {}) do
       local known = looks.known[id]
-      if known and timers.now() - known.at >= age then
+      if known and over(known.at, age) then
         known.at = 0
       end
     end
