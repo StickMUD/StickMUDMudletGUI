@@ -7,15 +7,15 @@ local bus = StickMUD.bus
 
 local modules = {
   "Core 1", "Char 1", "Char.Items 1", "Char.Abilities 1", "Char.Cooldowns 1", "Char.Resistances 1",
-  "Char.Defenses 1", "Char.Afflictions 1", "Char.Buffs 1", "Char.Help 1", "Char.Guild.Help 1", "Char.Training 1",
-  "Char.Session 1", "Char.Events 1", "Room 1", "Comm.Channel 1", "Group 1", "Game 1", "Game.Players 1",
-  "Game.Events 1",
+  "Char.Defenses 1", "Char.Afflictions 1", "Char.Buffs 1", "Char.Guild 1", "Char.Help 1", "Char.Guild.Help 1",
+  "Char.Training 1", "Char.Session 1", "Char.Events 1", "Room 1", "Comm.Channel 1", "Group 1", "Game 1",
+  "Game.Players 1", "Game.Events 1",
 }
 
 -- "moment", "player" and "guildPage" report that something happened, so clear() leaves them out.
 local topics = {
   "connected", "vitals", "enemy", "status", "stats", "room", "people", "items", "effects", "resists", "channels",
-  "players", "party", "events", "training", "gains", "help", "flair",
+  "players", "party", "events", "training", "gains", "help", "flair", "guild",
 }
 
 local vitalNumbers = { "hp", "maxhp", "sp", "maxsp", "fp", "maxfp", "nl" }
@@ -218,7 +218,7 @@ function state.clear()
   for key, value in pairs(empty()) do
     state[key] = value
   end
-  state.party, state.flair, state.unlistedSince, state.signedIn = nil, nil, nil, nil
+  state.party, state.flair, state.guild, state.unlistedSince, state.signedIn = nil, nil, nil, nil, nil
   StickMUD.timers.stop("state")
   forgetRequests()
   for _, topic in ipairs(topics) do
@@ -244,6 +244,7 @@ local function belongsTo(name)
   name = lower(name)
   if state.status.name and lower(state.status.name) ~= name then
     publish("flair", nil)
+    publish("guild", nil)
   end
   if state.chatOwner and state.chatOwner ~= name then
     state.chat = noChat()
@@ -359,6 +360,39 @@ on["Char.Status"] = function(body)
     sendGMCP("Comm.Channel.List")
     sendGMCP("Char.Guild.Help.List")
   end
+end
+
+-- What a guild gives its members beside the level, such as a mage's focus. Another guild may get one with any name, so
+-- all that is drawn comes with it. Only one with a scale has a share, from 0 to 1.
+local function power(body)
+  body = list(body)
+  local made = { name = text(body.name), value = text(body.value), note = text(body.note),
+    step = number(body.step), steps = number(body.steps), percent = number(body.percent) }
+  if not (made.name and made.value) then
+    return nil
+  end
+  if made.step and made.steps and made.steps > 0 then
+    made.share = math.max(math.min((made.step + (made.percent or 0) / 100) / made.steps, 1), 0)
+  end
+  return made
+end
+
+-- A character without a guild is told of an empty one.
+on["Char.Guild.Info"] = function(body)
+  body = list(body)
+  local name = text(body.guild)
+  local guild = name and {
+    name = name,
+    level = number(body.level),
+    percent = number(body.percent),
+    rank = text(body.rank),
+    post = text(body.post),
+    powers = {},
+  }
+  for _, one in ipairs(guild and list(body.powers) or {}) do
+    guild.powers[#guild.powers + 1] = power(one)
+  end
+  publish("guild", guild)
 end
 
 local function stats(body, side, prefix)

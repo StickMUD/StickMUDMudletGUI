@@ -21,7 +21,7 @@ there was a Lua error, or when something a script looks for is not there. Only f
 | `chatclick.txt` | real clicks on a name, "reply" and a tab, and typing after each |
 | `room.txt` | the Room panel: a room not known yet, empty, with a shop and a bank, crowded, in the dark, when light returns, blind |
 | `bag.txt` | the Bag panel: before the first list, empty, full, a container open, both questions, 60 things |
-| `character.txt` | the Character panel: nothing known, a mage, a lowered stat, the daily incentive, all of it damaged, long words, large text |
+| `character.txt` | the Character panel: nothing known, a mage, what two guilds say of a member, a lowered stat, the daily incentive, all of it damaged, long words, large text |
 | `effects.txt` | the Effects panel: none, each kind, an ability used again, a long cure, 40 that count down |
 | `effectsrow.txt` | the strip with the effects on a row of their own: a fight, Quiet, 20 effects, and back to one row. Also for 1000x700, day and night |
 | `skills.txt` | the Skills panel: the tree closed and open, gains, three real guild pages, one of them very long, 300 skills |

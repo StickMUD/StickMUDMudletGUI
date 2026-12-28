@@ -709,7 +709,7 @@ t.test("the fixtures hold each message the panels read, and Mudlet takes them al
       m.receive(name, payload)
     end
   end
-  t.eq(#names, 55)
+  t.eq(#names, 56)
   t.eq(gmcp.Char.Vitals, { hp = 60, maxhp = 60, sp = 0, maxsp = 60, fp = 0, maxfp = 60, nl = 1202, enemy = "None", enemyhealth = "0" })
   t.eq(gmcp.Room.Info.exits, { east = 18, south = 20 })
   t.eq({ table.size(gmcp.Char.Status), table.size(gmcp.Char.StatusVars) }, { 63, 63 })

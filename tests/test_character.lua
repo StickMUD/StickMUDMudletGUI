@@ -278,6 +278,87 @@ t.test("a title that the game does not let the player change is not a button", f
   t.eq(m.widget(on("title")).accessibleRole, "button")
 end)
 
+local function guild(m, changes)
+  m.receive("Char.Guild.Info", t.copy(fixtures["Char.Guild.Info"], changes))
+  m.advance(0)
+end
+
+t.test("the guild: its level with a bar, the rank, the post and each power in words", function()
+  local m = window("character")
+  t.ok(not visible(m, on("guild")), "a game that does not tell of it")
+  guild(m)
+  t.eq(said(m, "guild"), "Guild")
+  t.eq({ said(m, "guild_level_label"), said(m, "guild_level_value") }, { "Guild level 22", "41.37%" })
+  local track, fill = m.widget(on("guild_level_track")), m.widget(on("guild_level_fill"))
+  t.ok(math.abs(fill.w - track.w * 0.4137) <= 1)
+  t.eq(m.widget(on("guild_level_value")).tooltip, "41.37% to guild level 23")
+  t.eq({ said(m, "rank_word"), said(m, "rank_value") }, { "Rank", "Shaper of Thought" })
+  t.eq({ said(m, "post_word"), said(m, "post_value") }, { "Post", "Council member" })
+  t.eq({ said(m, "power_bar_1_label"), said(m, "power_bar_1_value") }, { "Resonance", "clear" })
+  track, fill = m.widget(on("power_bar_1_track")), m.widget(on("power_bar_1_fill"))
+  t.ok(math.abs(fill.w - track.w * 0.623) <= 1, "six steps of ten, and 23% of the next")
+  t.eq(m.widget(on("power_bar_1_value")).tooltip, "Resonance: clear, step 6 of 10, 23% to the next")
+  apart(m, { on("con_number"), on("guild"), on("guild_level_label"), on("rank"), on("post"), on("power_bar_1_label"),
+    on("title") })
+  sent(m)
+  m.click(on("guild"))
+  t.eq(sent(m), { "\\score guild" })
+end)
+
+t.test("no post is no row, and a power without a scale is a row without a bar", function()
+  local m = window("character")
+  guild(m, { guild = "thief", rank = "Cutpurse", post = "", powers = {
+    { id = "taxes", name = "Taxes", value = "120 gold" },
+    { id = "faith", name = "Faith", value = "moderate", step = 5, steps = 10, note = "Caine" } } })
+  t.eq(said(m, "rank_value"), "Cutpurse")
+  t.ok(not visible(m, on("post")))
+  t.eq({ said(m, "power_1_word"), said(m, "power_1_value") }, { "Taxes", "120 gold" })
+  t.ok(not visible(m, on("power_bar_1")))
+  t.eq({ said(m, "power_bar_2_label"), said(m, "power_bar_2_value") }, { "Faith (Caine)", "moderate" })
+  t.eq(m.widget(on("power_bar_2_value")).tooltip, "Faith (Caine): moderate, step 5 of 10")
+  guild(m, { guild = "fighter", rank = "Swordsman", post = "", powers = {} })
+  t.eq(said(m, "rank_value"), "Swordsman")
+  for _, part in ipairs({ "power_1", "power_1_word", "power_bar_1", "power_bar_2" }) do
+    t.ok(not visible(m, on(part)), part)
+  end
+end)
+
+t.test("who leaves the guild has no section, and another character has none of the last one's", function()
+  local m = window("character")
+  guild(m)
+  guild(m, { guild = "", level = 0, percent = 0, rank = "", post = "", powers = {} })
+  for _, part in ipairs({ "guild", "guild_level", "rank", "post", "power_bar_1" }) do
+    t.ok(not visible(m, on(part)), part)
+  end
+  guild(m)
+  t.ok(visible(m, on("guild")))
+  m.receive("Char.Status", status{ name = "Tam", fullname = "Tam", class = "Adventurer" })
+  m.advance(0)
+  t.ok(not visible(m, on("guild")))
+end)
+
+t.test("a guild the package has never heard of, with long and strange words, stays in the panel", function()
+  for _, pixels in ipairs({ 14, 20 }) do
+    local m = window("character", nil, { width = 1100, height = 900 })
+    size("character", pixels)
+    guild(m, { guild = "ranger", rank = "Keeper of the <b>Seven</b> Forgotten Paths & Fords of the North", powers = {
+      { id = "w", name = "The favor of every wolf in the wood", value = "<i>many</i>" },
+      { id = "x", name = "The favor of every bear in the wood", value = "extremely weak", step = 12, steps = 10 },
+      { id = "y", name = "Broken" }, "nothing", { id = "z", name = "Tracks", value = "9", steps = 0, step = 0 } } })
+    t.eq(said(m, "rank_value"), "Keeper of the <b>Seven</b> Forgotten Paths & Fords of the North")
+    t.eq(said(m, "power_1_value"), "<i>many</i>")
+    t.eq(said(m, "power_bar_2_value"), "extremely weak")
+    t.eq({ said(m, "power_3_word"), said(m, "power_3_value") }, { "Tracks", "9" })
+    local box = m.widget("sm_panel_character_page")
+    for _, widget in ipairs(m.widgets()) do
+      if widget.visible and widget.name:find("^" .. on("")) then
+        t.ok(widget.x >= box.x and widget.x + widget.w <= box.x + box.w - 12, widget.name .. " fits beside the scroll bar")
+      end
+    end
+    apart(m, { on("rank"), on("power_1"), on("power_bar_2_label"), on("power_3"), on("title") })
+  end
+end)
+
 t.test("conditions are an icon and a word each, and there is no heading without one", function()
   local m = window("character")
   t.ok(not visible(m, on("conditions")))
