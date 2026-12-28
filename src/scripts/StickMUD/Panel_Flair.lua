@@ -500,7 +500,7 @@ local function judged()
     open = open and (picked ~= nil or isSeen(section.part))
   end
   if problem then
-    return {}, problem
+    return {}, isSaving() and "Saving. " .. problem or problem
   elseif above[1] then
     return made[1] and { "wear", "patreon_too" } or { "patreon" },
       comesWith(locked) .. " " .. aboutRest(made, waiting, above, lapsed),

@@ -65,12 +65,20 @@ local function watch()
   end
 end
 
+local mayGo
+
 -- Mudlet's events name a request only by its address. What follows the # is not sent, and comes back with the event.
 local function sendNext()
-  if looks.current or not looks.queue[1] then
+  if looks.current then
     return
   end
-  local one = table.remove(looks.queue, 1)
+  local one
+  repeat
+    one = table.remove(looks.queue, 1)
+    if not one then
+      return
+    end
+  until not one.job or mayGo(one.job)
   looks.number = looks.number + 1
   local address = string.format("%s%s#%d", looks.base, one.path, looks.number)
   -- Refused until Mudlet has taken it, so that an error in a call ends it too.
@@ -104,7 +112,8 @@ end
 
 -- method is "GET" or "PUT", and path begins with a slash. options: pass, body (a text), done(data) with the object that
 -- came, and failed(inTime), with false when none came in time. One of the two is called, once and never at once, unless
--- leave() comes first. While the service is off it does nothing.
+-- leave() comes first. While the service is off it does nothing. With a job, one of the player's own look, neither is
+-- called once that job is over.
 function looks.request(method, path, options)
   if not looks.base then
     return
@@ -114,7 +123,7 @@ function looks.request(method, path, options)
     at = at + 1
   end
   table.insert(queue, at, { method = method, path = path, pass = options.pass, body = options.body,
-    done = options.done, failed = options.failed })
+    done = options.done, failed = options.failed, job = options.job })
   sendNext()
 end
 
@@ -324,22 +333,43 @@ end
 local needPass
 
 local function try(job)
-  job.waits, job.tries = false, job.tries + 1
+  job.waits = false
   local function missed(inTime)
-    if looks.job == job then
-      job.late, looks.pass = job.late or not inTime, nil
-      if job.tries < 2 then
-        needPass(job)
-      else
-        giveUp(job)
-      end
+    job.late, looks.pass = job.late or not inTime, nil
+    if job.tries < 2 then
+      needPass(job)
+    else
+      giveUp(job)
     end
   end
-  looks.request(job.method, "/look", { pass = looks.pass, body = job.body, failed = missed, done = function(data)
-    if looks.job == job and job.take(data) == false then
-      missed(true)
-    end
-  end })
+  looks.request(job.method, "/look", { pass = looks.pass, body = job.body, job = job, failed = missed,
+    done = function(data)
+      if job.take(data) == false then
+        missed(true)
+      end
+    end })
+end
+
+-- Whether a request of this job can go out now that it is its turn, which may have taken a while.
+function mayGo(job)
+  if looks.job ~= job then
+    return false
+  elseif over(looks.passAt, looks.passFor) then
+    needPass(job)
+    return false
+  end
+  job.tries = job.tries + 1
+  return true
+end
+
+-- Nobody waits for a request on its way whose job is over, so it no longer holds up the next one.
+local function letGo()
+  local one = looks.current
+  if one and one.job and one.job ~= looks.job then
+    looks.current = nil
+    sendNext()
+    watch()
+  end
 end
 
 local function askPass()
@@ -348,7 +378,11 @@ local function askPass()
     return
   elseif job.asked then
     if over(job.asked, passPatience) then
-      giveUp(job)
+      if job.inherited then
+        needPass(job)
+      else
+        giveUp(job)
+      end
     end
   elseif not looks.passAsked or over(looks.passAsked, passAgain) then
     looks.passAsked, job.asked = timers.now(), timers.now()
@@ -361,7 +395,7 @@ function needPass(job)
     try(job)
     return
   end
-  looks.pass, job.waits, job.asked = nil, true, nil
+  looks.pass, job.waits, job.asked, job.inherited = nil, true, nil, false
   askPass()
   watch()
 end
@@ -379,19 +413,22 @@ function looks.takePass(sent)
     return
   end
   local seconds = type(sent.expires_in) == "number" and sent.expires_in or 0
-  looks.pass, looks.passAt, looks.passFor = pass, timers.now(), math.max(seconds - passMargin, 0)
+  -- Whatever the game says of it, it is good for a request that goes out at once.
+  looks.pass, looks.passAt, looks.passFor = pass, timers.now(), math.max(seconds - passMargin, 1)
   try(job)
 end
 
--- A look that is being read again gives way to a save. A pass that was asked for is good for either.
+-- A look that is being read again gives way to a save. A pass that was asked for is good for either, but if it doesn't
+-- come the save asks for one itself.
 local function begin(job)
   local before = looks.job
   job.tries, looks.job = 0, job
   if before and before.waits and before.asked then
-    job.waits, job.asked = true, before.asked
+    job.waits, job.asked, job.inherited = true, before.asked, true
   else
     needPass(job)
   end
+  letGo()
 end
 
 -- What GET /look sent and PUT /look gives back, or nil when it is no look.
@@ -512,6 +549,7 @@ end
 function looks.forget()
   looks.job, looks.pass, looks.passAt, looks.passFor, looks.mine = nil, nil, nil, nil, nil
   looks.readAt, looks.savedAt, state.flair, state.saving = nil, nil, nil, nil
+  letGo()
 end
 
 function tick()
