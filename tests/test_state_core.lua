@@ -3,7 +3,7 @@ local fixtures = require("fixtures")
 
 local declaration = 'Core.Supports.Add ["Core 1","Char 1","Char.Items 1","Char.Abilities 1",'
   .. '"Char.Cooldowns 1","Char.Resistances 1","Char.Defenses 1","Char.Afflictions 1","Char.Buffs 1",'
-  .. '"Char.Help 1","Char.Guild.Help 1","Char.Training 1","Char.Session 1","Char.Events 1","Room 1",'
+  .. '"Char.Guild 1","Char.Help 1","Char.Guild.Help 1","Char.Training 1","Char.Session 1","Char.Events 1","Room 1",'
   .. '"Comm.Channel 1","Group 1","Game 1","Game.Players 1","Game.Events 1","Char.Look 1"]'
 
 local function begin(options)
@@ -269,6 +269,28 @@ t.test("class is the guild, and Adventurer is none", function()
   t.eq(state.status.guild, "thief")
   m.receive("Char.Status", status{ class = "Adventurer" })
   t.eq(state.status.guild, nil)
+end)
+
+t.test("the guild is what the game last said of it, and none when it is empty, wrong or gone", function()
+  local m, state = begin()
+  m.connect()
+  t.eq(state.guild, nil)
+  local heard = 0
+  StickMUD.bus.on("guild", "test", function() heard = heard + 1 end)
+  m.receive("Char.Guild.Info", fixtures["Char.Guild.Info"])
+  t.eq(state.guild, { name = "psionicist", level = 22, percent = 41.37, rank = "Shaper of Thought",
+    post = "Council member", powers = {
+      { name = "Resonance", value = "clear", step = 6, steps = 10, percent = 23, share = 0.623 } } })
+  t.eq(heard, 1)
+  m.receive("Char.Guild.Info", { guild = "", level = 0, percent = 0, rank = "", post = "", powers = {} })
+  t.eq(state.guild, nil)
+  m.receive("Char.Guild.Info", { guild = "fighter", level = "3", powers = "none" })
+  t.eq(state.guild, { name = "fighter", level = 3, powers = {} })
+  m.receive("Char.Guild.Info", "nothing")
+  t.eq(state.guild, nil)
+  m.receive("Char.Guild.Info", fixtures["Char.Guild.Info"])
+  m.disconnect()
+  t.eq(state.guild, nil)
 end)
 
 t.test("Char.Name alone names the character", function()

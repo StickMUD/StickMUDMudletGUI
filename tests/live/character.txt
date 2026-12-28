@@ -1,4 +1,4 @@
-# Character: nothing known, a mage, a lowered stat, conditions, the incentive, everything damaged, long words, large text, a new hobbit, all the experience for a level that the vitals do not know of yet. For 1440x900 and 1000x700.
+# Character: nothing known, a mage, two guilds, a lowered stat, conditions, the incentive, everything damaged, long words, large text, a new hobbit, all the experience for a level that the vitals do not know of yet. For 1440x900 and 1000x700.
 text The obvious exits are north, east, south, west.
 do StickMUD.layout.setMode("full")
 do if not StickMUD.panels.isVisible("character") then StickMUD.panels.open("character") end
@@ -13,6 +13,14 @@ gmcp Char.MaxStats {"maxcon": 18, "maxint": 21, "maxdex": 15, "maxstr": 12}
 gmcp Game.Players.Info {"name": "rowena", "race": "elf", "guild": "mage", "level": 88, "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "alignment": "Good", "age": "41d", "clan": "ember", "clan_name": "The Ember Court", "clan_leader": 1, "kingdom": "Tristeza", "noble_title": "Baroness"}
 wait 1
 shot mage
+lua labels.lua
+gmcp Char.Guild.Info {"guild": "mage", "level": 22, "percent": 41.37, "rank": "Weaver", "post": "Council member", "powers": [{"id": "focus", "name": "Focus", "value": "decent", "step": 5, "steps": 10}]}
+wait 1
+shot guild
+lua labels.lua
+gmcp Char.Guild.Info {"guild": "thief", "level": 9, "percent": 0, "rank": "Cutpurse", "post": "", "powers": [{"id": "taxes", "name": "Taxes", "value": "120 gold"}, {"id": "faith", "name": "Faith", "value": "extremely strong", "step": 9, "steps": 10, "note": "Ellayrin"}]}
+wait 1
+shot thief
 lua labels.lua
 gmcp Char.Stats {"con": 14, "int": 23, "dex": 15, "str": 12}
 gmcp Char.Status {"name": "Rowena", "fullname": "Rowena", "race": "elf", "gender": "female", "level": 88, "class": "mage", "title": "the Weaver of Storms", "align": "Good", "xp": 6199852045, "nl": 205000000, "qp": 412, "gold": 1204, "bank": 35000, "session_rooms": 124, "session_login": "Thu Dec 24 10:00:00 2026", "amulet": "No", "armour": "Yes", "belt": "Yes", "boots": "Damaged", "bracers": "Yes", "cloak": "Yes", "girdle": "Yes", "gloves": "Yes", "helmet": "Yes", "leggings": "Yes", "mask": "No", "necklace": "Yes", "ring": "Yes", "ring2": "No", "shield": "Yes", "shoulders": "Yes", "dead": "No", "brave": "No", "drunk": "No", "hunger": "Yes", "thirst": "No", "disguise": "No", "sit": "No", "rest": "No", "frog": "No", "invis": "No", "hallucinating": "No", "poisoned": "Yes", "confused": "No", "draincon": "Yes", "drainint": "No", "draindex": "No", "drainstr": "No", "incentive_eligible": "Yes", "incentive_active": "Yes", "incentive_time_remaining": 51000, "incentive_base_progress": 100, "incentive_base_complete": "Yes", "incentive_m1_progress": 40, "incentive_m1_complete": "No", "incentive_m2_progress": 13, "incentive_m2_complete": "No", "incentive_m3_progress": 6, "incentive_m3_complete": "No", "incentive_next_milestone": 1, "incentive_all_complete": "No"}

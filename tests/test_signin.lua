@@ -168,7 +168,7 @@ t.test("signed in, every button still sends its command", function()
     "\\media mute fishing", "\\media mute status", "\\media mute ui", "\\media mute world", "\\media off", "\\media on",
     "\\media unmute combat", "\\media unmute comm", "\\media unmute event", "\\media unmute fishing",
     "\\media unmute status", "\\media unmute ui", "\\media unmute world", "\\party help", "\\party invite orin",
-    "\\quests", "\\session status", "\\south", "\\where orin",
+    "\\quests", "\\score guild", "\\session status", "\\south", "\\where orin",
   })
   t.eq(all.line, { ["newbie " .. typed] = true, ["channel newbie reply Orin " .. typed] = true,
     ["title " .. typed] = true })

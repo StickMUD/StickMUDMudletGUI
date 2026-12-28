@@ -14,7 +14,8 @@ local slots = {
   { "belt", "Belt" }, { "girdle", "Girdle" }, { "leggings", "Leggings" }, { "boots", "Boots" },
 }
 -- What stands at the left of the rows that have a value there.
-local rowWords = { "Title", "Alignment", "Clan", "Kingdom", "Quest points", "Time left", "Rooms walked", "Signed in" }
+local rowWords = { "Title", "Alignment", "Clan", "Kingdom", "Quest points", "Time left", "Rooms walked", "Signed in",
+  "Rank", "Post" }
 local wornWords = { Yes = "worn", No = "none", Damaged = "damaged" }
 
 -- "title" with a text after it is for lords of the sixth rank, and level 30 is the first.
@@ -23,7 +24,7 @@ local titleLevel, highest = 35, 300
 local askEvery = 300
 
 local panel = { id = "character", title = "Character", icon = "character",
-  topics = { "status", "stats", "vitals", "player" } }
+  topics = { "status", "stats", "vitals", "player", "guild" } }
 
 local function command(words)
   return function(which)
@@ -107,7 +108,8 @@ local function row(self, id, word, value, y, tip, onClick, timed)
   local one = math.floor(size * 2)
   local high = math.max(one, math.floor(lines * size * 1.45) + 8)
   local base = label(self, id, onClick and "row_link" or "row", inset, y, self.inner, high, "", size)
-  local name = label(self, id .. "_word", "dim", inset, y, value == "" and self.inner or wide, one, word, size)
+  local name = label(self, id .. "_word", "dim", inset, y, value == "" and self.inner or wide, one,
+    parts.escape(word), size)
   local text = label(self, id .. "_value", "text", inset + wide, y, self.inner - wide, high, html, size)
   if not base.ready then
     base.ready = true
@@ -197,6 +199,52 @@ local function drawStats(self, y)
     end
   end
   return y + math.ceil(#cells / columns) * (high + 8) + 4
+end
+
+local function bar(self, id, word, value, part, y, tip)
+  local gauge = take(self, id, function()
+    return parts.gauge(self.page, { 0, 0, 10, 40 }, { id = id, token = "or_fill", size = self.textSize, wordy = true })
+  end)
+  local high = math.floor(self.textSize * 1.5) + 11
+  parts.place(gauge, inset, y, self.inner, high)
+  gauge.set(part, part and 1, value, word)
+  gauge.tip(tip)
+  return y + high + 6
+end
+
+local function powerName(power)
+  return power.note and power.name .. " (" .. power.note .. ")" or power.name
+end
+
+-- The guild's level, and what the guild itself gives. A game that does not tell of it shows no section.
+local function drawGuild(self, guild, y)
+  if not guild then
+    return y
+  end
+  y = heading(self, "guild", "Guild", y, "score guild", "See more about it") + 2
+  if guild.level then
+    local percent = guild.percent and string.format("%.2f%%", guild.percent)
+    y = bar(self, "guild_level", "Guild level " .. guild.level, percent or "", percent and guild.percent / 100, y,
+      percent and percent .. " to guild level " .. guild.level + 1)
+  end
+  if guild.rank then
+    y = row(self, "rank", "Rank", guild.rank, y)
+  end
+  if guild.post then
+    y = row(self, "post", "Post", guild.post, y)
+  end
+  for i, power in ipairs(guild.powers) do
+    local name = powerName(power)
+    if power.share then
+      local tip = string.format("%s: %s, step %d of %d", name, power.value, power.step, power.steps)
+        .. (power.percent and string.format(", %d%% to the next", power.percent) or "")
+      -- The line under a row needs some air before the words of a bar.
+      y = bar(self, "power_bar_" .. i, name, power.value, power.share, y + 6, tip)
+    else
+      y = row(self, "power_" .. i, parts.shorten(name, self.wordWidth - 16, self.textSize), power.value, y)
+    end
+  end
+  return y
 end
 
 local function standing(details)
@@ -290,14 +338,8 @@ local function drawEquipment(self, status, y)
 end
 
 local function step(self, id, word, what, y)
-  local gauge = take(self, id, function()
-    return parts.gauge(self.page, { 0, 0, 10, 40 }, { id = id, token = "or_fill", size = self.textSize, wordy = true })
-  end)
-  local high = math.floor(self.textSize * 1.5) + 11
-  parts.place(gauge, inset, y, self.inner, high)
   local part = what.complete and 100 or what.progress or 0
-  gauge.set(part, 100, what.complete and "done" or string.format("%d%%", part), word)
-  return y + high + 6
+  return bar(self, id, word, what.complete and "done" or string.format("%d%%", part), part / 100, y)
 end
 
 local function timeLeft()
@@ -385,6 +427,13 @@ function panel:draw(topic, who)
   for _, word in ipairs(rowWords) do
     self.wordWidth = math.max(self.wordWidth, parts.width(word, self.textSize) + 16)
   end
+  -- The name of a guild's power comes from the game, so it never takes more than its half.
+  for _, power in ipairs(state.guild and state.guild.powers or {}) do
+    if not power.share then
+      local wide = parts.width(parts.escape(powerName(power)), self.textSize) + 16
+      self.wordWidth = math.max(self.wordWidth, math.min(wide, math.floor(self.inner / 2)))
+    end
+  end
   local y = 14
   if status.name then
     askDetails(self, status.name)
@@ -395,6 +444,7 @@ function panel:draw(topic, who)
       y = y + high + 14
     end
     y = drawStats(self, y)
+    y = drawGuild(self, state.guild, y)
     y = drawFacts(self, status, y)
     y = drawConditions(self, status, y)
     y = drawEquipment(self, status, y)

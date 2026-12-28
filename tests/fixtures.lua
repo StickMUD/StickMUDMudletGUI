@@ -11,6 +11,11 @@ fixtures["Char.Vitals"] = {
 
 fixtures["Char.Stats"] = { dex = 1, str = 1, con = 1, int = 1 }
 
+fixtures["Char.Guild.Info"] = {
+  guild = "psionicist", level = 22, percent = 41.37, rank = "Shaper of Thought", post = "Council member",
+  powers = { { id = "resonance", name = "Resonance", value = "clear", step = 6, steps = 10, percent = 23 } },
+}
+
 fixtures["Char.MaxStats"] = { maxstr = 1, maxcon = 1, maxdex = 1, maxint = 1 }
 
 -- The page shows 8 of the 63 fields. The rest are a new character's.
