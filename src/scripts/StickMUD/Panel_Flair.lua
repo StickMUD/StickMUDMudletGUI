@@ -379,9 +379,10 @@ end
 
 -- ---- What stays in sight ----------------------------------------------------------------------------------------
 
+local allWith = "With %s you get the %s."
+
 -- Which part comes with which tier. Of more than two tiers only the highest is named, as it includes the others.
--- highName is said in place of its name, to measure the sentence.
-local function comesWith(above, highName)
+local function comesWith(above)
   local tiers, names, all = {}, {}, {}
   for i, one in ipairs(above) do
     local called, tier = unpack(one)
@@ -394,7 +395,7 @@ local function comesWith(above, highName)
   table.sort(tiers)
   local low, high = tiers[1], tiers[#tiers]
   if #tiers > 2 then
-    return string.format("With %s you get the %s.", highName or support.list()[high].name, card.together(all))
+    return allWith:format(support.list()[high].name, card.together(all))
   end
   return string.format("%s %s with %s%s.", capital(card.together(names[low])),
     names[low][2] and "come" or "comes", support.list()[low].name,
@@ -547,18 +548,15 @@ end
 -- How high the end is at most, and when that is too much of the panel, the text size of a short end: one that has only
 -- the buttons, side by side, and is always as high. Its sentence is then at the top of the choices.
 local function plannedEnd(self)
-  local size, all = self.textSize, {}
-  for i, section in ipairs(sections) do
+  local size, all, tiers = self.textSize, {}, support.list()
+  for _, section in ipairs(sections) do
     -- Each card color is free.
     if section.part ~= "card" then
-      all[#all + 1] = { section.called, i }
+      all[#all + 1] = section.called:gsub("^the ", "")
     end
   end
-  local longest = ""
-  for _, tier in ipairs(support.list()) do
-    longest = #tier.name > #longest and tier.name or longest
-  end
-  local _, _, high = layEnd(self, bothButtons, comesWith(all, longest) .. " " .. othersGo)
+  local says = allWith:format(tiers[#tiers].name, card.together(all))
+  local _, _, high = layEnd(self, bothButtons, says .. " " .. othersGo)
   -- Up to the usual text size the sentence may take more, as the choices still have enough beside it.
   if high <= self.h * (size <= 14 and 0.4 or 0.25) then
     return high

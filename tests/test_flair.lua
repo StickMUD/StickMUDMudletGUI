@@ -814,6 +814,12 @@ t.test("with large text the end keeps only its buttons, and the sentence is at t
     ["1000 24"] = true, ["800 24"] = true }, "in a wide panel")
 end)
 
+t.test("a sentence that just fits stays at the end, as it is measured with the last tier's name", function()
+  window(flair(), { width = 1440, height = 1080 }, 22)
+  local plan = StickMUD.panels.defs.flair.plan
+  t.eq({ plan.short, plan.endHigh }, { nil, 242 })
+end)
+
 t.test("the buttons of a short end say what they are for", function()
   local m = window(nil, { width = 800, height = 600 }, 24)
   local function button(id)
