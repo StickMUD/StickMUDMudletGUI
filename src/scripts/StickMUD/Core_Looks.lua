@@ -16,6 +16,17 @@ local bus, state, timers = StickMUD.bus, StickMUD.state, StickMUD.timers
 
 -- In seconds, but for the first.
 local idsInRequest, patience, freshFor, firstWait, longestWait = 100, 20, 120, 60, 600
+-- For how long the player's own look is new enough, and for how long after a save an answer about it can be older.
+local ownFreshFor, oldAnswers = 60, 70
+-- The game answers one message a second at most. For us a pass ends a little earlier, as its way takes a while.
+local passPatience, passAgain, passMargin = 10, 2, 15
+
+local cantLoad = "Your flair can't be loaded right now."
+local isSaved = "Saved. Others can see your old look for up to a minute."
+local notSaved = "Nothing was saved. Try again in a moment."
+local maybeSaved = "There was no answer, so this may not be saved. Try again in a moment."
+-- What a save can end with, but for what the game or the service says itself.
+looks.sentences = { isSaved, notSaved, maybeSaved }
 
 local function list(v)
   return type(v) == "table" and v or {}
@@ -47,7 +58,7 @@ local tick
 
 local function watch()
   if looks.base and (looks.current or looks.queue[1] or next(looks.shown)
-    or next(looks.needed) and not looks.sheet) then
+    or next(looks.needed) and not looks.sheet or looks.job and looks.job.waits) then
     timers.every("looks", tick)
   else
     timers.stop("looks")
@@ -140,6 +151,10 @@ local function read(sent)
     flair = state.lookOf(sent.flair) }
 end
 
+local function ownId()
+  return state.look and state.look.id
+end
+
 -- The ids on screen whose look is not known or too old, as many as go into one request.
 local function due()
   local ids, seen = {}, {}
@@ -183,7 +198,9 @@ local function ask()
       return
     end
     for _, id in ipairs(ids) do
-      looks.known[id] = { at = timers.now(), look = read(found[id]) }
+      local known = looks.known[id]
+      local older = known and id == ownId() and looks.savedAt and not over(looks.savedAt, oldAnswers)
+      looks.known[id] = { at = timers.now(), look = older and known.look or read(found[id]) }
     end
     state.redress(ids)
     looks.wait = nil
@@ -248,6 +265,8 @@ local function readTiers(data)
   return made
 end
 
+local showOwn
+
 local function askTiers()
   if not looks.base or looks.sheet or looks.tierAsking or not next(looks.needed) then
     return
@@ -267,6 +286,7 @@ local function askTiers()
     failed = function()
       missed()
       bus.emit("tiers")
+      showOwn()
     end,
     done = function(data)
       missed()
@@ -275,8 +295,223 @@ local function askTiers()
         looks.tierFailed, looks.tierWait = false, nil
       end
       bus.emit("tiers")
+      showOwn()
     end,
   })
+end
+
+-- ---- The player's own look --------------------------------------------------------------------------------------
+
+-- looks.job is what is on its way: { method, body, take(data), fail(said), lateSays }. take returns false for an answer
+-- that makes no sense, and lateSays is what to say when a try had no answer in time. A job has two tries, the second
+-- with a new pass, as Mudlet does not say for certain what an error was. Only the job that is there hears of answers.
+
+-- state.saving tells the panel, by the topic "flair": nil, { doing = "loading" or "saving" }, or { said, failed }.
+local function tell(saving)
+  state.saving = saving
+  bus.emit("flair")
+end
+
+local function busy()
+  return state.saving ~= nil and state.saving.doing ~= nil
+end
+
+local function giveUp(job, said)
+  looks.job = nil
+  job.fail(job.late and job.lateSays or said)
+end
+
+local needPass
+
+local function try(job)
+  job.waits, job.tries = false, job.tries + 1
+  local function missed(inTime)
+    if looks.job == job then
+      job.late, looks.pass = job.late or not inTime, nil
+      if job.tries < 2 then
+        needPass(job)
+      else
+        giveUp(job)
+      end
+    end
+  end
+  looks.request(job.method, "/look", { pass = looks.pass, body = job.body, failed = missed, done = function(data)
+    if looks.job == job and job.take(data) == false then
+      missed(true)
+    end
+  end })
+end
+
+local function askPass()
+  local job = looks.job
+  if not (job and job.waits) then
+    return
+  elseif job.asked then
+    if over(job.asked, passPatience) then
+      giveUp(job)
+    end
+  elseif not looks.passAsked or over(looks.passAsked, passAgain) then
+    looks.passAsked, job.asked = timers.now(), timers.now()
+    sendGMCP("Char.Look.Edit")
+  end
+end
+
+function needPass(job)
+  if looks.pass and not over(looks.passAt, looks.passFor) then
+    try(job)
+    return
+  end
+  looks.pass, job.waits, job.asked = nil, true, nil
+  askPass()
+  watch()
+end
+
+-- What Char.Look.Pass brought. One that nobody waits for is not ours.
+function looks.takePass(sent)
+  local job = looks.job
+  if not (job and job.waits and job.asked) then
+    return
+  end
+  sent = list(sent)
+  local pass = sent.token
+  if type(pass) ~= "string" or not pass:find("^[!-~]+$") then
+    giveUp(job, state.sentenceOf(sent.error))
+    return
+  end
+  local seconds = type(sent.expires_in) == "number" and sent.expires_in or 0
+  looks.pass, looks.passAt, looks.passFor = pass, timers.now(), math.max(seconds - passMargin, 0)
+  try(job)
+end
+
+-- A look that is being read again gives way to a save. A pass that was asked for is good for either.
+local function begin(job)
+  local before = looks.job
+  job.tries, looks.job = 0, job
+  if before and before.waits and before.asked then
+    job.waits, job.asked = true, before.asked
+  else
+    needPass(job)
+  end
+end
+
+-- What GET /look sent and PUT /look gives back, or nil when it is no look.
+local function readOwn(data)
+  if data.choices == nil or data.shown == nil then
+    return nil
+  end
+  return { tier = data.tier, shown = data.shown == true, blocked = data.words_blocked == true,
+    words = state.wordsOf(data.words), choices = state.lookOf(data.choices) }
+end
+
+-- Takes it over as what "Your flair" goes by.
+local function publish(mine)
+  local sheet = looks.sheet
+  state.flair = {
+    tier = sheet.places[mine.tier] or 0, shown = mine.shown, blocked = mine.blocked, words = mine.words,
+    choices = mine.choices, parts = sheet.parts, tiers = sheet.list, service = true,
+    -- Nobody has a mark that the service doesn't name.
+    marks = { heart = sheet.marks.heart or math.huge, line = sheet.marks.line or math.huge },
+  }
+end
+
+-- Shows the look that was read once the tiers are there too, as it says nothing without them.
+function showOwn()
+  if not looks.mine then
+    return
+  elseif looks.sheet then
+    local known = state.flair ~= nil
+    publish(looks.mine)
+    looks.mine = nil
+    -- What a save has said stays, but not what was said of the loading.
+    tell(known and state.saving or nil)
+  elseif not looks.tierAsking and busy() then
+    tell({ said = cantLoad, failed = true })
+  end
+end
+
+-- Reads the player's own look for "Your flair", unless it has a new one. One that is known stays until the answer.
+function looks.edit()
+  if not looks.base or looks.job or busy() or state.flair and looks.readAt and not over(looks.readAt, ownFreshFor) then
+    return
+  end
+  -- The tiers too are asked for at once, whatever they wait for.
+  looks.tierAgain = 0
+  looks.needTiers("flair")
+  if not state.flair then
+    tell({ doing = "loading" })
+  elseif state.saving and not state.saving.failed then
+    tell(nil)
+  end
+  begin({ method = "GET", take = function(data)
+    local mine = readOwn(data)
+    if not mine then
+      return false
+    end
+    looks.job, looks.mine, looks.readAt = nil, mine, timers.now()
+    showOwn()
+  end, fail = function(said)
+    if not state.flair then
+      tell({ said = said or cantLoad, failed = true })
+    end
+  end })
+end
+
+-- What others see of the player from now on, as the service judges it: the words, what is free, and with the switch on
+-- all that the tier covers.
+local function dressOwn()
+  local id, flair = ownId(), state.flair
+  if not id then
+    return
+  end
+  local tier, seen = flair.shown and flair.tier or 0, {}
+  for part, value in pairs(flair.choices) do
+    seen[part] = (flair.parts[part][value] or math.huge) <= tier and value or nil
+  end
+  looks.known[id] = { at = timers.now(), look = { heart = tier >= flair.marks.heart, line = tier >= flair.marks.line,
+    words = flair.words, flair = state.lookOf(seen) } }
+  state.redress({ id })
+end
+
+-- change has any of choices = { part = value }, words and shown. Returns false when it can't go now, as one save is on
+-- its way at a time.
+function looks.save(change)
+  local body = { words = change.words, shown = change.shown, choices = next(change.choices or {}) and change.choices }
+  if not looks.base or not state.flair or busy() or next(body) == nil then
+    return false
+  end
+  local function failed(said)
+    -- What is known of the look may be wrong, so the next opening reads it.
+    looks.job, looks.readAt = nil, nil
+    tell({ said = said or notSaved, failed = true })
+  end
+  tell({ doing = "saving" })
+  begin({ method = "PUT", body = yajl.to_string(body), lateSays = maybeSaved, fail = failed, take = function(data)
+    local refused, mine = data.refused, readOwn(data)
+    if refused ~= nil and refused ~= yajl.null then
+      failed(state.sentenceOf(refused))
+      return
+    elseif not mine then
+      return false
+    end
+    looks.job, looks.readAt, looks.savedAt = nil, timers.now(), timers.now()
+    publish(mine)
+    dressOwn()
+    tell({ said = isSaved, failed = false })
+  end })
+  return true
+end
+
+-- The player has seen what state.saving said, and goes on.
+function looks.heard()
+  if state.saving and state.saving.said then
+    state.saving = nil
+  end
+end
+
+-- Keeps nothing of the player's own: neither the look nor the pass, nor what waits for them.
+function looks.forget()
+  looks.job, looks.pass, looks.passAt, looks.passFor, looks.mine = nil, nil, nil, nil, nil
+  looks.readAt, looks.savedAt, state.flair, state.saving = nil, nil, nil, nil
 end
 
 function tick()
@@ -288,6 +523,7 @@ function tick()
     sendNext()
     ask()
     askTiers()
+    askPass()
   end
   watch()
 end
@@ -339,7 +575,7 @@ function looks.active()
   return looks.base ~= nil
 end
 
--- Nobody hears of the requests that this ends.
+-- Nobody hears of the requests that this ends. The state tells of the flair that goes with them.
 function looks.leave()
   local on = looks.base ~= nil
   looks.base, looks.current, looks.wait = nil, nil, nil
@@ -347,6 +583,7 @@ function looks.leave()
   looks.sheet, looks.tierAsking, looks.tierWait, looks.tierAgain, looks.tierFailed = nil, false, nil, 0, false
   timers.stop("looks")
   if on then
+    looks.forget()
     bus.emit("tiers")
   end
 end

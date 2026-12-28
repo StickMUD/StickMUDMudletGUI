@@ -26,14 +26,15 @@ function tiles.title(self, sheet, page, id, title, note, tier, x, y, wide, other
   local titleWide = parts.width(title, size)
   if tier and tier > 0 then
     local have, name = tier <= state.flair.tier, support.list()[tier].name
-    local html, tall = "<b>" .. name .. "</b>", math.floor(size * 1.45)
+    local html, tall = "<b>" .. parts.escape(name) .. "</b>", math.floor(size * 1.45)
     local endWide, tagWide = parts.notchWidth(tall), parts.width(html, size - 2) + 14
     -- The letters of the title stand above the middle of its line, by about a seventh of their size.
     local at, top = x + wide - tagWide - endWide, y + math.floor((high - tall) / 2) - math.floor(size / 7 + 0.5)
     -- Below as soon as one of the others has no room: the choices would else move when that one is picked.
     local widest = tagWide
     for other in pairs(others or {}) do
-      widest = math.max(widest, parts.width("<b>" .. support.list()[other].name .. "</b>", size - 2) + 14)
+      widest = math.max(widest, parts.width("<b>" .. parts.escape(support.list()[other].name) .. "</b>",
+        size - 2) + 14)
     end
     if at + tagWide - widest < x + titleWide + 8 then
       at, top, below = x, y + high, tall + 6

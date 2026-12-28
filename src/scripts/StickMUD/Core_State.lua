@@ -63,7 +63,7 @@ for part, values in pairs(looks) do
     canBe[part][value] = true
   end
 end
-local highestTier, longestWords, longestTag = 9, 32, 5
+local highestTier, longestWords, longestTag, longestSentence = 9, 32, 5, 200
 -- God-like in a game with six tiers. A seven or eight shows that the game has nine by now.
 local lastOfSix = 6
 -- The lowest tier with a heart, and the lowest with a gold line.
@@ -216,10 +216,13 @@ local function forgetRequests()
   StickMUD.timers.stop("items")
 end
 
--- The looks of players come from the supporter service no more.
+-- The looks of players come from the supporter service no more. Returns whether they did, and then state.flair is gone,
+-- of which the caller has to tell.
 local function leaveLooks()
-  StickMUD.looks.leave()
+  local on = StickMUD.looks.active()
   state.look = nil
+  StickMUD.looks.leave()
+  return on
 end
 
 function state.clear()
@@ -252,7 +255,9 @@ local function belongsTo(name)
   end
   name = lower(name)
   if state.status.name and lower(state.status.name) ~= name then
-    leaveLooks()
+    if leaveLooks() then
+      bus.emit("flair")
+    end
     publish("flair", nil)
   end
   if state.chatOwner and state.chatOwner ~= name then
@@ -989,6 +994,11 @@ function state.wordsOf(typed)
 end
 state.longestWords = longestWords
 
+-- A sentence for the player, from the game or the service.
+function state.sentenceOf(sent)
+  return oneLine(sent, longestSentence)
+end
+
 -- The tier a part of flair needs, or nil when there is none like it here.
 local function tier(v)
   v = number(v)
@@ -1044,8 +1054,11 @@ end
 
 -- Of Char.Look and Char.Flair the last one tells which system the game uses.
 on["Char.Flair"] = function(body)
-  leaveLooks()
+  local on = leaveLooks()
   if type(body) ~= "table" then
+    if on then
+      bus.emit("flair")
+    end
     return
   end
   local sent, needed = list(body.parts), {}
@@ -1208,8 +1221,17 @@ on["Char.Look"] = function(body)
     debugc("StickMUD: the game named an address for the looks of players that is not one of ours.")
     return
   end
-  state.look = { id = serviceId(body.id) }
+  local id = serviceId(body.id)
+  if not state.look or state.look.id ~= id then
+    StickMUD.looks.forget()
+  end
+  state.look = { id = id }
+  bus.emit("flair")
   state.redress()
+end
+
+on["Char.Look.Pass"] = function(body)
+  StickMUD.looks.takePass(body)
 end
 
 local function details(body)
@@ -1699,7 +1721,9 @@ function state.stop()
   state.handlers = {}
   StickMUD.timers.stop("state")
   forgetRequests()
-  leaveLooks()
+  if leaveLooks() then
+    bus.emit("flair")
+  end
   if state.declaring then
     killTimer(state.declaring)
     state.declaring = nil

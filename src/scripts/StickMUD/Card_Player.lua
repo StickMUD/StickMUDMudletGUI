@@ -225,7 +225,7 @@ local function actions(self, wide)
       add("invite", "Invite", "Ask " .. self.name .. " to join your party", "party invite " .. key)
     end
   end
-  if self.own and state.flair and panels.there("flair") then
+  if self.own and (state.flair or state.look) and panels.there("flair") then
     add("flair", "Your flair", "Choose how others see you", nil, function()
       card.close()
       -- What is open already would close.
