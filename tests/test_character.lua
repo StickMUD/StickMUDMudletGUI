@@ -344,11 +344,11 @@ t.test("a guild the package has never heard of, with long and strange words, sta
     guild(m, { guild = "ranger", rank = "Keeper of the <b>Seven</b> Forgotten Paths & Fords of the North", powers = {
       { id = "w", name = "The favor of every wolf in the wood", value = "<i>many</i>" },
       { id = "x", name = "The favor of every bear in the wood", value = "extremely weak", step = 12, steps = 10 },
-      { id = "y", name = "Broken" }, "nothing", { id = "z", name = "Tracks", value = "9", steps = 0, step = 0 } } })
+      { id = "y", name = "Broken" }, "nothing", { id = "z", name = "<b>Owls", value = "9", steps = 0, step = 0 } } })
     t.eq(said(m, "rank_value"), "Keeper of the <b>Seven</b> Forgotten Paths & Fords of the North")
     t.eq(said(m, "power_1_value"), "<i>many</i>")
     t.eq(said(m, "power_bar_2_value"), "extremely weak")
-    t.eq({ said(m, "power_3_word"), said(m, "power_3_value") }, { "Tracks", "9" })
+    t.eq({ said(m, "power_3_word"), said(m, "power_3_value") }, { "<b>Owls", "9" })
     local box = m.widget("sm_panel_character_page")
     for _, widget in ipairs(m.widgets()) do
       if widget.visible and widget.name:find("^" .. on("")) then

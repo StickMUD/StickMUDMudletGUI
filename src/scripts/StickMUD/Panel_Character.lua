@@ -108,7 +108,8 @@ local function row(self, id, word, value, y, tip, onClick, timed)
   local one = math.floor(size * 2)
   local high = math.max(one, math.floor(lines * size * 1.45) + 8)
   local base = label(self, id, onClick and "row_link" or "row", inset, y, self.inner, high, "", size)
-  local name = label(self, id .. "_word", "dim", inset, y, value == "" and self.inner or wide, one, word, size)
+  local name = label(self, id .. "_word", "dim", inset, y, value == "" and self.inner or wide, one,
+    parts.escape(word), size)
   local text = label(self, id .. "_value", "text", inset + wide, y, self.inner - wide, high, html, size)
   if not base.ready then
     base.ready = true
