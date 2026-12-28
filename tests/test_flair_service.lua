@@ -273,7 +273,7 @@ local own, card, ending = "sm_panel_flair_form_page_", "sm_panel_flair_look_card
 local field = own .. "words"
 local on, off = own .. "shown_switch_on", own .. "shown_switch_off"
 local loading, cant = "Getting your flair.", "Your flair can't be loaded right now."
-local saved = "Saved. Others can see your old look for up to a minute."
+local saved = "Saved. Others can see your old look for up to two minutes."
 local nothing = "Nothing was saved. Try again in a moment."
 local careful = "There was no answer, so this may not be saved. Try again in a moment."
 local howToLink = "Do you support StickMUD already? Type “link discord” in the game, and then “link share yes”. Your "
@@ -322,8 +322,14 @@ local function reply(m, body)
   answer(m, #m.http, body)
 end
 
+-- An error that the service itself answers, and one of the connection or of what is before the service.
 local function lose(m)
-  m.fail(#m.http, "Host requires authentication")
+  m.fail(#m.http, "Host requires authentication", { ["Content-Type"] = "application/json" })
+  m.advance(0)
+end
+
+local function cut(m, headers)
+  m.fail(#m.http, "Connection closed", headers)
   m.advance(0)
 end
 
@@ -577,6 +583,36 @@ t.test("without an answer in time it doesn't claim that nothing was saved", func
   t.eq({ said(m), StickMUD.panels.defs.flair.picks }, { "You're wearing this.", {} })
 end)
 
+t.test("only an error of the service itself shows that nothing was saved", function()
+  local function save()
+    local m = trying()
+    m.advance(5)
+    pick(m, "scene_fire")
+    press(m, "wear")
+    return m
+  end
+  for note, ends in pairs({
+    ["the connection breaks twice"] = { cut, cut },
+    ["it breaks, then an error of the service"] = { cut, lose },
+    ["an error of the service, then it breaks"] = { lose, cut },
+    ["a page of the server before it"] = { lose, function(m) cut(m, { ["Content-Type"] = "text/html" }) end },
+    ["an answer that is no look"] = { lose, function(m) reply(m, '{"tier": "Fabled"}') end },
+    ["an answer that can't be read"] = { lose, function(m) reply(m, "<html>") end },
+  }) do
+    local m = save()
+    ends[1](m)
+    pass(m, "p2")
+    ends[2](m)
+    t.eq({ said(m), chosen(m, "scene_fire"), StickMUD.state.saving.failed }, { careful, true, true }, note)
+  end
+  local m = save()
+  lose(m)
+  pass(m, "p2")
+  -- As it comes with HTTP/2.
+  cut(m, { ["content-type"] = "application/json; charset=utf-8" })
+  t.eq(said(m), nothing)
+end)
+
 t.test("a new pass isn't asked for within 2 seconds", function()
   local m = playing()
   service(m)
@@ -821,7 +857,7 @@ t.test("that something was saved is said until others have the new look", functi
     m.advance(0)
     reply(m, look({}, { scene = "fire" }))
     t.eq({ said(m, name), last(m.announced) }, { saved, saved }, name)
-    m.advance(69)
+    m.advance(129)
     t.eq(said(m, name), saved, name)
     local told = #m.announced
     m.advance(2)

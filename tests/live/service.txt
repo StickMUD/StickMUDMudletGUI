@@ -100,7 +100,7 @@ see flair Wear this
 shot trying
 tidy flair
 do return liveWear()
-see flair Saved. Others can see your old look for up to a minute.
+see flair Saved. Others can see your old look for up to two minutes.
 inview flair Saved
 unseen flair Wear this
 shot saved

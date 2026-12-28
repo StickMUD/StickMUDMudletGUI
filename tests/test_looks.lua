@@ -718,7 +718,7 @@ t.test("one request is on its way at a time, and those with a pass go first", fu
   t.eq(paths(m), { "GET /tiers" })
   m.answer(1, '{"a": 1}')
   t.eq(paths(m), { "GET /tiers", "GET /look" })
-  m.fail(2, "Host requires authentication")
+  m.fail(2, "Host requires authentication", { ["Content-Type"] = "application/json" })
   t.eq(m.http[3].body, '{"words":""}')
   m.answer(3, '{"refused": "No."}')
   m.answer(4, "{}")

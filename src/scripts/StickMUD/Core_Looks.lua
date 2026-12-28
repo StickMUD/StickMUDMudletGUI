@@ -19,13 +19,14 @@ local idsInRequest, patience, freshFor, firstWait, longestWait = 100, 20, 120, 6
 -- A look of this age goes along when others are asked for, or players who came at different times would never share a
 -- request.
 local alongFrom = 60
--- For how long the player's own look is new enough, and for how long after a save an answer about it can be older.
-local ownFreshFor, oldAnswers = 60, 70
+-- For how long the player's own look is new enough, for how long after a save an answer about it can be older, and
+-- after how long others have asked for it again.
+local ownFreshFor, oldAnswers, othersKnow = 60, 70, freshFor + 10
 -- The game answers one message a second at most. For us a pass ends a little earlier, as its way takes a while.
 local passPatience, passAgain, passMargin = 10, 2, 15
 
 local cantLoad = "Your flair can't be loaded right now."
-local isSaved = "Saved. Others can see your old look for up to a minute."
+local isSaved = "Saved. Others can see your old look for up to two minutes."
 local notSaved = "Nothing was saved. Try again in a moment."
 local maybeSaved = "There was no answer, so this may not be saved. Try again in a moment."
 -- What a save can end with, but for what the game or the service says itself.
@@ -114,9 +115,9 @@ local function finish(how, what)
 end
 
 -- method is "GET" or "PUT", and path begins with a slash. options: pass, body (a text), done(data) with the object that
--- came, and failed(inTime), with false when none came in time. One of the two is called, once and never at once, unless
--- leave() comes first. While the service is off it does nothing. With a job, one of the player's own look, neither is
--- called once that job is over.
+-- came, and failed(undone), with true when the request surely changed nothing. One of the two is called, once and never
+-- at once, unless leave() comes first. While the service is off it does nothing. With a job, one of the player's own
+-- look, neither is called once that job is over.
 function looks.request(method, path, options)
   if not looks.base then
     return
@@ -140,14 +141,25 @@ local function answered(_, address, body)
     if read and type(data) == "table" and data[1] == nil then
       finish("done", data)
     else
-      finish("failed", true)
+      finish("failed", false)
     end
   end
 end
 
-local function failed(_, _, address)
+-- Whether the service itself answered with an error, which it does in JSON. Otherwise the connection may have broken
+-- after the service did what it was asked for, or what is before the service gave up on it.
+local function fromService(response)
+  for name, value in pairs(list(list(response).headers)) do
+    if tostring(name):lower() == "content-type" then
+      return tostring(value):lower():find("^application/json") ~= nil
+    end
+  end
+  return false
+end
+
+local function failed(_, _, address, response)
   if isCurrent(address) then
-    finish("failed", true)
+    finish("failed", fromService(response))
   end
 end
 
@@ -325,9 +337,10 @@ end
 
 -- ---- The player's own look --------------------------------------------------------------------------------------
 
--- looks.job is what is on its way: { method, body, take(data), fail(said), lateSays }. take returns false for an answer
--- that makes no sense, and lateSays is what to say when a try had no answer in time. A job has two tries, the second
--- with a new pass, as Mudlet does not say for certain what an error was. Only the job that is there hears of answers.
+-- looks.job is what is on its way: { method, body, take(data), fail(said), unsureSays }. take returns false for an
+-- answer that makes no sense, and unsureSays is what to say when a try may have done its work all the same. A job has
+-- two tries, the second with a new pass, as Mudlet does not say for certain what an error was. Only the job that is
+-- there hears of answers.
 
 -- state.saving tells the panel, by the topic "flair": nil, { doing = "loading" or "saving" }, or { said, failed }.
 local function tell(saving)
@@ -341,15 +354,15 @@ end
 
 local function giveUp(job, said)
   looks.job = nil
-  job.fail(job.late and job.lateSays or said)
+  job.fail(job.unsure and job.unsureSays or said)
 end
 
 local needPass
 
 local function try(job)
   job.waits = false
-  local function missed(inTime)
-    job.late, looks.pass = job.late or not inTime, nil
+  local function missed(undone)
+    job.unsure, looks.pass = job.unsure or not undone, nil
     if job.tries < 2 then
       needPass(job)
     else
@@ -359,7 +372,7 @@ local function try(job)
   looks.request(job.method, "/look", { pass = looks.pass, body = job.body, job = job, failed = missed,
     done = function(data)
       if job.take(data) == false then
-        missed(true)
+        missed(false)
       end
     end })
 end
@@ -536,7 +549,7 @@ function looks.save(change)
     tell({ said = said or notSaved, failed = true })
   end
   tell({ doing = "saving" })
-  begin({ method = "PUT", body = yajl.to_string(body), lateSays = maybeSaved, fail = failed, take = function(data)
+  begin({ method = "PUT", body = yajl.to_string(body), unsureSays = maybeSaved, fail = failed, take = function(data)
     local refused, mine = data.refused, readOwn(data)
     if refused ~= nil and refused ~= yajl.null then
       failed(state.sentenceOf(refused))
@@ -561,7 +574,7 @@ end
 
 -- Ends the word that a save went well once others have the new look too. Returns whether it did.
 function looks.endSaved()
-  if state.saving and state.saving.said == isSaved and over(looks.savedAt, oldAnswers) then
+  if state.saving and state.saving.said == isSaved and over(looks.savedAt, othersKnow) then
     state.saving = nil
     return true
   end

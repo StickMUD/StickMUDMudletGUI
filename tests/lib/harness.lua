@@ -503,7 +503,7 @@ function t.mudlet(options)
 
   -- Ends a request of m.http, by its number there. They may end in any order, each once. With both events comes a table
   -- with the headers and cookies of the answer.
-  local function finish(caller, n, done, words)
+  local function finish(caller, n, done, words, headers)
     local one = world.http[n]
     if not one or world.answered[n] then
       error("m." .. caller .. ": request " .. tostring(n) .. (one and " is over" or " was never sent"), 3)
@@ -513,7 +513,7 @@ function t.mudlet(options)
     if done then
       world.raise(event, one.url, words, { headers = {}, cookies = {} })
     else
-      world.raise(event, words, one.url, { headers = {}, cookies = {} })
+      world.raise(event, words, one.url, { headers = headers or {}, cookies = {} })
     end
   end
 
@@ -521,9 +521,9 @@ function t.mudlet(options)
     finish("answer", n, true, body)
   end
 
-  -- With Mudlet's own words, as "Connection refused".
-  function m.fail(n, message)
-    finish("fail", n, false, message)
+  -- With Mudlet's own words, as "Connection refused". An error that a server answered has its headers too.
+  function m.fail(n, message, headers)
+    finish("fail", n, false, message, headers)
   end
 
   -- Opens the map in a window of its own, which keeps createMapper, and so Geyser.Mapper, from working.
