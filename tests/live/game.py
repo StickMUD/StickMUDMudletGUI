@@ -1,18 +1,32 @@
 #!/usr/bin/env python3
 """A stand-in for StickMUD that plays a script to one Mudlet. run.sh starts it together with a Mudlet.
 
-    game.py --script FILE [--port 4177] [--web 4178] [--out FOLDER] [--pid-file FILE]
+    game.py --script FILE [--port 4177] [--web 4178] [--out FOLDER] [--pid-file FILE] [--service ADDRESS]
 
 It serves build/, and the folder that LIVE_FILES names at /files/. It agrees GMCP, offers the package with Client.GUI
 as the game does, waits until Mudlet has installed it, and then plays the script, one line at a time. # starts a
 comment.
 
-    gmcp <Message> <json>   sends a GMCP message. "now+90" in it becomes the time 90 seconds from now, as a number.
+It also stands in for the supporter service, with the tiers in tests/service/tiers.json. With --service it uses one that
+runs on this computer, as the game does: with the token in SUPPORTERS_GAME_TOKEN. After Char.Look the game gives a pass
+for that character each time Mudlet asks with Char.Look.Edit, but only one a second.
+
+    gmcp <Message> <json>   sends a GMCP message. "now+90" in it becomes the time 90 seconds from now, as a number, and
+                            "service" the address of the supporter service.
     fixture <name> [Message]
                             sends an example from tests/fixtures.lua, which has the message's name. A list of examples
                             that has a name of its own needs the message: one for each of effects20, else one for all.
     answer <Message> <json> from now on answers that request of Mudlet with a Char.Items.List. Without json it no longer
                             does, as the game to a character who cannot see.
+    look <id> <json>        gives that character a look in the supporter service, of tier, choices, words, shown and
+                            words_blocked. What is left out is as for somebody new. A running service has to have the
+                            tier already, and knows no words_blocked here.
+    service <good|refuse|fail|hang> [sentence]
+                            from now on the supporter service does what it should, refuses each save with the sentence,
+                            fails, or answers nothing until this word comes again. With --service a script ends at the
+                            first that is not "good".
+    asked <count> [request] fails if the supporter service did not get as many requests of this kind, such as
+                            GET /looks, or of any, since this word was last there. Not with --service.
     text <line>             sends a line of game text
     wait <seconds>
     lua <file>              runs a file inside Mudlet (found beside the script) and prints what it returned
@@ -42,10 +56,12 @@ comment.
                             is not offered first, so it can start with 134 and then upgrade.
     hand                    installs build/StickMUD.mpackage as a player does with a file. Not offered first either.
 
-Everything Mudlet sends goes to sent.log. Ends with 1 if there was a Lua error, or a line could not be played.
+Everything Mudlet sends goes to sent.log, its requests to the web too. Ends with 1 if there was a Lua error, or a line
+could not be played.
 """
 import argparse
 import functools
+import http.client
 import http.server
 import json
 import os
@@ -57,6 +73,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 import zipfile
 from pathlib import Path
 
@@ -71,11 +88,160 @@ class Stop(Exception):
     """The script cannot go on."""
 
 
+class StandIn:
+    """The supporter service, as far as a script needs it."""
+
+    def __init__(self, address, note):
+        self.address = address
+        self.note = note
+        self.tiers = json.loads((HERE.parent / "service" / "tiers.json").read_text("utf-8"))
+        self.names = [None, *(tier["name"] for tier in self.tiers["tiers"])]
+        self.looks = {}
+        self.passes = {}
+        self.given = 0
+        self.asked = []
+        self.changed = threading.Condition()
+        self.behave("good", "")
+
+    def behave(self, how, sentence):
+        if how not in ("good", "refuse", "fail", "hang"):
+            raise Stop(f"the service cannot \"{how}\"")
+        with self.changed:
+            self.how, self.sentence = how, sentence or "Your words have a word in them that can't be there."
+            self.changed.notify_all()
+
+    def meet(self, who):
+        self.looks.setdefault(who, self.made({}))
+
+    def made(self, look):
+        return {"tier": None, "words": "", "shown": False, "words_blocked": False, **look,
+                "choices": {**self.tiers["defaults"], **look.get("choices", {})}}
+
+    def look(self, who, look):
+        self.looks[who] = self.made(look)
+
+    def give_pass(self, who):
+        self.given += 1
+        self.passes[who] = f"pass-{self.given}"
+        return {"token": self.passes[who], "expires_in": 600}
+
+    def seen(self, who):
+        """What others see of somebody."""
+        look = self.looks[who]
+        have = self.names.index(look["tier"]) if look["shown"] else 0
+        flair = {part: value for part, value in look["choices"].items() if value != self.tiers["defaults"][part]
+                 and self.names.index(self.tiers["parts"][part][value]) <= have}
+        marks = [mark for mark, tier in self.tiers["marks"].items() if self.names.index(tier) <= have]
+        return {"flair": flair, **({"words": look["words"]} if look["words"] else {}),
+                **({"marks": marks} if marks else {})}
+
+    def answer(self, method, path, bearer, body):
+        """The status and what is sent for a request, or None for a path that is not the service's."""
+        where, _, query = path.partition("?")
+        if where not in ("/tiers", "/looks", "/look"):
+            return None
+        self.asked.append(f"{method} {where}")
+        with self.changed:
+            self.changed.wait_for(lambda: self.how != "hang")
+        if self.how == "fail":
+            return 500, {"error": "Something went wrong in the service."}
+        if method != "GET" and where != "/look":
+            return 405, {"error": "This can only be read."}
+        if where == "/tiers":
+            return 200, self.tiers
+        if where == "/looks":
+            ids = re.fullmatch(r"ids=([0-9a-f]{32}(?:,[0-9a-f]{32}){0,99})", urllib.parse.unquote(query))
+            if not ids:
+                return 400, {"error": "Ask for up to 100 ids, and nothing else."}
+            return 200, {"looks": {who: self.seen(who) for who in ids.group(1).split(",") if who in self.looks}}
+        who = next((who for who, given in self.passes.items() if bearer == f"Bearer {given}"), None)
+        if not who:
+            return 401, {"error": "This pass is not good."}
+        if method == "PUT":
+            change = json.loads(body)
+            if self.how == "refuse":
+                return 200, {"refused": self.sentence}
+            if not change or set(change) - {"choices", "words", "shown"}:
+                return 200, {"refused": "That can't be changed."}
+            look = self.looks[who]
+            self.looks[who] = {**look, **change, "choices": {**look["choices"], **change.get("choices", {})}}
+        return 200, self.looks[who]
+
+
+class Running:
+    """A supporter service that runs on this computer, with what the game asks of it."""
+
+    def __init__(self, address):
+        self.address = address
+        self.token = os.environ.get("SUPPORTERS_GAME_TOKEN")
+        if not self.token:
+            raise Stop("--service needs the game's token in SUPPORTERS_GAME_TOKEN")
+        self.defaults = self.ask("GET", "/tiers")["defaults"]
+
+    def ask(self, method, path, body=None, headers=None):
+        connection = http.client.HTTPConnection(urllib.parse.urlsplit(self.address).netloc, timeout=10)
+        try:
+            connection.request(method, path, body and json.dumps(body), headers or {})
+            answer = connection.getresponse()
+            data = json.loads(answer.read())
+        finally:
+            connection.close()
+        if answer.status != 200 or "refused" in data:
+            raise Stop(f"the service answered {method} {path} with {answer.status}: "
+                       f"{data.get('refused') or data.get('error')}")
+        return data
+
+    def tell(self, path, body):
+        return self.ask("POST", path, body, {"X-Supporters-Token": self.token})
+
+    def behave(self, how, sentence):
+        pass
+
+    def meet(self, who):
+        self.tell("/players", {"players": [{"ids": [who]}]})
+
+    def give_pass(self, who):
+        return self.tell("/edit-tokens", {"id": who})
+
+    def look(self, who, look):
+        self.meet(who)
+        headers = {"Authorization": f"Bearer {self.give_pass(who)['token']}"}
+        tier = self.ask("GET", "/look", None, headers)["tier"]
+        if tier != look.get("tier"):
+            raise Stop(f"the service has the tier {tier} for {who}, and the script needs {look.get('tier')}")
+        self.ask("PUT", "/look", {"choices": {**self.defaults, **look.get("choices", {})},
+                                  "words": look.get("words", ""), "shown": look.get("shown", False)}, headers)
+
+
 class Web(http.server.SimpleHTTPRequestHandler):
     """Serves build/. /134/StickMUD.mpackage is build/134.mpackage, as Mudlet names a package after its file."""
 
+    def serve(self):
+        """Answers for the supporter service. Returns whether the request was one for it."""
+        service, bearer = self.server.service, self.headers.get("Authorization")
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+        service.note(" ".join(filter(None, ["web", self.command, self.path, bearer, body])))
+        made = service.answer(self.command, self.path, bearer, body)
+        if made:
+            data = json.dumps(made[1]).encode()
+            self.send_response(made[0])
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            try:
+                self.wfile.write(data)
+            except ConnectionError:
+                pass
+        return made is not None
+
+    def do_PUT(self):
+        if not self.serve():
+            self.send_error(404)
+
     def do_GET(self):
         """A player of streamed video asks for parts of the file, which Python's own server does not answer."""
+        if self.serve():
+            return
         part = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
         file = Path(self.translate_path(self.path))
         if not (part and file.is_file()):
@@ -117,6 +283,10 @@ class Game:
         self.listener = listener
         self.options = options
         self.log = open(options.out / "sent.log", "w", encoding="utf-8")
+        self.stand_in = StandIn(f"http://127.0.0.1:{options.web}", self.note)
+        self.service = Running(options.service) if options.service else self.stand_in
+        self.own = None
+        self.passed = 0
         self.failed = False
         self.pointed = None
         self.work = work
@@ -176,6 +346,14 @@ class Game:
                 answer = self.answers.get(body.decode("utf-8", "replace"))
                 if answer:
                     self.send_gmcp("Char.Items.List", answer)
+                elif body.strip() == b"Char.Look.Edit" and self.own and time.monotonic() - self.passed >= 1:
+                    self.passed = time.monotonic()
+                    try:
+                        given = self.service.give_pass(self.own)
+                    except (Stop, OSError, http.client.HTTPException) as problem:
+                        self.note(f"no pass: {problem}")
+                        given = {"error": "Your flair can't be changed right now."}
+                    self.send_gmcp("Char.Look.Pass", json.dumps(given))
                 data = data[end + 2:]
             elif data[1] in NAMES:
                 if len(data) < 3:
@@ -296,6 +474,16 @@ class Game:
         else:
             print(f"{place} is tidy: {there['shown'][-1]}")
 
+    def asked(self, count, what):
+        if self.options.service:
+            return
+        asked, self.stand_in.asked = self.stand_in.asked, []
+        found = [one for one in asked if what in ("", one)]
+        if len(found) != count:
+            self.fail(f"the service was asked {len(found)} times and not {count} for {what or 'anything'}: {asked}")
+        else:
+            print(f"the service was asked {count} times for {what or 'anything'}")
+
     def fixture(self, name, message):
         code = ('package.path = arg[1] .. "/?.lua;" .. arg[1] .. "/lib/?.lua" '
                 'io.write(require("json").encode(require("fixtures")[arg[2]]))')
@@ -326,7 +514,13 @@ class Game:
         if word == "gmcp":
             message, _, body = rest.partition(" ")
             body = re.sub(r'"now([+-]\d+)"', lambda found: str(int(time.time()) + int(found.group(1))), body)
-            json.loads(body)
+            body = body.replace('"service"', json.dumps(self.service.address))
+            data = json.loads(body)
+            if message == "Char.Look":
+                self.own = data["id"]
+                self.service.meet(self.own)
+            elif message == "Char.Flair":
+                self.own = None
             if "/files/" in body and not os.environ.get("LIVE_FILES"):
                 raise Stop("this needs the folder of files that LIVE_FILES names")
             self.send_gmcp(message, body)
@@ -348,6 +542,15 @@ class Game:
             if body:
                 json.loads(body)
             self.answers[message] = body
+        elif word == "look":
+            who, _, look = rest.partition(" ")
+            self.service.look(who, json.loads(look))
+        elif word == "service":
+            how, _, sentence = rest.partition(" ")
+            self.service.behave(how, sentence)
+        elif word == "asked":
+            count, _, what = rest.partition(" ")
+            self.asked(int(count), what)
         elif word == "text":
             self.connection.sendall(rest.encode() + b"\r\n")
         elif word == "wait":
@@ -400,6 +603,7 @@ def main():
     parser.add_argument("--web", type=int, default=4178)
     parser.add_argument("--out", type=Path, default=BUILD / "live")
     parser.add_argument("--pid-file", type=Path)
+    parser.add_argument("--service")
     options = parser.parse_args()
     options.script = options.script.resolve()
     options.out = options.out.resolve()
@@ -408,20 +612,24 @@ def main():
     lines = [line for line in lines if line and not line.startswith("#")]
 
     web = Server(("127.0.0.1", options.web), functools.partial(Web, directory=str(BUILD)))
-    threading.Thread(target=web.serve_forever, daemon=True).start()
     work = tempfile.TemporaryDirectory()
     listener = socket.create_server(("127.0.0.1", options.port))
-    game = Game(listener, options, Path(work.name))
     line = "the start"
     try:
+        game = Game(listener, options, Path(work.name))
+        web.service = game.stand_in
+        threading.Thread(target=web.serve_forever, daemon=True).start()
         game.welcome(60)
         if not any(line == "hand" or line.startswith("gui ") for line in lines):
             game.offer("StickMUD")
         for line in lines:
+            if options.service and re.match("service (?!good)", line):
+                print("The rest of the script is for the stand-in service.")
+                break
             game.play(line)
         line = "the end"
         game.run_lua("")
-    except (Stop, OSError, ValueError, subprocess.CalledProcessError) as problem:
+    except (Stop, OSError, ValueError, subprocess.CalledProcessError, http.client.HTTPException) as problem:
         sys.exit(f"game.py: at \"{line}\": {problem}")
     finally:
         listener.close()

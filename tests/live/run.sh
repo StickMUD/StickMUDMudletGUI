@@ -1,5 +1,5 @@
 #!/bin/bash
-# Plays a script to a real Mudlet with a new profile: run.sh SCRIPT [WxH] [day|night]
+# Plays a script to a real Mudlet with a new profile: run.sh SCRIPT [WxH] [day|night] [more for game.py]
 # Pictures and logs land in build/live/<script>-<WxH>-<day|night>/. MUDLET names another Mudlet to run. LIVE_HOME names
 # a folder for the profile: it is made there if it is not there yet, and stays for the next run.
 set -euo pipefail
@@ -7,7 +7,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 mudlet=${MUDLET:-/Applications/mudlet.app/Contents/MacOS/mudlet}
-script=${1:?usage: run.sh SCRIPT [WxH] [day|night]}
+script=${1:?usage: run.sh SCRIPT [WxH] [day|night] [more for game.py]}
 size=${2:-1280x748}
 look=${3:-night}
 port=4177
@@ -40,7 +40,7 @@ trap clean_up EXIT
 trap 'exit 130' INT TERM
 
 [[ -d $scratch/.config ]] || python3 "$here/profile.py" "$scratch" "$port" "$look"
-python3 "$here/game.py" --script "$script" --port "$port" --web "$web" --out "$out" --pid-file "$scratch/pid" &
+python3 "$here/game.py" --script "$script" --port "$port" --web "$web" --out "$out" --pid-file "$scratch/pid" "${@:4}" &
 game_pid=$!
 
 # Test mode keeps Mudlet away from the keychain, the crash reporter and package updates.
