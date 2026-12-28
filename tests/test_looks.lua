@@ -766,3 +766,179 @@ t.test("a pass is in a header and nowhere else", function()
     t.ok(not file:find(pass, 1, true))
   end
 end)
+
+-- ---- Tiers and links --------------------------------------------------------------------------------------------
+
+local file = assert(io.open("tests/service/tiers.json"))
+local tiersSent = file:read("*a")
+file:close()
+
+local function changedTiers(change)
+  local data = yajl.to_value(tiersSent)
+  change(data)
+  return yajl.to_string(data)
+end
+
+-- The service is on, no panel shows looks, and somebody needs the tiers. told counts how often "tiers" came.
+local function needing()
+  local m = signedIn({})
+  service(m)
+  local told = { 0 }
+  StickMUD.bus.on("tiers", "test", function() told[1] = told[1] + 1 end)
+  StickMUD.looks.needTiers("test")
+  return m, told
+end
+
+t.test("tiers are read into places, marks, parts and links", function()
+  local m, told = needing()
+  t.eq({ #m.http, StickMUD.looks.tiers(), StickMUD.looks.tiersFailed() }, { 1, nil, false })
+  m.answer(1, tiersSent)
+  local tiers = StickMUD.looks.tiers()
+  t.eq({ told[1], StickMUD.looks.tiersFailed(), #tiers.list }, { 1, false, 10 })
+  t.eq(tiers.list[1], { name = "Basic", adds = "A heart on your name and card." })
+  t.eq({ tiers.places.Basic, tiers.places.Legendary, tiers.places["God-like"] }, { 1, 7, 10 })
+  t.eq(tiers.marks, { heart = 1, line = 7 })
+  t.eq(tiers.links, { { name = "Patreon", url = "https://www.patreon.com/stickmud" } })
+  t.eq(tiers.parts.card, { gold = 0, fire = 0, water = 0, earth = 0, wind = 0, spirit = 0 })
+  t.eq({ tiers.parts.name.plain, tiers.parts.name.gold, tiers.parts.movement.on, tiers.parts.sweep.gale },
+    { 0, 2, 6, 10 })
+  for part, values in pairs(StickMUD.state.looks) do
+    t.eq(table.size(tiers.parts[part]), #values, part)
+  end
+  StickMUD.looks.needTiers("other")
+  m.advance(700)
+  t.eq({ #m.http, m.debug, m.takeErrors() }, { 1, {}, {} })
+end)
+
+t.test("parts and values that the package can't draw are left out", function()
+  local m = needing()
+  m.answer(1, changedTiers(function(data)
+    data.parts.hat = { tall = "Basic", short = "Nobody" }
+    data.parts.card.plasma = "Nobody"
+    data.parts.card.fire = nil
+    data.parts.banner = nil
+    data.parts.frame = yajl.null
+    data.parts.scene = "all"
+  end))
+  local parts = StickMUD.looks.tiers().parts
+  t.eq({ parts.hat, parts.card.plasma, parts.card.fire, parts.card.gold }, { [4] = 0 })
+  t.eq({ parts.banner, parts.frame, parts.scene }, { {}, {}, {} })
+end)
+
+t.test("a mark that nobody has is left out", function()
+  local m = needing()
+  m.answer(1, changedTiers(function(data)
+    data.marks = { heart = yajl.null }
+  end))
+  t.eq(StickMUD.looks.tiers().marks, {})
+  local n = needing()
+  n.answer(1, changedTiers(function(data)
+    data.marks = nil
+    data.links = nil
+  end))
+  t.eq({ StickMUD.looks.tiers().marks, StickMUD.looks.tiers().links }, { {}, {} })
+end)
+
+t.test("tiers that make no sense are a failure", function()
+  local function wrong(note, body)
+    local m, told = needing()
+    m.answer(1, body)
+    t.eq({ StickMUD.looks.tiers(), StickMUD.looks.tiersFailed(), told[1], #m.debug, #m.takeErrors() },
+      { [2] = true, [3] = 1, [4] = 0, [5] = 0 }, note)
+    m.advance(59)
+    t.eq(#m.http, 1, note)
+    m.advance(1)
+    t.eq(#m.http, 2, note)
+  end
+  for _, body in ipairs({ "<html>", "[]", "{}", '{"tiers": [], "parts": {}}', '{"tiers": {}, "parts": {}}' }) do
+    wrong(body, body)
+  end
+  for note, change in pairs({
+    ["no tiers"] = function(data) data.tiers = nil end,
+    ["tiers that are null"] = function(data) data.tiers = yajl.null end,
+    ["an empty list"] = function(data) data.tiers = {} end,
+    ["a name twice"] = function(data) data.tiers[2].name = "Basic" end,
+    ["a tier that is null"] = function(data) data.tiers[2] = yajl.null end,
+    ["a name that is null"] = function(data) data.tiers[10].name = yajl.null end,
+    ["an empty name"] = function(data) data.tiers[10].name = "" end,
+    ["a name that is a number"] = function(data) data.tiers[10].name = 5 end,
+    ["no description"] = function(data) data.tiers[3].description = nil end,
+    ["a mark that needs a tier that isn't there"] = function(data) data.marks.line = "Nobody" end,
+    ["a mark that is a number"] = function(data) data.marks.heart = 1 end,
+    ["marks that are a text"] = function(data) data.marks = "heart" end,
+    ["a part that needs a tier that isn't there"] = function(data) data.parts.edge.gale = "Nobody" end,
+    ["a part that needs a number"] = function(data) data.parts.edge.gale = 8 end,
+    ["no parts"] = function(data) data.parts = nil end,
+  }) do
+    wrong(note, changedTiers(change))
+  end
+end)
+
+t.test("tiers are asked for again after longer waits, apart from those of looks", function()
+  local m = watching()
+  StickMUD.looks.needTiers("test")
+  m.answer(1, hearts(B))
+  m.fail(2, "Connection refused")
+  local asked = 2
+  for _, wait in ipairs({ 60, 120, 240, 480, 600, 600 }) do
+    local function tierRequests()
+      local count = 0
+      for _, one in ipairs(m.http) do
+        count = count + (one.url:find("/tiers#") and 1 or 0)
+      end
+      return count
+    end
+    local before = tierRequests()
+    for _ = 1, wait - 1 do
+      m.advance(1)
+      while m.http[asked + 1] do
+        asked = asked + 1
+        t.ok(m.http[asked].url:find("/looks?", 1, true), "too early")
+        m.answer(asked, hearts(B))
+      end
+    end
+    t.eq(tierRequests(), before, tostring(wait))
+    m.advance(1)
+    t.eq(tierRequests(), before + 1, tostring(wait))
+    asked = asked + 1
+    m.fail(asked, "Connection refused")
+  end
+end)
+
+t.test("without a need no tiers are asked for, and no timer runs", function()
+  local m = signedIn({})
+  local timers = m.timerCount()
+  service(m)
+  t.eq({ #m.http, m.timerCount() }, { 0, timers })
+  StickMUD.looks.needTiers("test")
+  m.fail(1, "Connection refused")
+  StickMUD.looks.needTiers("test", false)
+  m.advance(700)
+  t.eq({ #m.http, m.timerCount(), StickMUD.looks.tiersFailed() }, { 1, timers, true })
+  StickMUD.looks.needTiers("test")
+  t.eq(#m.http, 2)
+  m.answer(2, tiersSent)
+  t.eq(m.timerCount(), timers)
+end)
+
+t.test("a computer's clock that is put back doesn't hold the tiers", function()
+  local m = needing()
+  m.fail(1, "Connection refused")
+  m.setClock(-3600)
+  m.advance(61)
+  t.eq(#m.http, 2)
+end)
+
+t.test("the tiers are forgotten with the service and with its address", function()
+  local m, told = needing()
+  m.answer(1, tiersSent)
+  service(m, { url = "http://127.0.0.1:7720" })
+  t.eq({ StickMUD.looks.tiers(), #m.http }, { [2] = 2 })
+  t.has(m.http[2].url, "http://127.0.0.1:7720/tiers#")
+  m.answer(2, tiersSent)
+  local before = told[1]
+  StickMUD.looks.leave()
+  t.eq({ StickMUD.looks.tiers(), StickMUD.looks.tiersFailed(), told[1] }, { [2] = false, [3] = before + 1 })
+  m.advance(700)
+  t.eq(#m.http, 2)
+end)

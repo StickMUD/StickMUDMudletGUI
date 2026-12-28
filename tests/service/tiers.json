@@ -1,0 +1,161 @@
+{
+    "tiers": [
+        {
+            "name": "Basic",
+            "description": "A heart on your name and card."
+        },
+        {
+            "name": "Exceptional",
+            "description": "A gold name."
+        },
+        {
+            "name": "Phenomenal",
+            "description": "Banners."
+        },
+        {
+            "name": "Extraordinary",
+            "description": "Frames."
+        },
+        {
+            "name": "Well-renowned",
+            "description": "Four more names, and scenes."
+        },
+        {
+            "name": "Fabled",
+            "description": "Movement on your card."
+        },
+        {
+            "name": "Legendary",
+            "description": "A gold line around your card. You need not choose it."
+        },
+        {
+            "name": "Mythical",
+            "description": "An edge around your card, in one of ten themes."
+        },
+        {
+            "name": "Unearthly",
+            "description": "A crest at the top of your card, and a name in the colors of a theme."
+        },
+        {
+            "name": "God-like",
+            "description": "A theme that sweeps across your card when somebody opens it."
+        }
+    ],
+    "marks": {
+        "heart": "Basic",
+        "line": "Legendary"
+    },
+    "parts": {
+        "card": {
+            "gold": null,
+            "fire": null,
+            "water": null,
+            "earth": null,
+            "wind": null,
+            "spirit": null
+        },
+        "name": {
+            "plain": null,
+            "gold": "Exceptional",
+            "fire": "Well-renowned",
+            "water": "Well-renowned",
+            "earth": "Well-renowned",
+            "spirit": "Well-renowned",
+            "wildfire": "Unearthly",
+            "riptide": "Unearthly",
+            "wildwood": "Unearthly",
+            "gale": "Unearthly",
+            "starfall": "Unearthly",
+            "winter": "Unearthly",
+            "warlord": "Unearthly",
+            "bones": "Unearthly",
+            "clockwork": "Unearthly",
+            "harlequin": "Unearthly"
+        },
+        "banner": {
+            "none": null,
+            "fire": "Phenomenal",
+            "water": "Phenomenal",
+            "earth": "Phenomenal",
+            "wind": "Phenomenal",
+            "spirit": "Phenomenal"
+        },
+        "frame": {
+            "none": null,
+            "line": "Extraordinary",
+            "laurel": "Extraordinary",
+            "thorns": "Extraordinary",
+            "flames": "Extraordinary",
+            "stars": "Extraordinary"
+        },
+        "scene": {
+            "none": null,
+            "fire": "Well-renowned",
+            "water": "Well-renowned",
+            "earth": "Well-renowned",
+            "wind": "Well-renowned",
+            "spirit": "Well-renowned"
+        },
+        "movement": {
+            "off": null,
+            "on": "Fabled"
+        },
+        "edge": {
+            "none": null,
+            "wildfire": "Mythical",
+            "riptide": "Mythical",
+            "wildwood": "Mythical",
+            "gale": "Mythical",
+            "starfall": "Mythical",
+            "winter": "Mythical",
+            "warlord": "Mythical",
+            "bones": "Mythical",
+            "clockwork": "Mythical",
+            "harlequin": "Mythical"
+        },
+        "crest": {
+            "none": null,
+            "wildfire": "Unearthly",
+            "riptide": "Unearthly",
+            "wildwood": "Unearthly",
+            "gale": "Unearthly",
+            "starfall": "Unearthly",
+            "winter": "Unearthly",
+            "warlord": "Unearthly",
+            "bones": "Unearthly",
+            "clockwork": "Unearthly",
+            "harlequin": "Unearthly"
+        },
+        "sweep": {
+            "none": null,
+            "wildfire": "God-like",
+            "riptide": "God-like",
+            "wildwood": "God-like",
+            "gale": "God-like",
+            "starfall": "God-like",
+            "winter": "God-like",
+            "warlord": "God-like",
+            "bones": "God-like",
+            "clockwork": "God-like",
+            "harlequin": "God-like"
+        }
+    },
+    "defaults": {
+        "card": "gold",
+        "name": "plain",
+        "banner": "none",
+        "frame": "none",
+        "scene": "none",
+        "movement": "off",
+        "edge": "none",
+        "crest": "none",
+        "sweep": "none"
+    },
+    "links": [
+        {
+            "name": "Patreon",
+            "url": "https://www.patreon.com/stickmud"
+        }
+    ],
+    "lasting": "Basic"
+}

@@ -1,6 +1,6 @@
 -- The logic tests' tools, and a pretend Mudlet to run the package in. Nothing here needs Mudlet.
 -- mudlet.lua holds the Mudlet functions, geyser.lua the widgets, json.lua what yajl does, regex.lua what PCRE does.
--- One difference: a null in JSON is nil here, and in Mudlet it is yajl.null, which counts as true.
+-- As in Mudlet, yajl reads a null as yajl.null, which counts as true. In a message of the game it is left out.
 local json = require("json")
 local regex = require("regex")
 local installMudlet = require("mudlet")

@@ -1353,7 +1353,8 @@ return function(world)
   color_table = colorTable
   gmcp = {}
   mudlet = { cursor = cursors }
-  yajl = { to_string = json.encode, to_value = json.decode }
+  yajl = { to_string = json.encode, null = json.null,
+    to_value = function(text) return json.decode(text, json.null) end }
 
   os.time = function(when)
     return when and stdTime(when) or math.floor(world.now)
