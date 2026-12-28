@@ -90,6 +90,7 @@ shot flair
 tidy flair
 unseen flair link discord
 do assert(StickMUD.state.flair.tier == 10, StickMUD.state.flair.tier)
+do assert(gmcp.Char.Look.url and not gmcp.Char.Look.Pass, "the pass is still in Mudlet's table")
 click sm_panel_flair_form_page_scene_fire
 click sm_panel_flair_form_page_frame_laurel
 click sm_panel_flair_form_page_edge_wildfire

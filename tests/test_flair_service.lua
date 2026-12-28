@@ -170,6 +170,22 @@ t.test("a link opens only over https", function()
   t.eq(n.opened, { patreon })
 end)
 
+t.test("a link that comes twice is there once", function()
+  local m = supporting()
+  answer(m, 1, changed(function(data)
+    data.links = { { name = "Patreon", url = patreon }, { name = "Site", url = "https://example.net/a" },
+      { name = "Patreon", url = patreon }, { name = "Site", url = "https://example.net/b" },
+      { name = "Shop", url = "https://example.net/a" } }
+  end))
+  t.eq(StickMUD.looks.tiers().links, { { name = "Patreon", url = patreon },
+    { name = "Site", url = "https://example.net/a" }, { name = "Site", url = "https://example.net/b" },
+    { name = "Shop", url = "https://example.net/a" } })
+  for i = 1, 4 do
+    m.click(page .. "link" .. i)
+  end
+  t.eq(m.opened, { patreon, "https://example.net/a", "https://example.net/b", "https://example.net/a" })
+end)
+
 t.test("words from the service are only words", function()
   local m = supporting()
   answer(m, 1, changed(function(data)
@@ -768,6 +784,64 @@ t.test("the switch and \"Remove my words\" send one change each", function()
   t.eq({ m.widget(own .. "words_remove").visible, player("rowena").words }, { false })
 end)
 
+-- The player clicks before the panel is drawn without the look that has just gone.
+local function clickAfterLoss(m, button)
+  m.receive("Char.Look", { id = B, url = address })
+  t.eq(StickMUD.state.flair, nil)
+  local requests = #m.http
+  m.click(button)
+  t.eq({ m.takeErrors(), #m.http, commands(m), StickMUD.state.saving }, { {}, requests, {} }, button)
+  m.advance(0)
+  t.eq({ said(m, own .. "says"), m.takeErrors() }, { loading, {} }, button)
+end
+
+t.test("the switch does nothing once the look is gone", function()
+  clickAfterLoss(trying(), off)
+end)
+
+t.test("\"Wear this\" does nothing once the look is gone", function()
+  local m = trying()
+  pick(m, "scene_fire")
+  clickAfterLoss(m, ending .. "wear14")
+end)
+
+t.test("\"Remove my words\" does nothing once the look is gone", function()
+  clickAfterLoss(trying({ words_blocked = true }), own .. "words_remove")
+end)
+
+t.test("that something was saved is said until others have the new look", function()
+  -- In a small panel with large text the sentence is on the page.
+  for name, options in pairs({ [ending .. "says"] = false, [own .. "says"] = { width = 800, height = 600 } }) do
+    local m = trying(nil, nil, options or nil)
+    if options then
+      StickMUD.settings.set("textSize", { flair = 24 })
+      m.advance(0)
+    end
+    StickMUD.looks.save({ choices = { scene = "fire" } })
+    m.advance(0)
+    reply(m, look({}, { scene = "fire" }))
+    t.eq({ said(m, name), last(m.announced) }, { saved, saved }, name)
+    m.advance(69)
+    t.eq(said(m, name), saved, name)
+    local told = #m.announced
+    m.advance(2)
+    t.eq({ said(m, name), StickMUD.state.saving, m.widget(name).liveRegion },
+      { "You're wearing this.", [3] = "polite" }, name)
+    t.eq(#m.announced, told, "nobody has to hear of that")
+    pick(m, "card_earth")
+    t.eq({ #m.announced, last(m.announced) }, { told + 1, said(m, name) }, "but of what comes next")
+  end
+end)
+
+t.test("that nothing was saved stays until the player goes on", function()
+  local m = trying()
+  pick(m, "scene_fire")
+  press(m, "wear")
+  reply(m, '{"refused": "Not now."}')
+  m.advance(200)
+  t.eq(said(m), "Not now.")
+end)
+
 t.test("a second press while it saves does nothing", function()
   local m = trying()
   pick(m, "scene_fire")
@@ -1208,6 +1282,21 @@ t.test("the pass is nowhere but in the header", function()
   t.eq(last(m.http).headers.Authorization, "Bearer " .. secret)
   m.disconnect()
   t.eq(has(StickMUD.looks, {}), false, "and it is forgotten at the end")
+end)
+
+t.test("the pass is taken out of Mudlet's own table of messages", function()
+  local m = playing()
+  service(m)
+  openFlair(m)
+  answer(m, 1)
+  pass(m, "p1")
+  t.eq(last(m.http).headers.Authorization, "Bearer p1")
+  t.eq(gmcp.Char.Look, { id = A, url = address }, "and nothing else is")
+  reply(m, look())
+  -- Also one that nobody waits for.
+  pass(m, "p2")
+  t.eq(gmcp.Char.Look, { id = A, url = address })
+  t.eq(m.takeErrors(), {})
 end)
 
 t.test("neither a clock that is put back nor the end of the GUI leaves it waiting", function()

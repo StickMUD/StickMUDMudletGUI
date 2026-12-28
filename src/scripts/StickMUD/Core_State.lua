@@ -1231,6 +1231,8 @@ on["Char.Look"] = function(body)
 end
 
 on["Char.Look.Pass"] = function(body)
+  -- Any script can read Mudlet's table, and the pass would stay in it.
+  gmcp.Char.Look.Pass = nil
   StickMUD.looks.takePass(body)
 end
 

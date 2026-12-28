@@ -235,7 +235,7 @@ t.test("a card asks again when its look is older than a minute", function()
   StickMUD.card.open("bob")
   m.advance(0)
   t.eq(#m.http, 2)
-  t.eq(idsOf(m.http[2]), { B })
+  t.eq(idsOf(m.http[2]), { B, A }, "the others on screen go along")
   m.advance(0)
   m.answer(2, hearts(B))
   m.receive("Game.Players.Info", row("bob", { id = B, level = 89 }))
@@ -259,6 +259,90 @@ t.test("a card of somebody whom no list has yet asks once the game has answered"
   StickMUD.card.close()
   m.advance(300)
   t.eq(#m.http, 1, "nothing after it closed")
+end)
+
+-- The service is on, no panel is there, and each request is answered at once. heard(ids) is told of each one. The
+-- results are the Mudlet, pass(seconds), which lets time pass, and show(from, to), which has the players with these
+-- numbers on screen.
+local function showing(heard)
+  local m, answered = t.mudlet{}, 0
+  local function answerAll()
+    while m.http[answered + 1] do
+      answered = answered + 1
+      heard(idsOf(m.http[answered]))
+      m.answer(answered, looks({}))
+    end
+  end
+  StickMUD.looks.start()
+  StickMUD.looks.use(address)
+  return m, function(seconds)
+    for _ = 1, seconds do
+      m.advance(1)
+      answerAll()
+    end
+  end, function(from, to)
+    local ids = {}
+    for i = from, to do
+      ids[#ids + 1] = string.format("%032x", i)
+    end
+    StickMUD.looks.show("test", ids)
+    answerAll()
+  end
+end
+
+t.test("players who come one after the other are soon asked for together", function()
+  for _, case in ipairs({ { 5, 37, 31 }, { 60, 7, 31 }, { 150, 3, 62 } }) do
+    local count, apart, most = unpack(case)
+    local m, pass, show = showing(function() end)
+    for i = 1, count do
+      show(1, i)
+      pass(apart)
+    end
+    local before = #m.http
+    pass(3600)
+    local sent = #m.http - before
+    t.ok(sent >= 29 and sent <= most, string.format("%d players: %d requests in an hour", count, sent))
+  end
+end)
+
+t.test("more players than one request has room for are all asked for again in time, and once in a round", function()
+  local now, last, round, sizes = 0, {}, {}, {}
+  local _, pass, show = showing(function(ids)
+    if table.size(round) == 150 then
+      round = {}
+    end
+    sizes[#sizes + 1] = #ids
+    for _, id in ipairs(ids) do
+      t.ok(not round[id], "twice in one round")
+      t.ok(now - (last[id] or now) <= 121, "too late")
+      round[id], last[id] = true, now
+    end
+  end)
+  show(1, 150)
+  for _ = 1, 1200 do
+    now = now + 1
+    pass(1)
+  end
+  t.eq({ #sizes, sizes[1], sizes[2], sizes[21], sizes[22] }, { 22, 100, 50, 100, 50 })
+  t.eq(table.size(last), 150)
+  for _, at in pairs(last) do
+    t.ok(now - at <= 121, "not again")
+  end
+end)
+
+t.test("whoever has to be asked for goes first, and looks of a minute ago fill the request up", function()
+  local requests = {}
+  local _, pass, show = showing(function(ids) requests[#requests + 1] = ids end)
+  show(1, 130)
+  t.eq(#requests, 2)
+  pass(59)
+  show(1, 131)
+  t.eq(requests[3], { string.format("%032x", 131) }, "a newer look doesn't go along")
+  pass(1)
+  show(1, 133)
+  t.eq({ #requests, #requests[4] }, { 4, 100 })
+  t.eq({ requests[4][1], requests[4][2] }, { string.format("%032x", 132), string.format("%032x", 133) })
+  t.eq(table.contains(requests[4], string.format("%032x", 131)), false)
 end)
 
 -- ---- Failures ---------------------------------------------------------------------------------------------------

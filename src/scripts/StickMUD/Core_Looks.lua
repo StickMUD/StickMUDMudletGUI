@@ -16,6 +16,9 @@ local bus, state, timers = StickMUD.bus, StickMUD.state, StickMUD.timers
 
 -- In seconds, but for the first.
 local idsInRequest, patience, freshFor, firstWait, longestWait = 100, 20, 120, 60, 600
+-- A look of this age goes along when others are asked for, or players who came at different times would never share a
+-- request.
+local alongFrom = 60
 -- For how long the player's own look is new enough, and for how long after a save an answer about it can be older.
 local ownFreshFor, oldAnswers = 60, 70
 -- The game answers one message a second at most. For us a pass ends a little earlier, as its way takes a while.
@@ -164,19 +167,27 @@ local function ownId()
   return state.look and state.look.id
 end
 
--- The ids on screen whose look is not known or too old, as many as go into one request.
+-- What the next request asks for: the ids on screen whose look is not known or too old. If there are any, others go
+-- along, as many as it has room for.
 local function due()
-  local ids, seen = {}, {}
+  local ids, along, seen = {}, {}, {}
   for _, shown in pairs(looks.shown) do
     for _, id in ipairs(shown) do
       local known = looks.known[id]
-      if #ids < idsInRequest and not seen[id] and (not known or over(known.at, freshFor)) then
+      if not seen[id] then
         seen[id] = true
-        ids[#ids + 1] = id
+        if not known or over(known.at, freshFor) then
+          ids[#ids + 1] = id
+        elseif over(known.at, alongFrom) then
+          along[#along + 1] = id
+        end
       end
     end
   end
-  return ids
+  for _, id in ipairs(ids[1] and along or {}) do
+    ids[#ids + 1] = id
+  end
+  return { unpack(ids, 1, math.min(#ids, idsInRequest)) }
 end
 
 local function ask()
@@ -264,10 +275,13 @@ local function readTiers(data)
       end
     end
   end
+  local had = {}
   for _, link in ipairs(list(data.links)) do
     link = list(link)
     local name, url = named(link.name), link.url
-    if name and type(url) == "string" and url:find("^https://") then
+    local both = name and type(url) == "string" and url:find("^https://") and name .. "\n" .. url
+    if both and not had[both] then
+      had[both] = true
       made.links[#made.links + 1] = { name = name, url = url }
     end
   end
@@ -545,6 +559,15 @@ function looks.heard()
   end
 end
 
+-- Ends the word that a save went well once others have the new look too. Returns whether it did.
+function looks.endSaved()
+  if state.saving and state.saving.said == isSaved and over(looks.savedAt, oldAnswers) then
+    state.saving = nil
+    return true
+  end
+  return false
+end
+
 -- Keeps nothing of the player's own: neither the look nor the pass, nor what waits for them.
 function looks.forget()
   looks.job, looks.pass, looks.passAt, looks.passFor, looks.mine = nil, nil, nil, nil, nil
@@ -567,7 +590,7 @@ function tick()
 end
 
 -- owner has these ids on screen now, or none. With age, looks that are at least that many seconds old are asked for at
--- once. The others follow when they are two minutes old.
+-- once. The others follow when they are two minutes old, or a minute if a request goes out by then.
 function looks.show(owner, ids, age)
   looks.shown[owner] = ids and ids[1] and ids or nil
   if age then

@@ -232,21 +232,22 @@ local shorter = {
 }
 
 -- Draws the sentence on the page or at the end: at is { x, y, wide, high, html }. Mudlet announces a live region's new
--- text, so a label that takes over a sentence gets its text before it is one.
+-- text, so a label that takes over a sentence gets its text before it is one. So does any label with self.quiet, for a
+-- sentence that nobody has to hear of.
 local function drawSays(self, sheet, parent, at, tip, whole)
   local label = sheet.take("says", function()
     return parts.label(parent, "says", { 0, 0, 10, 10 }, "dim")
   end)
   local x, y, wide, high, html = unpack(at)
-  local other = self.saysLabel ~= label
+  local other = self.saysLabel ~= label or self.quiet
   if other then
-    label:setLiveRegion(self.said == whole and "off" or "polite")
+    label:setLiveRegion((self.quiet or self.said == whole) and "off" or "polite")
   end
   parts.tip(sheet.label("says", "dim", x, y, wide, high, html, self.textSize), tip, whole)
   if other then
     label:setLiveRegion("polite")
   end
-  self.saysLabel, self.said = label, whole
+  self.saysLabel, self.said, self.quiet = label, whole, nil
 end
 
 -- How many lines the sentence of a short end can have in this width. As many are always kept for it.
@@ -297,7 +298,10 @@ local function fillWords(self, form)
     form.words("words_blocked", "An admin has stopped you from setting words.")
     if flair.words then
       form.buttons({ { id = "words_remove", text = "Remove my words", onClick = function()
-        if state.flair.service then
+        -- A click can come before the panel is drawn without the look.
+        if not state.flair then
+          return
+        elseif state.flair.service then
           looks.save({ words = "" })
         else
           typing.press("flair words off", true)
@@ -401,7 +405,9 @@ local function fill(form)
   if flair.tier > 0 then
     form.gap(10)
     form.switch("shown", switchTitle, onOff, flair.shown and "on" or "off", function(value)
-      if state.flair.service then
+      if not state.flair then
+        return
+      elseif state.flair.service then
         looks.save({ shown = value == "on" })
       else
         typing.press("flair show " .. value, true)
@@ -549,6 +555,9 @@ local function save(made)
 end
 
 local function wear()
+  if not state.flair then
+    return
+  end
   -- The words may have changed since the button was drawn.
   settle(panel)
   local made = changes()
@@ -856,7 +865,10 @@ function panel:draw(topic, name)
   panels.tabs("flair")
   -- Mudlet does not tell when somebody types into a command line of ours.
   timers.every("panel.flair", function()
-    if self.input and self.input.typed() ~= self.text or isOver(self.sent) then
+    if looks.endSaved() then
+      self.quiet = true
+      panels.refresh("flair")
+    elseif self.input and self.input.typed() ~= self.text or isOver(self.sent) then
       panels.refresh("flair")
     end
   end)
@@ -865,7 +877,7 @@ end
 function panel:away()
   card.rest(self.look)
   self.finery.undress()
-  self.begun = false
+  self.begun, self.quiet = false, nil
   looks.needTiers("flair", false)
   looks.heard()
 end
