@@ -1,7 +1,8 @@
 # The pictures in this folder
 
-The race portraits in `races/`, the realm scenes in `scenes/`, the portrait frames in `frames/`, the banners in
-`banners/`, the moving pictures in `movement/` and the themes in `themes/` belong to StickMUD Entertainment, LLC.
+The race portraits in `races/`, the portraits of the druids' shapes in `beasts/`, the realm scenes in `scenes/`, the
+portrait frames in `frames/`, the banners in `banners/`, the moving pictures in `movement/` and the themes in `themes/`
+belong to StickMUD Entertainment, LLC.
 
 They are not under the MIT License that covers this project's code. You may use them only as part of this package.
 For any other use, ask StickMUD Entertainment, LLC first.
