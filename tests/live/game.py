@@ -9,7 +9,7 @@ comment.
 
 It also stands in for the supporter service, with the tiers in tests/service/tiers.json. With --service it uses one that
 runs on this computer, at http://127.0.0.1:<port> or http://localhost:<port>, as the game does: with the token in
-SUPPORTERS_GAME_TOKEN. After Char.Look the game gives a pass for that character each time Mudlet asks with
+SUPPORTERS_GAME_TOKEN. After Char.Look.Info the game gives a pass for that character each time Mudlet asks with
 Char.Look.Edit, but only one a second.
 
     gmcp <Message> <json>   sends a GMCP message. "now+90" in it becomes the time 90 seconds from now, as a number, and
@@ -526,7 +526,7 @@ class Game:
             body = re.sub(r'"now([+-]\d+)"', lambda found: str(int(time.time()) + int(found.group(1))), body)
             body = body.replace('"service"', json.dumps(self.service.address))
             data = json.loads(body)
-            if message == "Char.Look":
+            if message == "Char.Look.Info":
                 self.own = data["id"]
                 self.service.meet(self.own)
             elif message == "Char.Flair":

@@ -1107,7 +1107,7 @@ function state.lookOf(flair)
   return made
 end
 
--- Of Char.Look and Char.Flair the last one tells which system the game uses.
+-- Of Char.Look.Info and Char.Flair the last one tells which system the game uses.
 on["Char.Flair"] = function(body)
   local on = leaveLooks()
   if type(body) ~= "table" then
@@ -1270,7 +1270,7 @@ function state.redress(ids)
   end
 end
 
-on["Char.Look"] = function(body)
+on["Char.Look.Info"] = function(body)
   body = list(body)
   if not StickMUD.looks.use(body.url) then
     debugc("StickMUD: the game named an address for the looks of players that is not one of ours.")
