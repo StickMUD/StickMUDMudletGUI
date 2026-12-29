@@ -49,8 +49,8 @@ local function hear(m, channel, talker, text, tag)
 end
 
 -- The same from a game that says how to answer a line.
-local function hearId(m, id, channel, talker, text)
-  m.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = text, reply_id = id })
+local function hearId(m, id, channel, talker, text, tag)
+  m.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = text, reply_id = id, tag = tag })
   m.advance(0)
 end
 
@@ -769,6 +769,20 @@ t.test("a game that sends no ids is asked for the talker's last line", function(
   m.receive("Comm.Channel.List", channels("chat", "kingdom"))
   hear(m, "kingdom", "jord", "Duke Jord: hello")
   t.ok(not offersReply(m), "the channel takes no replies")
+end)
+
+t.test("a line with a tag is answered only by its id, also before the first line that has one", function()
+  for _, name in ipairs({ "Copilot", "Tamarindo" }) do
+    local m = window()
+    hear(m, "newbie", name:lower(), "[Newbie] " .. name .. " smiles.", { "[Newbie] ", "" })
+    t.ok(not offersReply(m), name)
+    t.ok(piece(m, name).command, "the name is a link all the same")
+    hearId(m, "3f9a1c", "newbie", "copilot", "[Newbie Copilot] hi", { "[Newbie ", "]" })
+    t.eq(reply(m), "channel newbie reply 3f9a1c ")
+  end
+  local m = window()
+  hear(m, "newbie", "copilot", "[Newbie] Copilot waves.")
+  t.eq(reply(m), "channel newbie reply Copilot ", "a game without tags and ids")
 end)
 
 t.test("once a line had an id, a line without one cannot be answered", function()

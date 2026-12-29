@@ -214,10 +214,12 @@ end
 
 local noReplies = { broadcast = true, event = true, info = true, kingdom = true, mort = true, Party = true }
 
--- The command that answers a line, or nil. A game that gives no ids finds the talker's last line by the name.
+-- The command that answers a line, or nil. A game that gives no ids finds the talker's last line by the name. One
+-- that sends tags gives them, and a line without an id then takes no reply.
 local function replyTo(line, named)
   local target = line.replyId
-  if not target and named and not line.game.givesIds and canTalk(line) and not noReplies[line.channel] then
+  if not target and named and not line.tag and not line.game.givesIds and canTalk(line)
+    and not noReplies[line.channel] then
     target = line.who:match("^[A-Za-z]+$")
   end
   if target and line.channel:find("^[@&]?[A-Za-z0-9_-]+$") then
