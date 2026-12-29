@@ -81,6 +81,10 @@ end
 local function isOwn(line)
   local who = line.who
   if not who then
+    -- Somebody without a name here spoke, so what follows is what they said.
+    if line.tag and line.tag.after ~= "" then
+      return false
+    end
     local words = line.text:sub(leadEnd(line) + 1):gsub("^:+[%w_+-]+: ", ""):gsub("^[^A-Za-z]+", "")
     if words:find("^You ") then
       return true
@@ -146,9 +150,13 @@ local function findName(line)
   local from = start
   while line.who do
     local first, last = text:find(line.who, from, true)
-    local between = text:sub(start, (first or 1) - 1)
-    if not first or (tag or line.tab ~= "party") and between:find("[%w%)]: ")
-      or after ~= "" and between:find(after, 1, true) then
+    if not first then
+      return
+    end
+    local between = text:sub(start, first - 1)
+    if (tag or line.tab ~= "party") and between:find("[%w%)]: ") then
+      return
+    elseif after ~= "" and between:find(after, 1, true) then
       return
     elseif text:sub(last + 1, last + #after) == after
       and not (line.who:find("%a$") and text:find("^%a", last + 1)) then
@@ -256,10 +264,19 @@ local function rowsSince(name, before)
   return (getLineCount(name) - before - 1) % batch + 1
 end
 
+-- Some channels have their sign after the name: "Genin Rina > Ninja >>".
+local function signAfter(line, closing)
+  if line.tag then
+    return not line.tag.before:find("%S")
+  end
+  return closing:find("%a") ~= nil
+end
+
 -- Where the channel's sign is in what comes before a name or after it.
-local function findSign(text, tag)
+local function findSign(text, line)
+  local tag = line.tag
   if tag then
-    local sign = (tag.before:find("%S") and tag.before or tag.after):match("^%s*(.-)%s*$")
+    local sign = (signAfter(line) and tag.after or tag.before):match("^%s*(.-)%s*$")
     if sign ~= "" then
       return text:find(sign, 1, true)
     end
@@ -274,7 +291,7 @@ end
 
 -- Writes what comes before a name or after it. The channel's sign in it is a link when the player can talk there.
 local function writeSign(name, tint, text, line)
-  local from, last = findSign(text, line.tag)
+  local from, last = findSign(text, line)
   if from and canTalk(line) then
     say(name, tint, text:sub(1, from - 1))
     link(name, tint, text:sub(from, last), "Talk on " .. line.channel,
@@ -311,8 +328,7 @@ local function write(console, line, times)
   if named then
     local closed = closingFrom(line, last + 1)
     local closing = text:sub(last + 1, closed)
-    -- Some channels have their sign after the name: "Genin Rina > Ninja >>".
-    local after = closing:find("%a") ~= nil
+    local after = signAfter(line, closing)
     local writeBefore, writeAfter = after and say or writeSign, after and writeSign or say
     writeBefore(name, tint, text:sub(1, first - 1), line)
     setBold(name, true)

@@ -243,6 +243,11 @@ t.test("what the player does without a word of speech is no news either", functi
     { "Tell", 0, "(tell) Rowena waves." }, { "Party", "", "[Party: Notice] The party is disbanded." },
     { "Tell", "rowena", "Rowena tells you: Tamarindo!" },
     { "Party", "", "[Party] The party is disbanded.", { "[Party]", "" } },
+    { "ninjakanbu", "", "Someone <Kanbu> You there?", { "", " <Kanbu>" } },
+    { "ninjakanbu", "", "Someone <Kanbu> Tamarindo rocks", { "", " <Kanbu>" } },
+    { "ninja", "", "Genin Someone > Ninja >> You there?", { "", " > Ninja >>" } },
+    { "fighter", "", "Fighter =Captain Someone= You there?", { "Fighter =", "=" } },
+    { "Party", "", "[Party: Someone] You there?", { "[Party: ", "]" } },
   }) do
     t.eq(news(unpack(one)), 1, one[3])
   end
@@ -899,6 +904,8 @@ t.test("the sign is a link wherever the game writes it, also on a line that name
     { "ninjakanbu", "", "Someone <Kanbu> hi", "<Kanbu>", "ninjakanbu ", { "", " <Kanbu>" } },
     { "fighter", "rina", "Fighter =Captain Rina= hi", "Fighter =", "fighter ", { "Fighter =", "=" } },
     { "Party", "mira", "Party, Mira: ready?", "Party,", "party say ", { "Party, ", "" } },
+    { "ninja", "rina", "Genin Rina >> hi", ">>", "ninja ", { "", " >>" } },
+    { "ninja", "rina", "Ninja Rina (Guild) hi", "Ninja", "ninja ", { "Ninja ", " (Guild)" } },
   }) do
     local channel, talker, text, sign, command, tag = unpack(row)
     clearCmdLine()

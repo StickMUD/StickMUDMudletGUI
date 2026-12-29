@@ -369,7 +369,7 @@ t.test("a line holds the channel's tag, when the game sends one that fits", func
   t.eq(heardTag("Party", "", "[Party] The party is disbanded.", { "[Party]", "" }), { before = "[Party]", after = "" })
   t.eq(heardTag("newbie", "tam", "[Newbie Tam] hi"), nil)
   for _, tag in ipairs({ "x", 5, yajl.null, {}, { "[Newbie " }, { "zz", "" }, { "[Newbie ", ">" }, { "[Newbie ", 5 },
-    { 5, "]" } }) do
+    { 5, "]" }, { "[Newbie ", "]", "" } }) do
     t.eq(heardTag("newbie", "tam", "[Newbie Tam] hi", tag), nil)
   end
 end)

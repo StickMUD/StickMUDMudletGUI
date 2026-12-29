@@ -912,9 +912,9 @@ end
 -- What the game says is the channel's in a line: the text before the talker's name and the text after it. nil when it
 -- says nothing, or something that is not in the line.
 local function tagIn(sent, words)
-  local before, after = list(sent)[1], list(sent)[2]
-  if type(before) == "string" and type(after) == "string" and words:sub(1, #before) == before
-    and words:find(after, #before + 1, true) then
+  local before, after, more = unpack(list(sent), 1, 3)
+  if type(before) == "string" and type(after) == "string" and more == nil
+    and words:sub(1, #before) == before and words:find(after, #before + 1, true) then
     return { before = before, after = after }
   end
 end
