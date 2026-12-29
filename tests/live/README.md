@@ -42,6 +42,7 @@ there was a Lua error, or when something a script looks for is not there. Only f
 | `help.txt` | the Help panel: before the list, the categories, one open, the filter, nothing found, every page at once and how long that takes, large text |
 | `sound.txt` | the Sound and Support panels: not signed in, each row, what presses send and leave behind, something that plays, narrow and with large text |
 | `settings.txt` | the Settings panel: each page, the game's window matched in both themes and given back, panels turned off, the reset, narrow and with large text |
+| `display.txt` | "Colors and gags": before the game's list of settings comes, each tab, the page of a message, a group, a link and a heading, changes that the game sends, large text. Also for 1000x700 and 800x600, day and night |
 | `map.txt` | the map in each place, a room it does not have, more exits than fit |
 | `mapwindow.txt` | the map open in Mudlet's own window at the start |
 | `mapbutton.txt` | the Map button on Mudlet's toolbar while the GUI runs, in each layout |

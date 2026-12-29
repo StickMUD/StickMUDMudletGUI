@@ -62,6 +62,13 @@ How a card looks is up to its player. It can have a few words of their own and a
 supporter can also have a frame, a scene and a heart, and with the higher tiers a living edge, a crest at its top and a
 sweep that goes over it when it opens. On your own card, "Your flair" lets you choose how yours looks.
 
+## Colors and gags
+
+Type `gui colors`, or open Settings and press "Colors and gags". There you see each kind of message in the color it has
+now. Click a name to change its color and effects, or use the switch beside it to hide those messages. "All of Combat"
+changes every message about a fight at once, and "Undo" takes back your last change. Channels, links and headings have
+their own tabs. Each click sends the same command you could type, so `colors` and `gag` in the game do the same.
+
 ## Your flair
 
 Click your own name and press "Your flair". Or click the heart at the right edge of the window and press "Try it on".

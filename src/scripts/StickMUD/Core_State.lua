@@ -9,13 +9,14 @@ local modules = {
   "Core 1", "Char 1", "Char.Items 1", "Char.Abilities 1", "Char.Cooldowns 1", "Char.Resistances 1",
   "Char.Defenses 1", "Char.Afflictions 1", "Char.Buffs 1", "Char.Guild 1", "Char.Help 1", "Char.Guild.Help 1",
   "Char.Training 1", "Char.Session 1", "Char.Events 1", "Room 1", "Comm.Channel 1", "Group 1", "Game 1",
-  "Game.Players 1", "Game.Events 1", "Char.Look 1",
+  "Game.Players 1", "Game.Events 1", "Char.Look 1", "Char.Display 1",
 }
 
 -- "moment", "player" and "guildPage" report that something happened, so clear() leaves them out.
 local topics = {
   "connected", "vitals", "enemy", "status", "stats", "room", "people", "items", "effects", "resists", "channels",
   "players", "party", "events", "training", "gains", "help", "flair", "guild",
+  "display",
 }
 
 local vitalNumbers = { "hp", "maxhp", "sp", "maxsp", "fp", "maxfp", "nl" }
@@ -225,12 +226,18 @@ local function leaveLooks()
   return on
 end
 
+-- The player's colors and gags: what each of them is now, all that can be set, and whether the game was asked for that.
+local function forgetDisplay()
+  state.display, state.displayCatalog, state.displayAsked, state.displayLast = nil, nil, nil, nil
+end
+
 function state.clear()
   leaveLooks()
   for key, value in pairs(empty()) do
     state[key] = value
   end
   state.party, state.flair, state.guild, state.unlistedSince, state.signedIn = nil, nil, nil, nil, nil
+  forgetDisplay()
   StickMUD.timers.stop("state")
   forgetRequests()
   for _, topic in ipairs(topics) do
@@ -260,6 +267,8 @@ local function belongsTo(name)
     end
     publish("flair", nil)
     publish("guild", nil)
+    forgetDisplay()
+    bus.emit("display")
   end
   if state.chatOwner and state.chatOwner ~= name then
     state.chat = noChat()
@@ -1687,6 +1696,105 @@ end
 function state.guildPage(topic)
   if text(topic) then
     sendGMCP("Char.Guild.Help.Info " .. yajl.to_string(topic))
+  end
+end
+
+-- ---- Colors and gags -------------------------------------------------------------------------------------------
+
+local displayParts = { "messages", "channels", "links", "styles", "gags" }
+
+on["Char.Display.Values"] = function(body)
+  body = list(body)
+  local display = { background = text(body.background) }
+  for _, part in ipairs(displayParts) do
+    display[part] = copy(list(body[part]))
+  end
+  state.display = display
+  bus.emit("display")
+end
+
+-- Only the entries that changed. The last one tells which of the game's two commands takes it back.
+on["Char.Display.Update"] = function(body)
+  if not state.display then
+    return
+  end
+  body = list(body)
+  local display = copy(state.display)
+  display.background = text(body.background) or display.background
+  for _, part in ipairs(displayParts) do
+    local changed = list(body[part])
+    if next(changed) ~= nil then
+      display[part] = copy(display[part])
+      for id, value in pairs(changed) do
+        display[part][id] = value
+      end
+      state.displayLast = part == "gags" and "gag" or "colors"
+    end
+  end
+  state.display = display
+  bus.emit("display")
+end
+
+-- A command of the catalog goes to the game, so it has to look like one.
+local function command(v)
+  v = text(v)
+  return v and v:find("^[a-z][A-Za-z0-9 _-]*$") and v or nil
+end
+
+local function displayEffects(all)
+  local made = {}
+  for _, one in ipairs(list(all)) do
+    one = list(one)
+    local name, flag = text(one.name), text(one.flag)
+    if name and flag and flag:find("^%-%a+$") then
+      made[#made + 1] = { name = name, flag = flag, values = list(one.values) }
+    end
+  end
+  return made
+end
+
+local function displayItems(all)
+  local made = {}
+  for _, one in ipairs(list(all)) do
+    one = list(one)
+    local id, does = text(one.id), command(one.command)
+    if id and does then
+      made[#made + 1] = { id = id, name = text(one.name) or id, desc = text(one.desc), command = does,
+        hidden = text(one.hidden) or "hidden", shown = text(one.shown) or "shown",
+        hiddenDesc = text(one.hidden_desc), shownDesc = text(one.shown_desc) }
+    end
+  end
+  return made
+end
+
+on["Char.Display.Catalog"] = function(body)
+  body = list(body)
+  local catalog = { colors = {}, hex = {}, effects = displayEffects(body.effects),
+    linkEffects = displayEffects(body.link_effects), groups = {} }
+  for _, one in ipairs(list(body.colors)) do
+    one = list(one)
+    local name, hex = text(one.name), text(one.hex)
+    if name and name:find("^[a-z]+$") and hex and hex:find("^#%x%x%x%x%x%x$") then
+      catalog.colors[#catalog.colors + 1], catalog.hex[name] = name, lower(hex)
+    end
+  end
+  for _, one in ipairs(list(body.groups)) do
+    one = list(one)
+    local tab, id, items = text(one.tab), text(one.id), displayItems(one.items)
+    if tab and id and items[1] then
+      catalog.groups[#catalog.groups + 1] = { tab = tab, id = id, name = text(one.name) or id, desc = text(one.desc),
+        command = command(one.command), items = items }
+    end
+  end
+  state.displayCatalog = catalog
+  bus.emit("display")
+end
+
+-- The catalog is long, so the game sends it only on request. Once in a connection is enough.
+function state.askDisplay()
+  if state.display and not state.displayAsked then
+    state.displayAsked = true
+    sendGMCP("Char.Display.List")
   end
 end
 

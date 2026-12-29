@@ -207,6 +207,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Panel Display"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Panel Settings"
     },
     {
