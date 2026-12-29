@@ -23,6 +23,13 @@ local races = {
   "hobgoblin", "giant", "orc", "half-ogre", "duergar", "gnoll", "deep gnome", "tiefling", "illithid", "firbolg",
 }
 
+-- The shapes a druid can take, as the game's druid_forms.h spells them. The game sends the shape as the race.
+local beasts = {
+  "wolf", "stag", "otter", "bear", "panther", "boar", "hawk", "crocodile", "ape", "dire wolf", "elk", "owl",
+  "great bear", "lynx", "eagle", "dire boar", "shadow cat", "thunder hawk", "stone tortoise", "flame fox",
+  "frost stag", "griffinkin", "ancient stag", "primal wyrmkin", "world-tree owl",
+}
+
 -- What Qt's SVG Tiny 1.2 draws and the icons need.
 local elements = { svg = true, g = true, path = true, circle = true, ellipse = true, rect = true }
 
@@ -154,29 +161,44 @@ t.test("no two icons are the same drawing", function()
   end
 end)
 
+local function isPortrait(path, seen)
+  local picture = read(path)
+  t.eq(pngSize(picture), { 208, 232 }, path)
+  local palette = pngPart(picture, "PLTE") or ""
+  t.ok(#palette > 0 and #palette / 3 <= 32, path .. " has " .. #palette / 3 .. " tones")
+  local lightest = "#000000"
+  for red, green, blue in palette:gmatch("(.)(.)(.)") do
+    local tone = string.format("#%02x%02x%02x", red:byte(), green:byte(), blue:byte())
+    lightest = tone > lightest and tone or lightest
+  end
+  t.eq(lightest, StickMUD.theme.color("paper"), path)
+  t.eq(seen[picture], nil, path)
+  seen[picture] = path
+end
+
 t.test("every race has a portrait of each gender, on the theme's paper", function()
   t.mudlet()
   local portraitPath, seen = StickMUD.parts.portraitPath, {}
   for _, race in ipairs(races) do
     local male, female = portraitPath(race, "male"), portraitPath(race, "female")
-    for _, path in ipairs({ male, female }) do
-      local picture = read(path)
-      t.eq(pngSize(picture), { 208, 232 }, path)
-      local palette = pngPart(picture, "PLTE") or ""
-      t.ok(#palette > 0 and #palette / 3 <= 32, path .. " has " .. #palette / 3 .. " tones")
-      local lightest = "#000000"
-      for red, green, blue in palette:gmatch("(.)(.)(.)") do
-        local tone = string.format("#%02x%02x%02x", red:byte(), green:byte(), blue:byte())
-        lightest = tone > lightest and tone or lightest
-      end
-      t.eq(lightest, StickMUD.theme.color("paper"), path)
-      t.eq(seen[picture], nil, path)
-      seen[picture] = path
-    end
+    isPortrait(male, seen)
+    isPortrait(female, seen)
     t.eq(portraitPath(race, "neuter"), male)
     t.eq(portraitPath(race:upper(), "FEMALE"), female)
   end
   t.eq(#lines('ls "' .. root .. '/src/resources/art/races"'), 44)
+end)
+
+t.test("every shape of a druid has one portrait, whatever the gender", function()
+  t.mudlet()
+  local portraitPath, seen = StickMUD.parts.portraitPath, {}
+  for _, beast in ipairs(beasts) do
+    local path = portraitPath(beast, "male")
+    isPortrait(path, seen)
+    t.eq(portraitPath(beast:upper(), "female"), path)
+    t.eq(portraitPath(beast, nil), path)
+  end
+  t.eq(#lines('ls "' .. root .. '/src/resources/art/beasts"'), 25)
 end)
 
 t.test("a race the package does not know gets the neutral mark", function()
@@ -606,7 +628,7 @@ end)
 t.test("README and CREDITS name every kind of picture, and CREDITS what draws them", function()
   for _, name in ipairs({ "README.md", "CREDITS.md" }) do
     local text = read(root .. "/" .. name):gsub("%s+", " ")
-    t.has(text, "The race portraits, the realm scenes, the frames, the banners, the moving pictures and the themes")
+    t.has(text, "The portraits, the realm scenes, the frames, the banners, the moving pictures and the themes")
     t.has(text, "belong to StickMUD Entertainment, LLC")
   end
   t.has(read(root .. "/CREDITS.md"), "tools/flair_art.py")

@@ -9,11 +9,10 @@ out="$repo/src/resources/art"
 sheet="#191a1d,#e6e4dc"
 eyes=44
 
-mkdir -p "$out/races" "$out/scenes"
+mkdir -p "$out/races" "$out/beasts" "$out/scenes"
 
 portrait() {
-  local race=$1 gender=$2 x=$3 y=$4 height=$5 folder=races box
-  [[ $gender == female ]] && folder=races-female
+  local drawing=$1 made=$2 x=$3 y=$4 height=$5 box
   local width=$((height * 208 / 232)) left top
   left=$((x - width / 2))
   top=$((y - height * eyes / 100))
@@ -22,17 +21,19 @@ portrait() {
     erase+=(-draw "rectangle ${box/-/ }")
   done
   # Some pieces reach beyond the drawing; that part is white, like the drawing's own margin.
-  magick "$art/$folder/$race.png" "${erase[@]}" -background white \
+  magick "$art/$drawing.png" "${erase[@]}" -background white \
     -extent "${width}x${height}$(printf '%+d%+d' "$left" "$top")" +repage \
     -colorspace Gray -filter Lanczos -resize '208x232!' -level '6%,94%' +dither -posterize 32 \
-    +level-colors "$sheet" -strip -define png:exclude-chunks=date,time "PNG8:$out/races/$race-$gender.png"
+    +level-colors "$sheet" -strip -define png:exclude-chunks=date,time "PNG8:$out/$made.png"
 }
 
 # race, gender, middle of the face, height of the eyes, height of the piece to cut out, and boxes to leave blank: the
 # giants' birds, which a cut close enough for the face would slice through
 while read -r race gender x y height blank; do
+  folder=races
+  [[ $gender == female ]] && folder=races-female
   # shellcheck disable=SC2086
-  portrait "$race" "$gender" "$x" "$y" "$height" $blank </dev/null
+  portrait "$folder/$race" "races/$race-$gender" "$x" "$y" "$height" $blank </dev/null
 done <<'PORTRAITS'
 aasimar male 431 249 380
 aasimar female 424 260 400
@@ -79,6 +80,39 @@ tiefling female 426 296 617
 troll male 475 223 500
 troll female 470 207 500
 PORTRAITS
+
+# The shapes a druid can take, one portrait each: the shape, and then as above. tools/beasts.json has the words they
+# were drawn from. Where the eyes sit high in the drawing, the height given is a point below them, so that less of the
+# piece stays empty.
+while read -r beast x y height; do
+  portrait "beasts/$beast" "beasts/$beast" "$x" "$y" "$height" </dev/null
+done <<'BEASTS'
+ancient-stag 411 397 790
+ape 432 271 560
+bear 440 230 600
+boar 457 260 580
+crocodile 490 203 560
+dire-boar 457 263 600
+dire-wolf 470 252 620
+eagle 420 215 560
+elk 404 364 740
+flame-fox 395 372 768
+frost-stag 410 384 760
+great-bear 411 190 520
+griffinkin 420 271 680
+hawk 386 150 440
+lynx 410 282 600
+otter 475 216 520
+owl 373 208 520
+panther 454 249 600
+primal-wyrmkin 348 268 620
+shadow-cat 430 260 640
+stag 378 347 700
+stone-tortoise 565 262 320
+thunder-hawk 432 303 700
+wolf 408 278 640
+world-tree-owl 389 282 450
+BEASTS
 
 # The drawings carry a printed frame and a scribbled signature, so the margin goes, as on the website.
 for realm in fire water earth wind spirit; do

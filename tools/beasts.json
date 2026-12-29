@@ -1,0 +1,107 @@
+{
+  "_about": "The words the druids' shapes were drawn from, on a Mac with the model and settings of tools/art/generate.sh in the website's repository, at 768 by 768. Each prompt is the style, the beast's own words and the portrait's, and the seed gives the same drawing again. tools/art.sh cuts the portraits from .art/beasts in the website's folder.",
+  "style": "A black ink woodcut print on plain white paper, in the style of a sixteenth-century chapbook illustration. Bold hand-carved lines, dense parallel hatching for shadow, no grey tones, no colour.",
+  "portrait": "Three-quarter view, head and shoulders, centred, plain white background, no border, no text.",
+  "beasts": {
+    "ancient-stag": {
+      "seed": 7,
+      "prompt": "Bust portrait of an ancient grove-stag, very old: huge branching antlers like the crown of an oak tree with leaves, moss and lichen hanging from them, a long beard of fur under the throat, deep old eyes."
+    },
+    "ape": {
+      "seed": 7,
+      "prompt": "Bust portrait of a silverback gorilla, a wild animal: a heavy brow, broad nostrils, a high crested head, pale fur on huge shoulders, uncomfortably alert eyes."
+    },
+    "bear": {
+      "seed": 8,
+      "prompt": "Bust portrait of a great forest bear, a wild animal, its fur drawn only with black lines on white: a massive broad head, small round ears, heavy shoulders, a few old leaves caught in the shaggy fur, small knowing eyes."
+    },
+    "boar": {
+      "seed": 7,
+      "prompt": "Bust portrait of a thickset wild boar, a wild animal: a long heavy snout, two short upturned tusks, bristles stiff along the neck and spine, small eyes, pointed hairy ears."
+    },
+    "crocodile": {
+      "seed": 7,
+      "prompt": "Bust portrait of a hulking crocodile, a wild animal, its head raised: long toothy jaws closed, ridged armoured plates along the neck and back, a cold patient slit-pupilled eye."
+    },
+    "dire-boar": {
+      "seed": 7,
+      "prompt": "Bust portrait of a dire boar, a huge ancient beast: a monstrous scarred head, two cracked tusks as long as a forearm curving up past the eyes, a tall crest of bristles, small old hateful eyes."
+    },
+    "dire-wolf": {
+      "seed": 8,
+      "prompt": "Bust portrait of a dire wolf, a huge ancient beast: a massive scarred head, a pale streaked mane bristling around the neck, lips drawn back from great fangs, fierce eyes, wisps of smoke in the fur."
+    },
+    "eagle": {
+      "seed": 8,
+      "prompt": "Bust portrait of an eagle, a wild bird, head and breast only, no legs: a proud flat-crowned head whose feathers are all dark, a long heavy hooked beak, long pointed feathers down the nape, a fierce gaze into the distance, wings tucked at its sides."
+    },
+    "elk": {
+      "seed": 7,
+      "prompt": "Bust portrait of a great elk, a wild animal: a proud raised head, very broad sweeping antlers with many points, a shaggy dark mane on the neck, breath steaming from the nostrils."
+    },
+    "flame-fox": {
+      "seed": 7,
+      "prompt": "Bust portrait of a flame fox, a fox spirit: a slender pointed face, large ears, sly bright eyes, and behind it nine tails fanned out, each one ending in curling flames drawn only with black lines."
+    },
+    "frost-stag": {
+      "seed": 7,
+      "prompt": "Bust portrait of a frost stag, a winter spirit in the shape of a stag: tall antlers made of jagged ice crystals and hung with icicles, frost on the brow and muzzle, a cloud of breath, snowflakes around the head."
+    },
+    "great-bear": {
+      "seed": 7,
+      "prompt": "Bust portrait of a towering primal bear, an ancient beast seen from below, reared up: an enormous head, shaggy fur drawn only with black lines on white, a roaring open mouth with great teeth, shoulders like a hill."
+    },
+    "griffinkin": {
+      "seed": 7,
+      "prompt": "Bust portrait of a young griffin: the head of an eagle with a hooked beak and tall pointed feathered ears, a feathered neck meeting a lion's furred chest, two great wings folded high behind it."
+    },
+    "hawk": {
+      "seed": 7,
+      "prompt": "Bust portrait of a red-tailed hawk, a wild bird: a small sharp-eyed head tilted a little in thought, a short hooked beak, a pale breast streaked with dark feathers, folded wings."
+    },
+    "lynx": {
+      "seed": 7,
+      "prompt": "Bust portrait of a snow lynx, a wild cat: long black tufts on the ears, a wide ruff of pale fur around the cheeks, frost on the whiskers, calm slanted eyes."
+    },
+    "otter": {
+      "seed": 7,
+      "prompt": "Bust portrait of a river otter, a wild animal: a sleek flat head, tiny round ears, a broad whiskered muzzle, very awake round eyes, wet fur slicked tight on a long neck."
+    },
+    "owl": {
+      "seed": 7,
+      "prompt": "Bust portrait of a great horned owl, a wild bird: a round face, two tall ear tufts, huge round eyes, a small hooked beak, finely barred breast feathers."
+    },
+    "panther": {
+      "seed": 8,
+      "prompt": "Bust portrait of a black panther, a wild animal: a sleek dark head drawn with fine white and black hatching, round ears, pale unblinking eyes, mouth closed, strong shoulders."
+    },
+    "primal-wyrmkin": {
+      "seed": 7,
+      "prompt": "Bust portrait of a primal wyrmkin, a low-slung wingless lesser dragon: a long scaled snout, short swept-back horns, a crest of spines down the neck, smoke curling from the nostrils, a considering slit-pupilled eye."
+    },
+    "shadow-cat": {
+      "seed": 8,
+      "prompt": "Bust portrait of a shadow cat, a spirit in the shape of a panther: a broad heavy dark head with small round ears drawn with dense hatching, blank glowing white eyes, its neck and shoulders dissolving into long curling wisps of smoke."
+    },
+    "stag": {
+      "seed": 7,
+      "prompt": "Bust portrait of a young forest stag, a wild animal: a long slender head, tall ears, a pair of short neat antlers with few points, alert dark eyes, a slim neck."
+    },
+    "stone-tortoise": {
+      "seed": 7,
+      "prompt": "Close-up bust portrait of only the head, long neck and shoulders of an ancient stone tortoise, no legs, no ground: a wrinkled old beaked head with wise heavy-lidded eyes, and rising behind the neck the front edge of a shell made of cracked stone plates with moss and small ferns growing on it."
+    },
+    "thunder-hawk": {
+      "seed": 7,
+      "prompt": "Bust portrait of a thunder hawk, a storm spirit in the shape of a hawk: a fierce open beak, storm-ruffled feathers standing up on the head, both wings raised, forked lightning running along the feathers."
+    },
+    "wolf": {
+      "seed": 7,
+      "prompt": "Bust portrait of a lean wolf, a wild animal on no leash: long muzzle, mouth closed, bright attentive eyes, pricked ears, a thick ruff of fur at the neck."
+    },
+    "world-tree-owl": {
+      "seed": 7,
+      "prompt": "Bust portrait of a world-tree owl, a vast owl older than the woods: a broad heart-shaped face, enormous dark eyes with stars in them, feathers like overlapping oak leaves, bare tree branches rising behind its head like a crown."
+    }
+  }
+}

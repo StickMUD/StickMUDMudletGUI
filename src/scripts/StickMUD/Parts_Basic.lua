@@ -13,12 +13,26 @@ for _, race in ipairs({
   races[race] = race:gsub(" ", "-")
 end
 
+-- The shapes a druid can take. The game sends the shape as the race while it lasts.
+local beasts = {}
+for _, beast in ipairs({
+  "ancient stag", "ape", "bear", "boar", "crocodile", "dire boar", "dire wolf", "eagle", "elk", "flame fox",
+  "frost stag", "great bear", "griffinkin", "hawk", "lynx", "otter", "owl", "panther", "primal wyrmkin", "shadow cat",
+  "stag", "stone tortoise", "thunder hawk", "wolf", "world-tree owl",
+}) do
+  beasts[beast] = beast:gsub(" ", "-")
+end
+
 function parts.iconPath(name)
   return resources .. "icons/" .. name .. ".svg"
 end
 
 function parts.portraitPath(race, gender)
-  local file = races[tostring(race):lower()]
+  local name = tostring(race):lower()
+  if beasts[name] then
+    return resources .. "art/beasts/" .. beasts[name] .. ".png"
+  end
+  local file = races[name]
   if not file then
     return parts.iconPath("person")
   end

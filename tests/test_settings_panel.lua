@@ -667,7 +667,7 @@ t.test("about: version, credits, licenses and links", function()
   local m = window("settings", "about")
   local said = all(m, "settings")
   for _, part in ipairs({ "Version " .. StickMUD.app.version, "MIT License",
-    "The race portraits, the realm scenes, the frames, the banners, the moving pictures and the themes belong to "
+    "The portraits, the realm scenes, the frames, the banners, the moving pictures and the themes belong to "
       .. "StickMUD Entertainment, LLC.",
     "The icons, with the mark and the signs of the five realms, are under the same license.", "Vollkorn",
     "Grenze Gotisch", "Commit Mono", "SIL Open Font License 1.1", "https://discord.gg/BduazjAKxR" }) do
