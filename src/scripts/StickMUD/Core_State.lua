@@ -1891,7 +1891,7 @@ function state.start(wanted, unused)
   state.stop()
   state.modules, state.unused = wanted, unused
   for message, handle in pairs(on) do
-    -- For Char.Look.Pass Mudlet raises the event of Char.Look as well, and says which message came.
+    -- Mudlet raises an event for each part of a message's name, and says which message came.
     listen("gmcp." .. message, function(event, came)
       if (came or event) == event then
         handle(read(message))
