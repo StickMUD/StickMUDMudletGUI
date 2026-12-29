@@ -194,6 +194,26 @@ t.test("a link has a line of its own color, and kinds of underline", function()
   t.eq(commands(m), { "colors link focus to -d gold" })
 end)
 
+t.test("links that Mudlet reports late get their settings", function()
+  local m = window("links")
+  local catalog, values = frame("catalog"), frame("values")
+  local groups = {}
+  for _, group in ipairs(catalog.groups) do
+    groups[#groups + 1] = group.tab ~= "links" and group or nil
+  end
+  catalog.groups, values.links = groups, {}
+  m.receive("Char.Display.Catalog", catalog)
+  m.receive("Char.Display.Values", values)
+  m.advance(0)
+  t.eq(piece(m, "links_page_links_focus"), nil)
+  t.has(says(m, "links_page_none"), "Mudlet did not say that it shows links")
+  m.receive("Char.Display.Catalog", frame("catalog"))
+  m.receive("Char.Display.Values", frame("values"))
+  m.advance(0)
+  t.ok(piece(m, "links_page_links_focus"))
+  t.eq(asked(m), 1)
+end)
+
 t.test("a heading takes a whole setting, so a change sends along what it has", function()
   local m = window("styles")
   press(m, "styles_page_styles_heading1")
