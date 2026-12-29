@@ -6,7 +6,7 @@ local discord = "https://discord.gg/BduazjAKxR"
 local old = panels.defs.settings
 
 local panel = { id = "settings", title = "Settings", icon = "gear", page = old and old.page or "layout",
-  topics = { "settings", "layout", "match", "channels", "sound", "chosen" } }
+  topics = { "settings", "layout", "match", "channels", "sound", "chosen", "display" } }
 
 local onOff = { { id = "on", text = "On" }, { id = "off", text = "Off" } }
 local showHide = { { id = "show", text = "Show" }, { id = "hide", text = "Hide" } }
@@ -59,6 +59,11 @@ end
 local pages = {}
 
 function pages.layout(form)
+  if state.display then
+    form.buttons({ { id = "display", text = "Colors and gags",
+      tip = "The color of each kind of message, and which are hidden", onClick = function() panels.open("display") end } })
+    form.gap(8)
+  end
   local mode = settings.get("mode")
   form.choice("mode", "Layout", modes, mode, layout.setMode)
   for _, one in ipairs(modes) do

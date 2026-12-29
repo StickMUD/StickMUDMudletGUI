@@ -127,6 +127,11 @@ function theme.contrast(hexA, hexB)
   return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
 end
 
+-- Words on a color that is not ours: black or white, whichever is easier to read there.
+function theme.inkOn(hex)
+  return theme.contrast(hex, "#ffffff") > theme.contrast(hex, "#000000") and "#ffffff" or "#000000"
+end
+
 function theme.resolve(setting, bg)
   if modes[setting] then
     return setting
@@ -306,6 +311,14 @@ local styles = {
       string.format("border-color: %s;", c("ink")))
   end,
   tile_on = function() return label(c("raised"), c("ink"), string.format("border: 2px solid %s;", c("ink"))) end,
+  -- A color of the game, with its name on it, and a line of the game's text on the game's own background.
+  swatch = function(detail)
+    return hover(label(detail.fill, theme.inkOn(detail.fill), string.format("border: %dpx solid %s; padding: 3px 0px 0px 0px;",
+      detail.chosen and 3 or 1, c(detail.chosen and "ink" or "line"))), string.format("border-color: %s;", c("ink")))
+  end,
+  sample = function(fill)
+    return label(fill, c("ink"), string.format("border: 1px solid %s; padding: 3px 0px 0px 0px;", c("line")))
+  end,
   row = function() return row("transparent") end,
   row_link = function() return hover(row("transparent"), string.format("background-color: %s;", c("sunk"))) end,
   -- With a banner on it. On "sunk" some colors of a name would be too faint there.

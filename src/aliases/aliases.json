@@ -4,5 +4,11 @@
            "isFolder": "no",
            "name": "GUI layout",
            "regex": "^gui layout(?: (quiet|balanced|full))?$"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "GUI colors",
+           "regex": "^gui colors$"
     }
 ]

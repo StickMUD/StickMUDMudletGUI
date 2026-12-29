@@ -680,9 +680,9 @@ function parts.sheet(box)
     return made[id]
   end
 
-  function sheet.label(id, kind, x, y, w, h, html, size, align)
-    local label = sheet.take(id, function() return parts.label(box, id, { x, y, w, h }, kind) end)
-    parts.style(label, kind)
+  function sheet.label(id, kind, x, y, w, h, html, size, align, detail)
+    local label = sheet.take(id, function() return parts.label(box, id, { x, y, w, h }, kind, detail) end)
+    parts.style(label, kind, detail)
     parts.place(label, x, y, w, h)
     parts.write(label, html or "", size, align)
     return label

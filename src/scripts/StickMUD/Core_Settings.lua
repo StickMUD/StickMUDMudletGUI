@@ -25,7 +25,7 @@ local defaults = {
 }
 
 -- These open as drawers: panels that no slot holds.
-local panels = { help = true, sound = true, support = true, flair = true, settings = true }
+local panels = { help = true, sound = true, support = true, flair = true, display = true, settings = true }
 local slotted = {}
 for _, ids in pairs(defaults.slots) do
   for _, id in ipairs(ids) do

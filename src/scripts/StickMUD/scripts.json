@@ -47,6 +47,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Core Display"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core Layout"
     },
     {
@@ -203,6 +208,11 @@
            "isActive": "yes",
            "isFolder": "no",
            "name": "Panel Flair"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Panel Display"
     },
     {
            "isActive": "yes",

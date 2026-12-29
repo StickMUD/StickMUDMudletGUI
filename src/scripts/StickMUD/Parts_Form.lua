@@ -7,10 +7,10 @@ local inset, right, between = 14, 20, 6
 -- hidden. Everything has an id of its own on the page.
 function parts.form(parent, id, box)
   local form = parts.container(parent.name .. "_" .. id, parent, box)
-  local page, sheet, size, y, across
+  local page, sheet, size, y, across, least
 
   local function buttonHigh()
-    return math.floor(size * 1.9) + 2
+    return math.max(math.floor(size * 1.9) + 2, least or 0)
   end
 
   local function buttonWide(text, main)
@@ -137,7 +137,9 @@ function parts.form(parent, id, box)
     y = y + draw(sheet, page, inset, y, across)
   end
 
-  function form.draw(textSize, fill)
+  -- leastHigh is for a page that a finger has to use.
+  function form.draw(textSize, fill, leastHigh)
+    least = leastHigh
     -- Buttons and switches keep the text size they were made with.
     if size ~= textSize then
       if page then

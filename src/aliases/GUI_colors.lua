@@ -1,0 +1,1 @@
+StickMUD.panels.open("display")
