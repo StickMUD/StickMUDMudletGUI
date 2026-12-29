@@ -156,7 +156,7 @@ function pages.about(form)
   form.gap(6)
   form.words("icons", "The icons, with the mark and the signs of the five realms, are under the same license.")
   form.gap(6)
-  form.words("art", "The race portraits, the realm scenes, the frames, the banners, the moving pictures and the "
+  form.words("art", "The portraits, the realm scenes, the frames, the banners, the moving pictures and the "
     .. "themes belong to StickMUD Entertainment, LLC. They are not under the MIT License. You may use them only as "
     .. "part of this package. For any other use, ask StickMUD Entertainment, LLC first.")
   form.gap(6)

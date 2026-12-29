@@ -13,7 +13,7 @@ the five realms.
 
 ## Pictures
 
-The race portraits, the realm scenes, the frames, the banners, the moving pictures and the themes in
+The portraits, the realm scenes, the frames, the banners, the moving pictures and the themes in
 [src/resources/art](src/resources/art) belong to StickMUD Entertainment, LLC. They are not under the MIT License. You
 may use them only as part of this package. For any other use, ask StickMUD Entertainment, LLC first. See
 [the notice beside them](src/resources/art/NOTICE.md).

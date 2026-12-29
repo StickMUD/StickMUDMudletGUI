@@ -158,6 +158,6 @@ python3 tools/pack.py
 
 The code is under the [MIT License](LICENSE), and so are the icons, with the mark and the signs of the five realms.
 
-The race portraits, the realm scenes, the frames, the banners, the moving pictures and the themes belong to
+The portraits, the realm scenes, the frames, the banners, the moving pictures and the themes belong to
 StickMUD Entertainment, LLC, and are not under the MIT License. The fonts are under the SIL Open Font License 1.1.
 [CREDITS.md](CREDITS.md) has the details.

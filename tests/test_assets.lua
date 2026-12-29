@@ -628,7 +628,7 @@ end)
 t.test("README and CREDITS name every kind of picture, and CREDITS what draws them", function()
   for _, name in ipairs({ "README.md", "CREDITS.md" }) do
     local text = read(root .. "/" .. name):gsub("%s+", " ")
-    t.has(text, "The race portraits, the realm scenes, the frames, the banners, the moving pictures and the themes")
+    t.has(text, "The portraits, the realm scenes, the frames, the banners, the moving pictures and the themes")
     t.has(text, "belong to StickMUD Entertainment, LLC")
   end
   t.has(read(root .. "/CREDITS.md"), "tools/flair_art.py")

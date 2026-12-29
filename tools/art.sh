@@ -108,7 +108,7 @@ panther 454 249 600
 primal-wyrmkin 348 268 620
 shadow-cat 430 260 640
 stag 378 347 700
-stone-tortoise 560 270 400
+stone-tortoise 565 262 320
 thunder-hawk 432 303 700
 wolf 408 278 640
 world-tree-owl 389 282 450
