@@ -1,5 +1,6 @@
 local t = require("harness")
 local fixtures = require("fixtures")
+local json = require("json")
 
 local fonts = { "Bitstream Vera Sans Mono", "CommitMono" }
 
@@ -37,13 +38,13 @@ local function window(options)
   return m
 end
 
-local function say(m, channel, talker, text)
-  m.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = text })
+local function say(m, channel, talker, text, tag)
+  m.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = text, tag = tag })
 end
 
 -- One line, and the drawing it causes.
-local function hear(m, channel, talker, text)
-  say(m, channel, talker, text)
+local function hear(m, channel, talker, text, tag)
+  say(m, channel, talker, text, tag)
   m.advance(0)
 end
 
@@ -215,9 +216,9 @@ end)
 t.test("what the player does without a word of speech is no news either", function()
   local m = window()
   open(m, "clan")
-  local function news(channel, talker, text)
+  local function news(channel, talker, text, tag)
     local before = counted("all")
-    hear(m, channel, talker, text)
+    hear(m, channel, talker, text, tag)
     return counted("all") - before
   end
   for _, one in ipairs({
@@ -228,6 +229,10 @@ t.test("what the player does without a word of speech is no news either", functi
     { "Party", "", "[Party: Tamarindo] ready" }, { "Party", "", "[Party] Tamarindo waves." },
     { "druid", "", "{Druid} Tamarindo bows." }, { "Shout", 0, "You shout: help!" },
     { "Tell", 0, "You send Rowena: Tamarindo waves." }, { "Tell", 0, "You whisper to Rowena: psst" },
+    { "Tell", "tamarindo", "You tell Rowena: hi" },
+    { "newbie", "tamarindo", "[Newbie] Tamarindo waves.", { "[Newbie] ", "" } },
+    { "Party", "tamarindo", "Party, Tamarindo: ready", { "Party, ", "" } },
+    { "newbie", "", "Newbie, Tamarindo smiles.", { "Newbie, ", "" } },
   }) do
     t.eq(news(unpack(one)), 0, one[3])
   end
@@ -236,6 +241,8 @@ t.test("what the player does without a word of speech is no news either", functi
     { "Local", 0, "Tamarindo's dog barks." }, { "chat", "", "{CHAT} Rowena smiles at Tamarindo." },
     { "ChannelReact", 0, "::\240\159\142\137 Rowena reacted *tada* to your message, \"hello\"" },
     { "Tell", 0, "(tell) Rowena waves." }, { "Party", "", "[Party: Notice] The party is disbanded." },
+    { "Tell", "rowena", "Rowena tells you: Tamarindo!" },
+    { "Party", "", "[Party] The party is disbanded.", { "[Party]", "" } },
   }) do
     t.eq(news(unpack(one)), 1, one[3])
   end
@@ -488,6 +495,29 @@ local written = {
   { "druid", "ink", "Local", 0, "|||Rina says: hello" },
 }
 
+-- Hears a line, and gives the four parts of it as they are drawn.
+local function drawn(m, tint, channel, talker, plain, tag)
+  local before = m.widget("sm_chat_all") and #m.widget("sm_chat_all").echoes or 0
+  hear(m, channel, talker, plain, tag)
+  local got = { "", "", "", "" }
+  for i, echo in ipairs(m.widget("sm_chat_all").echoes) do
+    if i > before and echo.plain ~= "reply" and echo.plain ~= "  " and echo.plain ~= "\n" then
+      local ink = hasColor(echo, "ink")
+      local at = ink and (echo.command and 2 or 4) or got[2] ~= "" and 3 or 1
+      t.ok(ink or hasColor(echo, tint), plain)
+      got[at] = got[at] .. echo.plain
+    end
+  end
+  return got
+end
+
+local function checkParts(m, tint, channel, talker, text, tag)
+  local plain = text:gsub("|", "")
+  t.eq(drawn(m, tint, channel, talker, plain, tag), { text:match("^(.-)|(.-)|(.-)|(.*)$") }, plain)
+  local line = StickMUD.state.chat.all[#StickMUD.state.chat.all]
+  t.eq(line.text, plain)
+end
+
 t.test("every channel as the game writes it: the lead's color, the name, the words, and whose line it is", function()
   local m = window()
   for _, row in ipairs(written) do
@@ -495,23 +525,117 @@ t.test("every channel as the game writes it: the lead's color, the name, the wor
     m.receive("Char.Status", t.copy(fixtures["Char.Status"], { name = "Tamarindo", class = guild }))
     m.receive("Comm.Channel.List", channels("chat", "newbie", "lord", "vampire", "sea", "mort", guild == "necromancer"
       and "necro" or guild, channel:find("^%l") and channel or nil))
-    local parted = { text:match("^(.-)|(.-)|(.-)|(.*)$") }
-    local plain = text:gsub("|", "")
-    local before = m.widget("sm_chat_all") and #m.widget("sm_chat_all").echoes or 0
-    hear(m, channel, talker, plain)
-    local got = { "", "", "", "" }
-    for i, echo in ipairs(m.widget("sm_chat_all").echoes) do
-      if i > before and echo.plain ~= "reply" and echo.plain ~= "  " and echo.plain ~= "\n" then
-        local ink = hasColor(echo, "ink")
-        local at = ink and (echo.command and 2 or 4) or got[2] ~= "" and 3 or 1
-        t.ok(ink or hasColor(echo, tint), plain)
-        got[at] = got[at] .. echo.plain
-      end
-    end
-    t.eq(got, parted, plain)
-    local line = StickMUD.state.chat.all[#StickMUD.state.chat.all]
-    t.eq(line.text, plain)
+    checkParts(m, tint, channel, talker, text)
   end
+end)
+
+-- The same from a game that sends the channel's tag.
+local tagged = {
+  { "or_tint", "newbie", "tam", "[Newbie |Tam|]| hi", { "[Newbie ", "]" } },
+  { "or_tint", "newbie", "tam", "[Newbie] |Tam|| waves.", { "[Newbie] ", "" } },
+  { "or_tint", "newbie", "", "[Newbie]||| Welcome!", { "[Newbie]", "" } },
+  { "or_tint", "newbie", "tam", "Newbie, |Tam||: hi", { "Newbie, ", "" } },
+  { "or_tint", "newbie", "ew", "Newbie, |Ew||: hi", { "Newbie, ", "" } },
+  { "or_tint", "chat", "chat", "{Chat} |Chat||: hi", { "{Chat} ", "" } },
+  { "or_tint", "newbie", "O'Neil]]", "[Newbie |O'Neil]]|]| hi", { "[Newbie ", "]" } },
+  { "or_tint", "event", "Santa Claus", "[Event] |Santa Claus||: hi", { "[Event] ", "" } },
+  { "or_tint", "kingdom", "", "[Chios INFO]||| Rina is no longer a noble.", { "[Chios INFO]", "" } },
+  { "or_tint", "fighter", "rina", "Fighter =Captain |Rina|=| hi", { "Fighter =", "=" } },
+  { "or_tint", "fighter", "captain", "Fighter =Captain |Captain|=| hi", { "Fighter =", "=" } },
+  { "or_tint", "mage", "rina", "@Mage-|Rina||: hi", { "@Mage-", "" } },
+  { "or_tint", "ninja", "rina", "Genin |Rina| > Ninja >>| hi", { "", " > Ninja >>" } },
+  { "or_tint", "ninjakanbu", "rina", "|Rina| <Kanbu>| hi", { "", " <Kanbu>" } },
+  { "or_tint", "ninjakanbu", "rina", "Ninja <Kanbu> |Rina|| waves.", { "Ninja <Kanbu> ", "" } },
+  { "or_tint", "ring", "rina", "<*<Ring>*> |Rina||: hi", { "<*<Ring>*> ", "" } },
+  { "earth_tint", "&owls", "rina", "&owls |Rina||: hi", { "&owls ", "" } },
+  { "earth_tint", "Party", "mira", "[Party: |Mira|]| hi", { "[Party: ", "]" } },
+  { "earth_tint", "Party", "mira", "[Party] |Mira|| waves.", { "[Party] ", "" } },
+  { "earth_tint", "Party", "mira", "Party, |Mira||: hi", { "Party, ", "" } },
+  { "earth_tint", "Party", "", "[Party]||| The party is disbanded.", { "[Party]", "" } },
+  -- A hidden talker, whose name is only in what is said.
+  { "or_tint", "newbie", "zyr", "[Newbie Someone]||| is Zyr here?", { "[Newbie ", "]" } },
+  { "or_tint", "newbie", "zyr", "[Newbie Someone]||| where [is Zyr] now?", { "[Newbie ", "]" } },
+  { "or_tint", "newbie", "zyr", "[Newbie Zyr of Darkhill]||| hi", { "[Newbie ", "]" } },
+  { "or_tint", "newbie", "zyr", "Newbie, |||Someone: is Zyr here?", { "Newbie, ", "" } },
+  { "or_tint", "ninjakanbu", "zyr", "Someone <Kanbu>||| Zyr <Kanbu> is here", { "", " <Kanbu>" } },
+  { "earth_tint", "Party", "zyr", "Party, |||Someone: is Zyr here?", { "Party, ", "" } },
+}
+
+t.test("a line with a tag: the tag's color, the name, the words", function()
+  local m = window()
+  m.receive("Comm.Channel.List", channels("chat", "newbie", "fighter", "mage", "ninja", "ninjakanbu"))
+  for _, row in ipairs(tagged) do
+    checkParts(m, unpack(row))
+  end
+end)
+
+-- The same from a game that names who tells or says something.
+local told = {
+  { "water_tint", "Tell", "rowena", "|Rowena| tells you:| hi" },
+  { "water_tint", "Tell", "rowena", "|Rowena| whispers to you:| see: here" },
+  { "water_tint", "Tell", "rowena", "(tell) |Rowena|| waves: hello" },
+  { "water_tint", "Tell", "", "Someone tells you:||| hi" },
+  { "water_tint", "Tell", 0, "Rowena tells you:||| hi" },
+  { "water_tint", "Tell", "tamarindo", "You tell Rowena:||| Tamarindo is here" },
+  { "water_tint", "Tell", "tamarindo", "You send Rowena (Idle for 6 min):||| Tamarindo waves." },
+  { "ink", "Local", "rina", "|Rina|| says: hello" },
+}
+
+t.test("a tell keeps the color of its lead when the game names the talker", function()
+  local m = window()
+  for _, row in ipairs(told) do
+    checkParts(m, unpack(row))
+  end
+end)
+
+t.test("a tag that does not fit the line is as good as none", function()
+  local function look(channel, talker, text, tag)
+    local m = window()
+    m.receive("Comm.Channel.List", channels("newbie", "ninjakanbu"))
+    hear(m, channel, talker, text, tag)
+    local pieces = {}
+    for i, echo in ipairs(m.widget("sm_chat_all").echoes) do
+      pieces[i] = { echo.plain, echo.hint or "", rgb(echo) }
+    end
+    return pieces
+  end
+  for _, line in ipairs({ { "newbie", "tam", "Newbie, Tam: hi" }, { "newbie", "tam", "[Newbie Tam] hi" },
+    { "ninjakanbu", "rina", "Rina <K> hi" }, { "Party", "", "[Party: Mira] hi" } }) do
+    local channel, talker, text = unpack(line)
+    local plain = look(channel, talker, text)
+    for _, tag in ipairs({ "x", 5, {}, { "a" }, { "zz", "" }, { "", " <Kanbu>" }, { 1, 2 }, { "", false } }) do
+      t.eq(look(channel, talker, text, tag), plain, text)
+    end
+  end
+end)
+
+t.test("the lines of the live scene, with a tag and without", function()
+  local m = window()
+  m.receive("Char.Status", t.copy(fixtures["Char.Status"], { name = "Tamarindo", class = "ninja" }))
+  m.receive("Comm.Channel.List", channels("newbie", "chat", "ninja", "ninjakanbu"))
+  local tints = { ["&owls"] = "earth_tint", Party = "earth_tint", Tell = "water_tint", Local = "ink",
+    ninja = "spirit_tint", ninjakanbu = "spirit_tint" }
+  -- Each line up to its words.
+  local expected = {
+    "[Info]: |Jord|", "[Newbie |Tam|]", "[Newbie |Orin|]", "[Newbie] |Tam|", "Genin |Rina| > Ninja >>",
+    "{CHAT} |Jord|", "{CHAT} |Mira|", "/*owls*/ |Veda|", "Rowena tells you:||", "You tell Rowena (Away: back at 5):||",
+    "||", "||", "{CHAT}||", "{CHAT} |Tamarindo|", "[Party: |Mira|]", "[Party] |Mira|", "[Newbie |Tam|]",
+    "Genin |Rina| > Ninja >>", "|Rina| <Kanbu>", "[Party]||", "[Party] |Mira|", "Newbie, |Tam|", "|Rowena| tells you:",
+    "You tell Rowena:||", "{CHAT} |Jord|",
+    "{CHAT}||", "{CHAT}||", "{CHAT} |Mira|", "{CHAT} |Jord|", "[Newbie |Tam|]", "{CHAT} |Mira|",
+  }
+  local at = 0
+  for line in io.lines("tests/live/chat.txt") do
+    local body = line:match("^gmcp Comm%.Channel%.Text (.+)$")
+    body = body and json.decode(body)
+    if body then
+      at = at + 1
+      local lead, name, rest = expected[at]:match("^(.-)|(.-)|(.*)$")
+      t.eq(drawn(m, tints[body.channel] or "or_tint", body.channel, body.talker, body.text, body.tag),
+        { lead, name, rest, body.text:sub(#lead + #name + #rest + 1) }, body.text)
+    end
+  end
+  t.eq(at, #expected)
 end)
 
 t.test("each channel's lines of the player are own ones", function()
@@ -767,9 +891,18 @@ t.test("the sign is a link wherever the game writes it, also on a line that name
     { "healer", "rina", "@H-Rina: hi", "@H-", "healer " },
     { "&owls", "mira", "/*owls*/ Mira: hi", "/*owls*/", "&owls " },
     { "Party", "", "[Party: Mira] ready?", "[Party:", "party say " },
+    { "newbie", "tam", "Newbie, Tam: hi", "Newbie,", "newbie ", { "Newbie, ", "" } },
+    { "newbie", "tam", "Newbie, Novice Tam waves.", "Newbie,", "newbie ", { "Newbie, ", "" } },
+    { "newbie", "", "[Newbie Someone] hi", "[Newbie", "newbie ", { "[Newbie ", "]" } },
+    { "ninja", "rina", "Genin Rina > Ninja >> hi", "> Ninja >>", "ninja ", { "", " > Ninja >>" } },
+    { "ninjakanbu", "rina", "Rina <Kanbu> hi", "<Kanbu>", "ninjakanbu ", { "", " <Kanbu>" } },
+    { "ninjakanbu", "", "Someone <Kanbu> hi", "<Kanbu>", "ninjakanbu ", { "", " <Kanbu>" } },
+    { "fighter", "rina", "Fighter =Captain Rina= hi", "Fighter =", "fighter ", { "Fighter =", "=" } },
+    { "Party", "mira", "Party, Mira: ready?", "Party,", "party say ", { "Party, ", "" } },
   }) do
-    local channel, talker, text, sign, command = unpack(row)
-    hear(m, channel, talker, text)
+    local channel, talker, text, sign, command, tag = unpack(row)
+    clearCmdLine()
+    hear(m, channel, talker, text, tag)
     m.link("sm_chat_all", sign)
     t.eq(getCmdLine(), command, text)
   end

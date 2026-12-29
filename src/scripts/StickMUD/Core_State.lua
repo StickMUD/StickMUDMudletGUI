@@ -909,9 +909,19 @@ local function commandFor(channel, listed, who)
   end
 end
 
--- A party line names its talker only in the text.
-local function talkerIn(channel, talker, words)
-  if channel == "Party" then
+-- What the game says is the channel's in a line: the text before the talker's name and the text after it. nil when it
+-- says nothing, or something that is not in the line.
+local function tagIn(sent, words)
+  local before, after = list(sent)[1], list(sent)[2]
+  if type(before) == "string" and type(after) == "string" and words:sub(1, #before) == before
+    and words:find(after, #before + 1, true) then
+    return { before = before, after = after }
+  end
+end
+
+-- A game that sends no tag names the talker of a party line only in the text.
+local function talkerIn(channel, talker, words, tag)
+  if channel == "Party" and not tag then
     talker = words:match("^%[Party[%]:] ([A-Za-z]+)")
   end
   return talker ~= "Notice" and capital(talker) or nil
@@ -964,7 +974,8 @@ on["Comm.Channel.Text"] = function(body)
     return
   end
   local at = position(state.channels, "name", channel)
-  local who = talkerIn(channel, text(body.talker), words)
+  local tag = tagIn(body.tag, words)
+  local who = talkerIn(channel, text(body.talker), words, tag)
   -- It goes into a command, so nothing else may be in it.
   local id = (text(body.reply_id) or ""):match("^[A-Za-z0-9]+$")
   if id and not state.game.givesIds then
@@ -975,6 +986,7 @@ on["Comm.Channel.Text"] = function(body)
     channel = channel,
     who = who,
     text = words,
+    tag = tag,
     command = commandFor(channel, at, who),
     replyId = id,
     game = state.game,

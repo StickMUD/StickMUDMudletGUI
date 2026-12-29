@@ -358,6 +358,35 @@ t.test("a clan's and the party's lines have the command that answers them", func
   t.eq(command("Party", "", "[Party: Notice] The party is disbanded."), {})
 end)
 
+t.test("a line holds the channel's tag, when the game sends one that fits", function()
+  local m, state = begin()
+  local function heardTag(channel, talker, words, tag)
+    m.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = words, tag = tag })
+    return state.chat.all[#state.chat.all].tag
+  end
+  t.eq(heardTag("newbie", "tam", "[Newbie Tam] hi", { "[Newbie ", "]" }), { before = "[Newbie ", after = "]" })
+  t.eq(heardTag("ninja", "rina", "Rina > Ninja >> hi", { "", " > Ninja >>" }), { before = "", after = " > Ninja >>" })
+  t.eq(heardTag("Party", "", "[Party] The party is disbanded.", { "[Party]", "" }), { before = "[Party]", after = "" })
+  t.eq(heardTag("newbie", "tam", "[Newbie Tam] hi"), nil)
+  for _, tag in ipairs({ "x", 5, yajl.null, {}, { "[Newbie " }, { "zz", "" }, { "[Newbie ", ">" }, { "[Newbie ", 5 },
+    { 5, "]" } }) do
+    t.eq(heardTag("newbie", "tam", "[Newbie Tam] hi", tag), nil)
+  end
+end)
+
+t.test("with a tag the party's talker is the one the game names", function()
+  local m, state = begin()
+  local function talker(name, words, tag)
+    m.receive("Comm.Channel.Text", { channel = "Party", talker = name, text = words, tag = tag })
+    local line = state.chat.party[#state.chat.party]
+    return { line.who, line.command }
+  end
+  t.eq(talker("mira", "[Party: Mira] hi", { "[Party: ", "]" }), { "Mira", "party say" })
+  t.eq(talker("mira", "Party, Mira: hi", { "Party, ", "" }), { "Mira", "party say" })
+  t.eq(talker("", "[Party] The party is disbanded.", { "[Party]", "" }), {})
+  t.eq(talker("mira", "[Party: Mira] hi", { "zz", "" }), { "Mira", "party say" })
+end)
+
 t.test("a tab keeps the newest 500 lines", function()
   local m, state = begin()
   for i = 1, 501 do

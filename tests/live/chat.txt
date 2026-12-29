@@ -3,7 +3,7 @@ text The obvious exits are north, east, south, west.
 gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
 gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja"}
 gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
-gmcp Comm.Channel.List [{"name": "newbie", "caption": "Newbie channel", "command": "newbie"}, {"name": "chat", "caption": "Chat channel", "command": "chat"}, {"name": "ninja", "caption": "Ninja guild channel", "command": "ninja"}, {"name": "info", "caption": "Information channel (listen only)", "command": "info"}]
+gmcp Comm.Channel.List [{"name": "newbie", "caption": "Newbie channel", "command": "newbie"}, {"name": "chat", "caption": "Chat channel", "command": "chat"}, {"name": "ninja", "caption": "Ninja guild channel", "command": "ninja"}, {"name": "ninjakanbu", "caption": "Kanbu channel", "command": "ninjakanbu"}, {"name": "info", "caption": "Information channel (listen only)", "command": "info"}]
 do if not StickMUD.panels.isVisible("chat") then StickMUD.panels.open("chat") end
 wait 1
 shot empty
@@ -43,6 +43,17 @@ shot partytab
 gmcp Group ""
 wait 1
 shot partygone
+# A game that sends the tag of each channel, and the talker of a tell.
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "[Newbie Tam] hi", "tag": ["[Newbie ", "]"]}
+gmcp Comm.Channel.Text {"channel": "ninja", "talker": "rina", "text": "Genin Rina > Ninja >> hi", "tag": ["", " > Ninja >>"]}
+gmcp Comm.Channel.Text {"channel": "ninjakanbu", "talker": "rina", "text": "Rina <Kanbu> hi", "tag": ["", " <Kanbu>"]}
+gmcp Comm.Channel.Text {"channel": "Party", "talker": "", "text": "[Party] The party is disbanded.", "tag": ["[Party]", ""]}
+gmcp Comm.Channel.Text {"channel": "Party", "talker": "mira", "text": "[Party] Mira waves.", "tag": ["[Party] ", ""]}
+gmcp Comm.Channel.Text {"channel": "newbie", "talker": "tam", "text": "Newbie, Tam: hi", "tag": ["Newbie, ", ""]}
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": "rowena", "text": "Rowena tells you: hi"}
+gmcp Comm.Channel.Text {"channel": "Tell", "talker": "tamarindo", "text": "You tell Rowena: hi"}
+wait 1
+shot tagged
 # Strange texts.
 gmcp Comm.Channel.Text {"channel": "chat", "talker": "jord", "text": "{CHAT} Jord: <b>hi</b> <red>x &amp; <255,0,0>y #ff0000z |cffp %s \\n [[a]] :::***((("}
 gmcp Comm.Channel.Text {"channel": "chat", "talker": "o'neil]]", "text": "{CHAT} O'Neil]]: a name with a quote"}

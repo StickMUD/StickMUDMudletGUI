@@ -52,7 +52,7 @@ local function frontTab()
   return exists(chosen) and chosen or "all"
 end
 
--- How the game begins a line on each channel, up to the talker or what follows.
+-- How a game that sends no tag begins a line on each channel, up to the talker or what follows.
 local leads = {
   "^/%*.-%*/", "^[%[{<][^%]}>]*[%]}>]:?", "^@[^ ]-@", "^@%a+%-", "^Ninja >>", "^Ninja <K>", "^Fighter Officer <%+%+>",
   "^Fighter ==", "^%+<[%a ]+>%+", "^%+%a+%+", "^%*=%a+=%*", "^%(tell%)",
@@ -68,11 +68,20 @@ local function leadIn(text)
   return 0
 end
 
+-- The same for a line. A tag with a second part has the talker between the two, also one who has no name here.
+local function leadEnd(line)
+  local tag = line.tag
+  if not tag then
+    return leadIn(line.text)
+  end
+  return tag.after == "" and #tag.before or select(2, line.text:find(tag.after, #tag.before + 1, true))
+end
+
 -- Not every line names its talker apart: the player's emotes, socials and reactions do so in the text, or say "You".
 local function isOwn(line)
   local who = line.who
   if not who then
-    local words = line.text:sub(leadIn(line.text) + 1):gsub("^:+[%w_+-]+: ", ""):gsub("^[^A-Za-z]+", "")
+    local words = line.text:sub(leadEnd(line) + 1):gsub("^:+[%w_+-]+: ", ""):gsub("^[^A-Za-z]+", "")
     if words:find("^You ") then
       return true
     end
@@ -132,12 +141,17 @@ end
 -- Where the talker's name is in a line, or nil. The game writes the name after the channel's, but not always: some
 -- talkers are hidden, and then a name in what is said must not give them away.
 local function findName(line)
-  local from = 1
+  local text, tag = line.text, line.tag
+  local start, after = tag and #tag.before + 1 or 1, tag and tag.after or ""
+  local from = start
   while line.who do
-    local first, last = line.text:find(line.who, from, true)
-    if not first or line.tab ~= "party" and line.text:sub(1, first - 1):find("%w: ") then
+    local first, last = text:find(line.who, from, true)
+    local between = text:sub(start, (first or 1) - 1)
+    if not first or (tag or line.tab ~= "party") and between:find("[%w%)]: ")
+      or after ~= "" and between:find(after, 1, true) then
       return
-    elseif not (line.who:find("%a$") and line.text:find("^%a", last + 1)) then
+    elseif text:sub(last + 1, last + #after) == after
+      and not (line.who:find("%a$") and text:find("^%a", last + 1)) then
       return first, last
     end
     from = last + 1
@@ -147,7 +161,7 @@ end
 -- How much of a line without a name says where it comes from: "{CHAT}", or "Rowena tells you:". An away message stands
 -- in brackets before the colon, and may hold colons and brackets of its own.
 local function leadOf(line)
-  local text, last = line.text, leadIn(line.text)
+  local text, last = line.text, leadEnd(line)
   if line.tab == "tells" and last == 0 then
     if text:find("^You %a+ %a+ %(") then
       last = select(2, text:find("^You %a+ %a+ %b():")) or select(2, text:find("):", 1, true))
@@ -161,7 +175,13 @@ end
 -- What still belongs to the lead after the name, as in "[Newbie Tam]" and "Genin Rina > Ninja >>".
 local closings = { "^[%]}>%+=%*]+", "^ > Ninja >>", "^ <K>", "^ %[Council%]" }
 
-local function closingFrom(text, from)
+local function closingFrom(line, from)
+  local text = line.text
+  if line.tag then
+    return from - 1 + #line.tag.after
+  elseif line.tab == "tells" then
+    return math.max(leadOf(line), from - 1)
+  end
   for _, closing in ipairs(closings) do
     local last = select(2, text:find(closing, from))
     if last then
@@ -236,12 +256,26 @@ local function rowsSince(name, before)
   return (getLineCount(name) - before - 1) % batch + 1
 end
 
+-- Where the channel's sign is in what comes before a name or after it.
+local function findSign(text, tag)
+  if tag then
+    local sign = (tag.before:find("%S") and tag.before or tag.after):match("^%s*(.-)%s*$")
+    if sign ~= "" then
+      return text:find(sign, 1, true)
+    end
+    return
+  end
+  local from = text:find("%S")
+  if from then
+    local last = leadIn(text:sub(from))
+    return from, last > 0 and from + last - 1 or text:find("%s*$") - 1
+  end
+end
+
 -- Writes what comes before a name or after it. The channel's sign in it is a link when the player can talk there.
 local function writeSign(name, tint, text, line)
-  local from = text:find("%S")
+  local from, last = findSign(text, line.tag)
   if from and canTalk(line) then
-    local last = leadIn(text:sub(from))
-    last = last > 0 and from + last - 1 or text:find("%s*$") - 1
     say(name, tint, text:sub(1, from - 1))
     link(name, tint, text:sub(from, last), "Talk on " .. line.channel,
       function() typing.lead(line.command, { replyPattern(line) }) end)
@@ -275,7 +309,7 @@ local function write(console, line, times)
   local first, last = findName(line)
   local named = first ~= nil
   if named then
-    local closed = closingFrom(text, last + 1)
+    local closed = closingFrom(line, last + 1)
     local closing = text:sub(last + 1, closed)
     -- Some channels have their sign after the name: "Genin Rina > Ninja >>".
     local after = closing:find("%a") ~= nil
