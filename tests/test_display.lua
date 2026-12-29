@@ -179,7 +179,7 @@ end)
 t.test("a change for a whole group goes to all of it", function()
   local m = window()
   press(m, "messages_page_combat_all")
-  t.has(says(m, "edit_all_combat_messages_page_now"), "They differ now.")
+  t.has(says(m, "edit_all_combat_messages_page_now"), "goes to all of them.")
   press(m, "edit_all_combat_messages_page_color_orange")
   t.eq(commands(m), { "colors combat to -c orange" })
 end)
@@ -225,9 +225,12 @@ t.test("a catalog with things that are not as they should be sends none of them 
   local m = t.mudlet()
   StickMUD.state.start()
   m.receive("Char.Display.Values", { messages = 5, gags = { hitting = 1 } })
-  m.receive("Char.Display.Catalog", { colors = { { name = "gold", hex = "url(x)" }, { name = "red", hex = "#FF0000" }, 7 },
-    effects = { { name = "bold", flag = "; quit" } }, groups = { { tab = "messages", id = "a", items = {
-      { id = "x", command = "say hi; quit" }, { id = "y", command = "colors message y" } } }, { tab = "gags", id = "b" } } })
+  m.receive("Char.Display.Catalog", {
+    colors = { { name = "gold", hex = "url(x)" }, { name = "red", hex = "#FF0000" }, 7 },
+    effects = { { name = "bold", flag = "; quit" } },
+    groups = { { tab = "messages", id = "a", items = { { id = "x", command = "say hi; quit" },
+      { id = "y", command = "colors message y" } } }, { tab = "gags", id = "b" } },
+  })
   local catalog = StickMUD.state.displayCatalog
   t.eq({ StickMUD.state.display.messages, catalog.colors, catalog.hex, catalog.effects, #catalog.groups,
     #catalog.groups[1].items, catalog.groups[1].items[1].id }, { {}, { "red" }, { red = "#ff0000" }, {}, 1, 1, "y" })

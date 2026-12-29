@@ -1,7 +1,7 @@
--- The colors of the game's text and the gags. Every change goes to the game as the command that a player would type, and
--- the panel shows what the game then says, also after somebody typed one.
+-- The colors of the game's text and the gags. Every change goes to the game as the command that a player would type,
+-- and the panel shows what the game then says, also after somebody typed one.
 local match, panels, parts, state = StickMUD.match, StickMUD.panels, StickMUD.parts, StickMUD.state
-local theme, typing = StickMUD.theme, StickMUD.typing
+local display, theme = StickMUD.display, StickMUD.theme
 local capital = state.capital
 
 local inset, gap = 14, 6
@@ -17,40 +17,6 @@ local tabTitles = { { id = "messages", title = "Messages" }, { id = "gags", titl
 
 -- ---- What a setting looks like ----------------------------------------------------------------------------------
 
-local function hexOf(color)
-  return color and (state.displayCatalog.hex[color] or color:match("^#%x%x%x%x%x%x$"))
-end
-
--- A setting comes in the words that the player could type, a link's in fields: { effects by name, color, back, line }.
-local function read(tab, value)
-  local look = { effects = {} }
-  if tab == "links" then
-    for name, how in pairs(type(value) == "table" and value or {}) do
-      if name == "color" or name == "line" then
-        look[name] = how ~= "" and how or nil
-      elseif name == "bg" then
-        look.back = how ~= "" and how or nil
-      elseif how ~= "off" then
-        look.effects[name] = how
-      end
-    end
-    return look
-  end
-  for word in tostring(value or ""):gmatch("[^ ]+") do
-    local back = word:match("^b_(.+)$")
-    if back then
-      look.back = back
-    elseif word == "normal" or word == "default" then
-      look = { effects = {} }
-    elseif hexOf(word) then
-      look.color = word
-    else
-      look.effects[word] = "on"
-    end
-  end
-  return look
-end
-
 local function gameColors()
   local red, green, blue = getBackgroundColor("main")
   local back = string.format("#%02x%02x%02x", red, green, blue)
@@ -61,7 +27,7 @@ end
 -- The text as HTML in the way the game would show it, and what lies behind it.
 local function painted(text, look)
   local back, ink = gameColors()
-  local fore, behind = hexOf(look.color) or ink, hexOf(look.back) or back
+  local fore, behind = display.hex(look.color) or ink, display.hex(look.back) or back
   local on, lines = look.effects, {}
   if on.reverse then
     fore, behind = behind, fore
@@ -77,111 +43,6 @@ local function painted(text, look)
     lines[1] and " text-decoration: " .. table.concat(lines, " ") .. ";" or "", parts.escape(text))
   html = on.italic and "<i>" .. html .. "</i>" or html
   return on.bold and "<b>" .. html .. "</b>" or html, behind
-end
-
-local function inWords(tab, value)
-  if tab ~= "links" then
-    return tostring(value or "normal")
-  end
-  local look, words = read(tab, value), {}
-  for _, effect in ipairs(state.displayCatalog.linkEffects) do
-    local how = look.effects[effect.name]
-    if how then
-      words[#words + 1] = how == "on" and effect.name or how .. " " .. effect.name
-    end
-  end
-  for _, one in ipairs({ { "color", look.color }, { "background", look.back }, { "line color", look.line } }) do
-    if one[2] then
-      words[#words + 1] = one[1] .. " " .. one[2]
-    end
-  end
-  return words[1] and table.concat(words, ", ") or "normal"
-end
-
--- ---- What is chosen in the editor ---------------------------------------------------------------------------------
-
-local function groupOf(tab, id)
-  for _, group in ipairs(state.displayCatalog.groups) do
-    if group.tab == tab and group.id == id then
-      return group
-    end
-  end
-end
-
--- What the editor is about, or nil when the game has it no more: { tab, name, desc, command, items, gag }.
-local function subject()
-  local at = panel.editing
-  local group = at and groupOf(at.tab, at.group)
-  if not group then
-    return nil
-  end
-  if not at.item then
-    return { tab = at.tab, name = "All of " .. group.name, desc = group.desc, command = group.command,
-      items = group.items }
-  end
-  for _, item in ipairs(group.items) do
-    if item.id == at.item then
-      return { tab = at.tab, name = item.name, desc = item.desc, command = item.command, items = { item }, one = item }
-    end
-  end
-end
-
--- What get() gives for all of them, or "mixed".
-local function common(about, get)
-  local first
-  for i, item in ipairs(about.items) do
-    local value = get(read(about.tab, state.display[about.tab][item.id])) or "none"
-    if i > 1 and value ~= first then
-      return "mixed"
-    end
-    first = value
-  end
-  return first
-end
-
-local function effectsOf(tab)
-  return tab == "links" and state.displayCatalog.linkEffects or state.displayCatalog.effects
-end
-
-local function press(command)
-  typing.press(command, true)
-end
-
--- A heading takes only a whole setting, so what it has now goes along. what is an effect's name, "color" or "back".
-local function setStyle(about, what, value)
-  local look, words = read(about.tab, state.display[about.tab][about.one.id]), {}
-  if what == "color" or what == "back" then
-    look[what] = value
-  else
-    look.effects[what] = value
-  end
-  for _, effect in ipairs(effectsOf(about.tab)) do
-    if look.effects[effect.name] then
-      words[#words + 1] = effect.name
-    end
-  end
-  words[#words + 1] = look.color
-  words[#words + 1] = look.back and "b_" .. look.back
-  press(about.command .. " to " .. (words[1] and table.concat(words, " ") or "normal"))
-end
-
-local function setEffect(about, effect, value)
-  if about.tab == "styles" then
-    setStyle(about, effect.name, value ~= "off" and value or nil)
-  else
-    press(string.format("%s to %s %s", about.command, effect.flag, value))
-  end
-end
-
-local flags = { color = "-c", back = "-bg", line = "-d" }
-
--- No name takes the color off.
-local function setColor(about, what, name)
-  if about.tab == "styles" then
-    setStyle(about, what, name)
-  else
-    press(string.format("%s to %s %s", about.command, flags[what], name or "delete"))
-  end
 end
 
 -- ---- What the pages consist of ------------------------------------------------------------------------------------
@@ -229,12 +90,12 @@ local function gagSwitch(sheet, page, id, item)
   local switch = sheet.take(id .. "_gag", function()
     return parts.switch(page, { 0, 0, 10, 10 }, { id = id .. "_gag", name = item.name, options = options,
       size = panel.textSize, onChange = function(way)
-        press(item.command .. " " .. way)
+        display.gag(item, way)
         -- The switch shows what the game says, not what was pressed.
         panels.refresh("display")
       end })
   end)
-  switch.set(state.display.gags[item.id] == 1 and "hide" or "show")
+  switch.set(display.hidden(item) and "hide" or "show")
   return switch
 end
 
@@ -267,8 +128,9 @@ local function drawRow(form, row)
     local high = math.max(5 + top + wordsHigh + (switchWide > 0 and not beside and tall + 4 or 0) + 6,
       row.onClick and wide < narrow and forFinger or 0)
     local base = sheet.label(row.id, row.onClick and "row_link" or "row", x, y, wide, high)
-    clickable(base, row.name .. (row.says and ": " .. row.says or "") .. (row.desc and ". " .. capital(row.desc) or "")
-      .. (row.onClick and ". Change it" or ""), row.onClick and "Change " .. row.name or nil, row.onClick or function() end)
+    local told = row.name .. (row.says and ": " .. row.says or "") .. (row.desc and ". " .. capital(row.desc) or "")
+    clickable(base, told .. (row.onClick and ". Change it" or ""), row.onClick and "Change " .. row.name or nil,
+      row.onClick or function() end)
     sheet.label(row.id .. "_name", behind and "sample" or "text", x, y + 5 + math.floor((top - line) / 2),
       math.min(nameWide, wide), line, html, size, behind and "center" or nil, behind):enableClickthrough()
     if row.desc then
@@ -316,8 +178,6 @@ local function edit(tab, group, item)
   end
 end
 
-local gagOf
-
 local function wholeGroup(form, tab, group)
   if not group.command then
     return
@@ -325,15 +185,15 @@ local function wholeGroup(form, tab, group)
   if tab == "gags" then
     local hidden = 0
     for _, item in ipairs(group.items) do
-      hidden = hidden + (state.display.gags[item.id] == 1 and 1 or 0)
+      hidden = hidden + (display.hidden(item) and 1 or 0)
     end
     form.words(group.id .. "_all", string.format("%s: %d of %d hidden or shortened.", capital(group.desc or group.name),
       hidden, #group.items), "dim")
     form.buttons({
       { id = group.id .. "_hide", text = "Hide all", tip = "Hide " .. (group.desc or group.name),
-        onClick = function() press(group.command .. " hide") end },
+        onClick = function() display.gag(group, "hide") end },
       { id = group.id .. "_show", text = "Show all", tip = "Show " .. (group.desc or group.name),
-        onClick = function() press(group.command .. " show") end },
+        onClick = function() display.gag(group, "show") end },
     })
     return
   end
@@ -356,12 +216,12 @@ local function fillList(form)
           local value = state.display[tab][item.id]
           local id = group.id .. "_" .. item.id:gsub(" ", "_")
           if tab == "gags" then
-            local on = value == 1
+            local on = display.hidden(item)
             drawRow(form, { id = id, name = capital(item.name), desc = on and item.hiddenDesc or item.shownDesc,
               says = on and item.hidden or item.shown, gag = item })
           else
-            drawRow(form, { id = id, name = item.name, look = read(tab, value), desc = item.desc,
-              says = inWords(tab, value), gag = tab == "messages" and gagOf(item.id) or nil,
+            drawRow(form, { id = id, name = item.name, look = display.read(tab, value), desc = item.desc,
+              says = display.words(tab, value), gag = tab == "messages" and display.gagOf(item.id) or nil,
               onClick = edit(tab, group, item) })
           end
         end
@@ -375,25 +235,12 @@ local function fillList(form)
   end
 end
 
--- The gag of a message, which has the same id.
-function gagOf(id)
-  for _, group in ipairs(state.displayCatalog.groups) do
-    if group.tab == "gags" then
-      for _, item in ipairs(group.items) do
-        if item.id == id then
-          return item
-        end
-      end
-    end
-  end
-end
-
 -- ---- The editor --------------------------------------------------------------------------------------------------
 
 local function fillEffects(form, about)
   local kinds = {}
-  for _, effect in ipairs(effectsOf(about.tab)) do
-    local now = common(about, function(look) return look.effects[effect.name] or "off" end)
+  for _, effect in ipairs(display.effects(about.tab)) do
+    local now = display.effectNow(about, effect.name)
     if #effect.values > 2 then
       local options = {}
       for i, value in ipairs(effect.values) do
@@ -406,7 +253,7 @@ local function fillEffects(form, about)
       table.insert(kinds.tiles, { id = "effect_" .. effect.name, text = capital(effect.name), chosen = on,
         kind = on and "tile_on" or "tile", name = string.format("%s: %s", capital(effect.name), now),
         tip = string.format("Turn %s %s", effect.name, on and "off" or "on"),
-        onClick = function() setEffect(about, effect, on and "off" or "on") end })
+        onClick = function() display.setEffect(about, effect, on and "off" or "on") end })
     end
   end
   if kinds.tiles then
@@ -415,7 +262,7 @@ local function fillEffects(form, about)
   for _, one in ipairs(kinds) do
     local effect, options, now = unpack(one)
     form.choice("effect_" .. effect.name, capital(effect.name), options, now, function(value)
-      setEffect(panel.about, effect, value)
+      display.setEffect(panel.about, effect, value)
       panels.refresh("display")
     end)
     form.gap(6)
@@ -423,19 +270,19 @@ local function fillEffects(form, about)
 end
 
 local function fillColors(form, about, what, title)
-  local now = common(about, function(look) return look[what] end)
+  local now = display.colorNow(about, what)
   if not fold(form, "edit", what, title .. ": " .. now) then
     return
   end
   local tiles = {}
   if now ~= "none" then
     tiles[1] = { id = what .. "_none", text = "None", kind = "tile", name = title .. ": none",
-      tip = "Take the color off", onClick = function() setColor(about, what) end }
+      tip = "Take the color off", onClick = function() display.setColor(about, what) end }
   end
   for _, name in ipairs(state.displayCatalog.colors) do
     tiles[#tiles + 1] = { id = what .. "_" .. name, text = name, kind = "swatch", chosen = now == name,
-      detail = { fill = hexOf(name), chosen = now == name },
-      name = title .. ": " .. name, onClick = function() setColor(about, what, name) end }
+      detail = { fill = display.hex(name), chosen = now == name },
+      name = title .. ": " .. name, onClick = function() display.setColor(about, what, name) end }
   end
   form.gap(4)
   drawTiles(form, tiles)
@@ -443,23 +290,9 @@ end
 
 local function fillEditor(form)
   local about = panel.about
-  local value = about.one and state.display[about.tab][about.one.id]
   form.own(function(sheet, _, x, y, wide)
     local size = math.floor(panel.textSize * 1.25)
-    local look = { effects = {} }
-    if about.one then
-      look = read(about.tab, value)
-    else
-      for _, effect in ipairs(effectsOf(about.tab)) do
-        local how = common(about, function(one) return one.effects[effect.name] or "off" end)
-        look.effects[effect.name] = how ~= "off" and how ~= "mixed" and how or nil
-      end
-      for _, what in ipairs({ "color", "back" }) do
-        local color = common(about, function(one) return one[what] end)
-        look[what] = color ~= "mixed" and color ~= "none" and color or nil
-      end
-    end
-    local html, behind = painted(about.name, look)
+    local html, behind = painted(about.name, display.lookOf(about))
     local high = math.floor(size * 2.2)
     local label = sheet.label("sample", "sample", x, y, wide, high, html, size, "center", behind)
     parts.tip(label, nil, "How it looks: " .. about.name)
@@ -468,9 +301,9 @@ local function fillEditor(form)
   if about.desc then
     form.words("desc", capital(about.desc) .. ".", "dim")
   end
-  local mixed = "They differ now. A change here goes to all of them."
-  form.words("now", about.one and "Now: " .. inWords(about.tab, value) or mixed)
-  local gag = about.one and about.tab == "messages" and gagOf(about.one.id)
+  form.words("now", about.one and "Now: " .. display.words(about.tab, state.display[about.tab][about.one.id])
+    or "A change here goes to all of them.")
+  local gag = about.one and about.tab == "messages" and display.gagOf(about.one.id)
   if gag then
     form.own(function(sheet, page, x, y, wide)
       local high = reach(wide, math.floor(panel.textSize * 1.9) + 2)
@@ -487,9 +320,8 @@ local function fillEditor(form)
     fillColors(form, about, "line", "Line color")
   else
     form.gap(8)
-    local word = about.tab == "styles" and "default" or "normal"
     form.buttons({ { id = "normal", text = about.tab == "styles" and "The game's own color" or "No color or effects",
-      onClick = function() press(about.command .. " to " .. word) end } })
+      onClick = function() display.setPlain(about) end } })
   end
 end
 
@@ -503,11 +335,6 @@ function panel:pickTab(id)
   self.page, self.editing = id, nil
 end
 
-local function undo()
-  local gags = state.displayLast == "gag" or not state.displayLast and panel.page == "gags"
-  press(gags and "gag undo" or "colors undo")
-end
-
 function panel:build(box)
   self.forms = {}
   self.back = parts.button(box, { 0, 0, 10, 10 }, { id = "back", icon = "left", text = "Back",
@@ -516,13 +343,13 @@ function panel:build(box)
       panels.refresh("display")
     end })
   self.undo = parts.button(box, { 0, 0, 10, 10 }, { id = "undo", text = "Undo",
-    tip = "Take back your last change", onClick = undo })
+    tip = "Take back your last change", onClick = function() display.undo(self.page) end })
 end
 
 function panel:draw()
   state.askDisplay()
   local ready = state.display and state.displayCatalog
-  self.about = ready and subject() or nil
+  self.about = ready and display.subject(self.editing) or nil
   local editing = self.about ~= nil
   local wide, size = self.w, self.textSize
   local high = reach(wide, math.floor(size * 1.9) + 2)

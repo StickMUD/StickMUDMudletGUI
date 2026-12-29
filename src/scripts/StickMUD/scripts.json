@@ -47,6 +47,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Core Display"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core Layout"
     },
     {
