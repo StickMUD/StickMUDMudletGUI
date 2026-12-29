@@ -189,6 +189,7 @@ t.test("a link has a line of its own color, and kinds of underline", function()
   press(m, "links_page_links_focus")
   t.eq(says(m, "edit_focus_links_page_now"),
     "Now: bold, dotted underline, color #66ccff, line color #66ccff")
+  t.has(says(m, "edit_focus_links_page_lines"), "Here a line is always plain")
   press(m, "edit_focus_links_page_line_fold")
   press(m, "edit_focus_links_page_line_gold")
   t.eq(commands(m), { "colors link focus to -d gold" })
@@ -220,11 +221,28 @@ t.test("a heading takes a whole setting, so a change sends along what it has", f
   press(m, "edit_heading1_styles_page_effect_bold")
   t.eq(commands(m), { "colors style heading 1 to bold" })
   update(m, { styles = { heading1 = "bold gold" } })
+  m.advance(5)
   press(m, "edit_heading1_styles_page_effect_underline")
   press(m, "edit_heading1_styles_page_color_none")
   press(m, "edit_heading1_styles_page_normal")
-  t.eq(commands(m), { "colors style heading 1 to bold underline gold", "colors style heading 1 to bold",
-    "colors style heading 1 to default" })
+  t.eq(commands(m), { "colors style heading 1 to bold underline gold",
+    "colors style heading 1 to bold underline", "colors style heading 1 to default" })
+end)
+
+t.test("a heading keeps each of two quick changes, and an undo forgets them", function()
+  local m = window("styles")
+  update(m, { styles = { heading1 = "default" } })
+  press(m, "styles_page_styles_heading1")
+  press(m, "edit_heading1_styles_page_color_gold")
+  press(m, "edit_heading1_styles_page_effect_italic")
+  update(m, { styles = { heading1 = "gold" } })
+  press(m, "edit_heading1_styles_page_effect_bold")
+  t.eq(commands(m), { "colors style heading 1 to gold", "colors style heading 1 to italic gold",
+    "colors style heading 1 to bold italic gold" })
+  press(m, "undo")
+  update(m, { styles = { heading1 = "italic" } })
+  press(m, "edit_heading1_styles_page_effect_bold")
+  t.eq(commands(m), { "colors undo", "colors style heading 1 to bold italic" })
 end)
 
 t.test("in a narrow panel all that takes a press is large enough for a finger", function()
@@ -238,6 +256,21 @@ t.test("in a narrow panel all that takes a press is large enough for a finger", 
       small[#small + 1] = name .. " " .. piece(m, name).h
     end
   end
+  local display = StickMUD.panels.defs.display
+  display:pickTab("gags")
+  display:draw()
+  small[#small + 1] = piece(m, "gags_page_combat_hide").h < 44 and "Hide all" or nil
+  display:pickTab("links")
+  display.editing = { tab = "links", group = "links", item = "focus" }
+  display:draw()
+  local kinds = 0
+  for _, widget in ipairs(m.widgets()) do
+    if widget.name:find("edit_focus_links_page_effect_underline_%d+_%d+$") then
+      kinds = kinds + 1
+      small[#small + 1] = widget.h < 44 and widget.name or nil
+    end
+  end
+  t.ok(kinds > 0)
   t.eq(small, {})
 end)
 

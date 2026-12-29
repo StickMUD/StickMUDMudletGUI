@@ -101,11 +101,22 @@ function display.subject(at)
   end
 end
 
--- What get(look) gives for all of a subject, "none", or "mixed" when they differ.
-local function common(about, get)
+-- A heading takes only a whole setting, so a change has to know of one that the game did not answer yet. By id: the
+-- words that were sent, and until when they count. After that the game has answered, or did not take them.
+local sent, answerTime = {}, 5
+
+local function latest(tab, id)
+  local last = tab == "styles" and sent[id]
+  return last and StickMUD.timers.now() < last.till and last.words or state.display[tab][id]
+end
+
+-- What get(look) gives for all of a subject, "none", or "mixed" when they differ. With ahead it also counts what was
+-- only sent.
+local function common(about, get, ahead)
   local first
   for i, item in ipairs(about.items) do
-    local value = get(display.read(about.tab, state.display[about.tab][item.id])) or "none"
+    local value = ahead and latest(about.tab, item.id) or state.display[about.tab][item.id]
+    value = get(display.read(about.tab, value)) or "none"
     if i > 1 and value ~= first then
       return "mixed"
     end
@@ -115,24 +126,24 @@ local function common(about, get)
 end
 
 -- "on", "off", "mixed", or a kind of line such as "wavy".
-function display.effectNow(about, name)
-  return common(about, function(look) return look.effects[name] or "off" end)
+function display.effectNow(about, name, ahead)
+  return common(about, function(look) return look.effects[name] or "off" end, ahead)
 end
 
 -- what is "color", "back" or "line".
-function display.colorNow(about, what)
-  return common(about, function(look) return look[what] end)
+function display.colorNow(about, what, ahead)
+  return common(about, function(look) return look[what] end, ahead)
 end
 
 -- How a subject looks, as far as all of it looks the same.
-function display.lookOf(about)
+function display.lookOf(about, ahead)
   local look = { effects = {} }
   for _, effect in ipairs(display.effects(about.tab)) do
-    local how = display.effectNow(about, effect.name)
+    local how = display.effectNow(about, effect.name, ahead)
     look.effects[effect.name] = how ~= "off" and how ~= "mixed" and how or nil
   end
   for _, what in ipairs({ "color", "back", "line" }) do
-    local color = display.colorNow(about, what)
+    local color = display.colorNow(about, what, ahead)
     look[what] = color ~= "mixed" and color ~= "none" and color or nil
   end
   return look
@@ -140,9 +151,16 @@ end
 
 -- ---- Changes ----------------------------------------------------------------------------------------------------
 
--- A heading takes only a whole setting, so what it has now goes along.
+local function sendStyle(about, words)
+  for _, item in ipairs(about.items) do
+    sent[item.id] = { words = words, till = StickMUD.timers.now() + answerTime }
+  end
+  press(about.command .. " to " .. words)
+end
+
+-- What the heading has now goes along.
 local function setStyle(about, what, value)
-  local look, words = display.lookOf(about), {}
+  local look, words = display.lookOf(about, true), {}
   if what == "color" or what == "back" then
     look[what] = value
   else
@@ -155,7 +173,7 @@ local function setStyle(about, what, value)
   end
   words[#words + 1] = look.color
   words[#words + 1] = look.back and "b_" .. look.back
-  press(about.command .. " to " .. (words[1] and table.concat(words, " ") or "normal"))
+  sendStyle(about, words[1] and table.concat(words, " ") or "normal")
 end
 
 function display.setEffect(about, effect, value)
@@ -178,7 +196,11 @@ function display.setColor(about, what, name)
 end
 
 function display.setPlain(about)
-  press(about.command .. " to " .. (about.tab == "styles" and "default" or "normal"))
+  if about.tab == "styles" then
+    sendStyle(about, "default")
+  else
+    press(about.command .. " to normal")
+  end
 end
 
 -- An item or a group of the gags. way is "hide" or "show".
@@ -188,6 +210,7 @@ end
 
 -- The game has an undo for its colors and one for its gags. tab decides when nothing was changed yet.
 function display.undo(tab)
+  sent = {}
   local last = state.displayLast or tab == "gags" and "gag" or "colors"
   press(last .. " undo")
 end

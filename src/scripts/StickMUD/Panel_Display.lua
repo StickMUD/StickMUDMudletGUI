@@ -288,6 +288,16 @@ local function fillColors(form, about, what, title)
   drawTiles(form, tiles)
 end
 
+-- A label can't draw a wavy, dotted or dashed line, nor one in a color of its own.
+local function linesDiffer(look)
+  for _, how in pairs(look.effects) do
+    if how ~= "on" then
+      return true
+    end
+  end
+  return look.line ~= nil
+end
+
 local function fillEditor(form)
   local about = panel.about
   form.own(function(sheet, _, x, y, wide)
@@ -298,6 +308,10 @@ local function fillEditor(form)
     parts.tip(label, nil, "How it looks: " .. about.name)
     return high + 8
   end)
+  if linesDiffer(display.lookOf(about)) then
+    form.words("lines", "Here a line is always plain and in the color of the text. In the game it is as you set it.",
+      "dim")
+  end
   if about.desc then
     form.words("desc", capital(about.desc) .. ".", "dim")
   end
@@ -378,7 +392,7 @@ function panel:draw()
     form.words("wait", state.display and "Asking the game for its colors." or state.standing() == "Waiting for the game"
       and "The game does not tell the GUI about colors and gags yet. Type “colors” or “gag” in the game."
       or "Your colors and gags arrive when you sign in.", "dim")
-  end or editing and fillEditor or fillList)
+  end or editing and fillEditor or fillList, reach(wide, 0))
 end
 
 panels.register(panel)
