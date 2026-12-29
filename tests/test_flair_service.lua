@@ -26,7 +26,7 @@ local function signedIn()
 end
 
 local function service(m, changes)
-  m.receive("Char.Look", t.copy({ id = A, url = address }, changes))
+  m.receive("Char.Look.Info", t.copy({ id = A, url = address }, changes))
   m.advance(0)
 end
 
@@ -822,7 +822,7 @@ end)
 
 -- The player clicks before the panel is drawn without the look that has just gone.
 local function clickAfterLoss(m, button)
-  m.receive("Char.Look", { id = B, url = address })
+  m.receive("Char.Look.Info", { id = B, url = address })
   t.eq(StickMUD.state.flair, nil)
   local requests = #m.http
   m.click(button)
@@ -1125,7 +1125,7 @@ t.test("another character starts anew", function()
   pick(m, "card_earth")
   press(m, "wear")
   late = #m.http
-  m.receive("Char.Look", { id = A, url = address })
+  m.receive("Char.Look.Info", { id = A, url = address })
   m.answer(late, look({ words = "Tamsin's" }, { card = "earth" }))
   m.advance(0)
   t.eq({ StickMUD.state.flair, StickMUD.state.saving, StickMUD.looks.of(A).words }, { nil, { doing = "loading" } })
@@ -1164,7 +1164,7 @@ t.test("Char.Flair while the panel is open goes back", function()
   t.eq({ StickMUD.panels.there("flair"), StickMUD.panels.isVisible("flair") }, { false, false })
 end)
 
-t.test("Char.Look while the old system shows Your flair loads the new one", function()
+t.test("Char.Look.Info while the old system shows Your flair loads the new one", function()
   local m = playing()
   m.receive("Char.Flair", fixtures["Char.Flair"])
   m.advance(0)
@@ -1327,11 +1327,11 @@ t.test("the pass is taken out of Mudlet's own table of messages", function()
   answer(m, 1)
   pass(m, "p1")
   t.eq(last(m.http).headers.Authorization, "Bearer p1")
-  t.eq(gmcp.Char.Look, { id = A, url = address }, "and nothing else is")
+  t.eq(gmcp.Char.Look, { Info = { id = A, url = address } }, "and nothing else is")
   reply(m, look())
   -- Also one that nobody waits for.
   pass(m, "p2")
-  t.eq(gmcp.Char.Look, { id = A, url = address })
+  t.eq(gmcp.Char.Look, { Info = { id = A, url = address } })
   t.eq(m.takeErrors(), {})
 end)
 

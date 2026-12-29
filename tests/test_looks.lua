@@ -31,7 +31,7 @@ local function signedIn(rows)
 end
 
 local function service(m, changes)
-  m.receive("Char.Look", t.copy({ id = A, url = address }, changes))
+  m.receive("Char.Look.Info", t.copy({ id = A, url = address }, changes))
 end
 
 -- The same with the service on and the Players panel open, so that the first request is on its way.
@@ -83,11 +83,21 @@ end
 
 -- ---- Asking for looks -------------------------------------------------------------------------------------------
 
-t.test("without Char.Look nothing asks the service", function()
+t.test("without Char.Look.Info nothing asks the service", function()
   local m = signedIn({ row("ann", { id = A }), row("bob", { id = B }) })
   StickMUD.panels.open("players")
   m.advance(300)
   t.eq(m.http, {})
+end)
+
+t.test("Char.Look.Info counts once, though Mudlet raises the event of Char.Look as well", function()
+  local m = signedIn({ row("ann", { id = A }) })
+  local count = 0
+  StickMUD.bus.on("flair", "test", function() count = count + 1 end)
+  service(m)
+  t.eq({ count, StickMUD.looks.active() }, { 1, true })
+  m.receive("Char.Look.Pass", { token = "late", expires_in = 600 })
+  t.eq({ count, m.takeErrors() }, { 1, {} })
 end)
 
 t.test("the players on screen are asked for in one request", function()
@@ -114,7 +124,7 @@ t.test("only our own addresses are used", function()
     "https://supporters.stickmud.com//", "https://supporters.stickmud.com\n", "https://supporters.stickmud.com:81",
     "https://.stickmud.com", "https://x@supporters.stickmud.com", "http://localhost", "http://localhost:80@a.net" }) do
     local m = signedIn({ row("bob", { id = B }) })
-    m.receive("Char.Look", { id = A, url = url })
+    m.receive("Char.Look.Info", { id = A, url = url })
     StickMUD.panels.open("players")
     m.advance(1)
     t.eq({ #m.http, StickMUD.looks.active(), StickMUD.state.look }, { 0, false }, tostring(url))
@@ -124,7 +134,7 @@ t.test("only our own addresses are used", function()
   for _, url in ipairs({ "https://supporters.stickmud.com", "https://supporters-staging.stickmud.com/",
     "https://stickmud.com", "http://127.0.0.1:7720", "http://localhost:7720" }) do
     local m = signedIn({ row("bob", { id = B }) })
-    m.receive("Char.Look", { id = A, url = url })
+    m.receive("Char.Look.Info", { id = A, url = url })
     t.eq(StickMUD.looks.active(), true, url)
     StickMUD.panels.open("players")
     m.advance(0)
@@ -139,7 +149,7 @@ t.test("a wrong address leaves the right one in use", function()
   t.eq({ StickMUD.looks.active(), StickMUD.state.look, hasHeart("bob") }, { true, { id = A }, true })
 end)
 
-t.test("the same Char.Look again asks for nothing, and a new address for all", function()
+t.test("the same Char.Look.Info again asks for nothing, and a new address for all", function()
   local m = watching()
   m.answer(1, hearts(B))
   service(m)
@@ -510,7 +520,7 @@ t.test("words are drawn as text", function()
   t.eq(plain(m.widget("sm_popup_words").text), odd)
 end)
 
-t.test("the list can come before Char.Look or after it", function()
+t.test("the list can come before Char.Look.Info or after it", function()
   local rows = { row("ann", { id = A }), row("bob", { id = B, tier = 5, words = "Old", flair = { card = "fire" } }),
     row("cat", { tier = 6 }) }
   local bob = row("bob", { id = B, tier = 5, words = "Old", flair = { card = "fire" }, age = "1d" })
@@ -585,7 +595,7 @@ end)
 
 -- ---- The end of it ----------------------------------------------------------------------------------------------
 
-t.test("Char.Flair after Char.Look goes back to the old system", function()
+t.test("Char.Flair after Char.Look.Info goes back to the old system", function()
   local m = watching()
   m.answer(1, looks({ [B] = { marks = { "heart" }, words = "New" } }))
   StickMUD.card.open("bob")
@@ -673,7 +683,7 @@ t.test("looks.stop alone leaves no listener and no timer", function()
   t.eq({ #m.http, m.timerCount() }, { 1, timers }, "and what is shown later starts none")
 end)
 
-t.test("a second start in the same session waits for Char.Look, and uses no number twice", function()
+t.test("a second start in the same session waits for Char.Look.Info, and uses no number twice", function()
   local m = watching()
   StickMUD.app.stop()
   m.start()

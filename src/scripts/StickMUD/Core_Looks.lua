@@ -1,6 +1,6 @@
 -- The one file that talks to the supporter service, which knows how players look: their heart, words and flair, and the
--- tiers that pay for them. It does so only after Char.Look has named the service, and until Char.Flair or the end of the
--- connection.
+-- tiers that pay for them. It does so only after Char.Look.Info has named the service, and until Char.Flair or the end
+-- of the connection.
 StickMUD.looks = StickMUD.looks or {
   handlers = {},
   -- The ids that are on screen, by who shows them.

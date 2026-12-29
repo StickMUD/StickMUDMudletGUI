@@ -1107,7 +1107,7 @@ function state.lookOf(flair)
   return made
 end
 
--- Of Char.Look and Char.Flair the last one tells which system the game uses.
+-- Of Char.Look.Info and Char.Flair the last one tells which system the game uses.
 on["Char.Flair"] = function(body)
   local on = leaveLooks()
   if type(body) ~= "table" then
@@ -1270,7 +1270,7 @@ function state.redress(ids)
   end
 end
 
-on["Char.Look"] = function(body)
+on["Char.Look.Info"] = function(body)
   body = list(body)
   if not StickMUD.looks.use(body.url) then
     debugc("StickMUD: the game named an address for the looks of players that is not one of ours.")
@@ -1891,7 +1891,7 @@ function state.start(wanted, unused)
   state.stop()
   state.modules, state.unused = wanted, unused
   for message, handle in pairs(on) do
-    -- For Char.Look.Pass Mudlet raises the event of Char.Look as well, and says which message came.
+    -- Mudlet raises an event for each part of a message's name, and says which message came.
     listen("gmcp." .. message, function(event, came)
       if (came or event) == event then
         handle(read(message))

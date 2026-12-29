@@ -1,4 +1,4 @@
-# The supporter service: the list and a card before and after Char.Look, "Your flair" that is read, tried on and saved
+# The supporter service: the list and a card before and after Char.Look.Info, "Your flair" that is read, tried on and saved
 # there, also with a pass that is over, "Support StickMUD" with its ten tiers, and the way back with Char.Flair. From
 # "service fail" on only for the stand-in: a service that fails, a look that takes a while, a save that waits, is
 # refused, fails and is not answered, large text, and somebody without a tier. worn.lua reads back what a row and a card
@@ -43,7 +43,7 @@ tidy support
 do StickMUD.panels.open("players")
 asked 0
 # The game turns the service on
-gmcp Char.Look {"id": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a", "url": "service"}
+gmcp Char.Look.Info {"id": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a", "url": "service"}
 gmcp Game.Players.List [{"name": "brannoc", "id": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0", "level": 240, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "EMBER"}, {"name": "isolde", "id": "15151515151515151515151515151515", "level": 150, "race": "aasimar", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "hild", "id": "41414141414141414141414141414141", "level": 100, "race": "dwarf", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "wystan", "id": "3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e", "level": 90, "race": "elf", "guild": "mage", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "LAN"}, {"name": "osric", "id": "05050505050505050505050505050505", "level": 80, "race": "human", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "tamsin", "id": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "LAN"}]
 see players The forge is lit
 wait 0.5
@@ -90,7 +90,7 @@ shot flair
 tidy flair
 unseen flair link discord
 do assert(StickMUD.state.flair.tier == 10, StickMUD.state.flair.tier)
-do assert(gmcp.Char.Look.url and not gmcp.Char.Look.Pass, "the pass is still in Mudlet's table")
+do assert(gmcp.Char.Look.Info.url and not gmcp.Char.Look.Pass, "the pass is still in Mudlet's table")
 click sm_panel_flair_form_page_scene_fire
 click sm_panel_flair_form_page_frame_laurel
 click sm_panel_flair_form_page_edge_wildfire
@@ -173,7 +173,7 @@ wait 3
 asked 0
 # The service is on again and answers nothing
 service fail
-gmcp Char.Look {"id": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a", "url": "service"}
+gmcp Char.Look.Info {"id": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a", "url": "service"}
 gmcp Game.Players.List [{"name": "brannoc", "id": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0", "level": 240, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "EMBER"}, {"name": "isolde", "id": "15151515151515151515151515151515", "level": 150, "race": "aasimar", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "hild", "id": "41414141414141414141414141414141", "level": 100, "race": "dwarf", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "wystan", "id": "3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e", "level": 90, "race": "elf", "guild": "mage", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "LAN"}, {"name": "osric", "id": "05050505050505050505050505050505", "level": 80, "race": "human", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "tamsin", "id": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "LAN"}]
 wait 1
 see support The list of tiers can't be loaded right now.
@@ -263,7 +263,7 @@ tidy support
 look 05050505050505050505050505050505 {"words": "Looking for work"}
 gmcp Char.Name {"name": "Osric", "fullname": "Osric"}
 gmcp Char.Status {"name": "Osric", "fullname": "Osric", "level": 80, "race": "human", "gender": "male", "class": "Fighter"}
-gmcp Char.Look {"id": "05050505050505050505050505050505", "url": "service"}
+gmcp Char.Look.Info {"id": "05050505050505050505050505050505", "url": "service"}
 gmcp Game.Players.List [{"name": "brannoc", "id": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0", "level": 240, "race": "dwarf", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "EMBER"}, {"name": "isolde", "id": "15151515151515151515151515151515", "level": 150, "race": "aasimar", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "hild", "id": "41414141414141414141414141414141", "level": 100, "race": "dwarf", "guild": "priest", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "wystan", "id": "3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e", "level": 90, "race": "elf", "guild": "mage", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "LAN"}, {"name": "osric", "id": "05050505050505050505050505050505", "level": 80, "race": "human", "guild": "fighter", "gender": "male", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0}, {"name": "tamsin", "id": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a", "level": 60, "race": "half-elf", "guild": "druid", "gender": "female", "coder": 0, "afk": 0, "opt_in_pk": 0, "exprate_hour": 0, "clan_tag": "LAN"}]
 service hang
 do StickMUD.panels.open("flair")
