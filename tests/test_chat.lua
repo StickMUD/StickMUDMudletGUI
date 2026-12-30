@@ -1393,6 +1393,25 @@ t.test("a game that gives no settings has nothing written again for a new color"
   t.eq(m.calls.clearWindow or 0, cleared)
 end)
 
+t.test("brackets that the game says nothing of any more take the channel's color", function()
+  local m = colored({ ["chat brackets"] = "indigo" })
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  local values = sent("values")
+  values.channels["chat brackets"] = nil
+  m.receive("Char.Display.Values", values)
+  m.advance(0)
+  t.eq(pieces(m)[1], "{Chat}|" .. gold)
+end)
+
+t.test("a line that was not drawn before the connection ends gets its colors too", function()
+  local m = colored()
+  m.receive("Comm.Channel.Text", { channel = "chat", talker = "jord", text = "{Chat} Jord: hi", tag = { "{Chat} ", "" },
+    setting = "chat" })
+  m.disconnect()
+  m.advance(0)
+  t.eq({ StickMUD.state.display, pieces(m)[1] }, { nil, "{Chat}|" .. gold })
+end)
+
 t.test("the colors stay when the connection ends, also when the lines are written again", function()
   local m = colored({ ["chat brackets"] = "indigo" })
   hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })

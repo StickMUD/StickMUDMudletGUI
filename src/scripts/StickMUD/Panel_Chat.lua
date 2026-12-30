@@ -245,16 +245,6 @@ end
 -- What the game takes for a bracket in a channel's tag: every ASCII sign but a letter, a digit or a space.
 local signs = "[!-/:-@[-`{-~]+"
 
--- The player's color settings, once the game has sent them with what its colors are.
-local function gameColors()
-  return state.displayCatalog and state.display and state.display.channels
-end
-
--- The color that a setting has, or false.
-local function colorOf(setting)
-  return display.hex(display.look("channels", setting).color) or false
-end
-
 -- The game's colors are made for its own window. Here one goes as far toward our ink as it takes to read it.
 local function readable(hex)
   local ink, field = theme.color("ink"), theme.color("field")
@@ -269,16 +259,13 @@ end
 
 -- What a line's tag is drawn in: the name of a color of ours, or the game's own two, for the words and for the signs.
 local function paintOf(line)
-  local channels = line.setting and gameColors()
-  if channels then
-    line.colors = { words = colorOf(line.setting), signs = colorOf(line.setting .. " brackets") }
-  end
-  -- The line keeps them for when the connection has ended.
-  if line.colors then
+  -- A line keeps its colors when the connection has ended.
+  local colors = line.setting and display.tagColors(line.setting) or line.colors
+  if colors then
     -- "Chat, " is a tag in plain words, and "Chat" that of a notice. It has no brackets, and its comma has no color.
     local before = line.tag.before
     local plainly = line.tag.after == "" and (before:find(", $") or before:find("^%a.*%w$"))
-    return { words = readable(line.colors.words), signs = readable(not plainly and line.colors.signs),
+    return { words = readable(colors.words), signs = readable(not plainly and colors.signs),
       pattern = plainly and ",%s*$" or signs }
   end
   return tints[line.tab] or "or_tint"
@@ -467,8 +454,16 @@ end
 
 -- Whether the console's lines have other colors than the settings, which are nil when there are none to go by.
 local function outdated(console, channels)
-  for id, value in pairs(channels or {}) do
-    if not console.channels or console.channels[id] ~= value then
+  if not channels or not console.channels then
+    return channels ~= nil
+  end
+  for id, value in pairs(channels) do
+    if console.channels[id] ~= value then
+      return true
+    end
+  end
+  for id in pairs(console.channels) do
+    if channels[id] == nil then
       return true
     end
   end
@@ -544,7 +539,7 @@ local function update(self, tab, lines)
   local look, shape = theme.mode .. tostring(times) .. tostring(state.idGames), columns .. " " .. size
   local last = indexOf(lines, console.last)
   local fits = console.shape == shape
-  local channels = state.game.givesSettings and gameColors() or nil
+  local channels = state.game.givesSettings and state.displayCatalog and state.display and state.display.channels or nil
   if not last or #lines - last > again or console.look ~= look or outdated(console, channels)
     or not fits and (self.settled or tab ~= self.front) then
     writeAll(console, lines, last, times)

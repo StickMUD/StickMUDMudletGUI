@@ -62,6 +62,15 @@ function display.look(tab, id, value)
   return display.read(tab, value)
 end
 
+-- The colors of a line's tag by the setting it came with, for the words and for the brackets: false is none. nil until
+-- the game has sent the settings with what its colors are.
+function display.tagColors(setting)
+  if state.displayCatalog and state.display and state.display.channels then
+    return { words = display.hex(display.look("channels", setting).color) or false,
+      signs = display.hex(display.look("channels", setting .. " brackets").color) or false }
+  end
+end
+
 function display.effects(tab)
   return tab == "links" and state.displayCatalog.linkEffects or state.displayCatalog.effects
 end
