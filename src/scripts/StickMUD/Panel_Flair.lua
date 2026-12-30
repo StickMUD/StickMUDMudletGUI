@@ -907,6 +907,8 @@ bus.on("settings", "flair panel", function(key)
   end
 end)
 
+bus.on("pictures", "flair panel", function() panels.refresh("flair") end)
+
 -- The status comes with every change of condition, and of all that is in it the preview shows only this.
 bus.on("status", "flair panel", function()
   local status, now = state.status, {}

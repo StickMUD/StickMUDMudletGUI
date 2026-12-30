@@ -1289,6 +1289,18 @@ return function(world)
     return request("getHTTP", "GET", url, headers)
   end
 
+  -- It ends when the test says so, with m.download.
+  function api.downloadFile(path, url)
+    path, url = needString("downloadFile", 1, path), needString("downloadFile", 2, url)
+    if not url:find("^https?://") then
+      return nil, "downloadFile: url is invalid, reason: it is no address of the web"
+    elseif path:find("/StickMUD/art/", 1, true) and not world.folders[path:match("^(.*)/")] then
+      complain("downloadFile: there is no folder for " .. path)
+    end
+    world.downloads[#world.downloads + 1] = { path = path, url = url }
+    return true, url
+  end
+
   function api.putHTTP(data, url, headers)
     data, url = needString("putHTTP", 1, data), needString("putHTTP", 2, url)
     checkHeaders("putHTTP", 3, headers)
@@ -1353,6 +1365,26 @@ return function(world)
   color_table = colorTable
   gmcp = {}
   mudlet = { cursor = cursors }
+  lfs = { mkdir = function(path)
+    world.folders[needString("lfs.mkdir", 1, path)] = true
+    return true
+  end,
+  -- Only what the scripts wrote and downloaded.
+  dir = function(path)
+    path = needString("lfs.dir", 1, path):gsub("/$", "")
+    local names, seen = { ".", ".." }, {}
+    for file in pairs(world.files) do
+      local name = file:sub(1, #path + 1) == path .. "/" and file:sub(#path + 2):match("^[^/]+")
+      if name and not seen[name] then
+        names[#names + 1], seen[name] = name, true
+      end
+    end
+    local at = 0
+    return function()
+      at = at + 1
+      return names[at]
+    end
+  end }
   yajl = { to_string = json.encode, null = json.null,
     to_value = function(text) return json.decode(text, json.null) end }
 
@@ -1368,6 +1400,9 @@ return function(world)
   -- The package's own files are read from src/resources, where the packer takes them from.
   local function onDisk(path)
     local inPackage = path:match("^" .. world.home:gsub("%p", "%%%0") .. "/StickMUD/(.+)$")
+    if world.site and inPackage and inPackage:find("^art/") then
+      return path
+    end
     return inPackage and world.root .. "/src/resources/" .. inPackage or path
   end
 

@@ -22,6 +22,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Core Art"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core State"
     },
     {

@@ -1,7 +1,7 @@
 StickMUD.parts = StickMUD.parts or {}
 
 local parts = StickMUD.parts
-local theme = StickMUD.theme
+local art, theme = StickMUD.art, StickMUD.theme
 
 local resources = getMudletHomeDir() .. "/StickMUD/"
 
@@ -399,6 +399,12 @@ local function dress(label)
   end
   local padding = label.padding and string.format("QLabel{padding: %s;}", label.padding) or ""
   local css = theme.css(label.kind, detail) .. padding
+  if art.from then
+    -- A picture that is still on its way is left out, and parts.redress() puts it in when it is here.
+    css = css:gsub(' ?[%a%-]*image: url%("([^"]+)"%)[^;]*;', function(path)
+      return not art.have(path) and "" or nil
+    end)
+  end
   if css ~= label.css then
     label.css = css
     label:setStyleSheet(css)
@@ -464,7 +470,7 @@ end
 -- With anew one that plays begins again.
 function parts.movie(label, path, anew)
   if anew or path ~= label.movie then
-    if not (path and label:setMovie(path)) then
+    if not (path and art.have(path) and label:setMovie(path)) then
       path = nil
       if label.movie then
         -- Only another text ends it, and beside a moving picture the text is empty already.

@@ -722,7 +722,7 @@ end
 
 -- ---- Opening and closing ----------------------------------------------------------------------------------------
 
-local topics = { "status", "people", "party", "theme", "settings", "flair" }
+local topics = { "status", "people", "party", "theme", "settings", "flair", "pictures" }
 
 function card.close()
   parts.endPopup(card.popup)
