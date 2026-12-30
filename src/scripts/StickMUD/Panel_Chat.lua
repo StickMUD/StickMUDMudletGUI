@@ -8,6 +8,7 @@ StickMUD.chat = StickMUD.chat or {
 local chat = StickMUD.chat
 local panels, parts = StickMUD.panels, StickMUD.parts
 local settings, state, theme, typing = StickMUD.settings, StickMUD.state, StickMUD.theme, StickMUD.typing
+local display = StickMUD.display
 
 local edge, top = 12, 8
 -- A console's scroll bar, and the pixel beside it.
@@ -33,7 +34,8 @@ local tints = {
   guild = "spirit_tint", clan = "earth_tint", party = "earth_tint", tells = "water_tint", ["local"] = "ink",
 }
 
-local panel = { id = "chat", title = "Chat", icon = "chat", topics = { "chat", "status", "party", "settings" } }
+local panel = { id = "chat", title = "Chat", icon = "chat", topics = { "chat", "status", "party", "settings",
+  "display" } }
 
 -- ---- The tabs -------------------------------------------------------------------------------------------------
 
@@ -240,25 +242,75 @@ local function tooOld(line)
   return StickMUD.timers.now() - line.time >= replyTime
 end
 
--- Plain text only: nothing in it is read as a color or a link.
-local function say(name, token, text)
-  if text == "" then
+-- What the game takes for a bracket in a channel's tag: every ASCII sign but a letter, a digit or a space.
+local signs = "[!-/:-@[-`{-~]+"
+
+-- The game's colors are made for its own window. Here one goes as far toward our ink as it takes to read it.
+local function readable(hex)
+  local ink, field = theme.color("ink"), theme.color("field")
+  hex = hex or ink
+  local near, part = hex, 0
+  while theme.contrast(near, field) < 4.5 and part < 1 do
+    part = part + 0.1
+    near = theme.between(hex, ink, part)
+  end
+  return near
+end
+
+-- What a line's tag is drawn in: the name of a color of ours, or the game's own two, for the words and for the signs.
+local function paintOf(line)
+  -- A line keeps its colors when the connection has ended.
+  local colors = line.setting and display.tagColors(line.setting) or line.colors
+  if colors then
+    -- "Chat, " is a tag in plain words, and "Chat" that of a notice. It has no brackets, and its comma has no color.
+    local before = line.tag.before
+    local plainly = line.tag.after == "" and (before:find(", $") or before:find("^%a.*%w$"))
+    return { words = readable(colors.words), signs = readable(not plainly and colors.signs),
+      pattern = plainly and ",%s*$" or signs }
+  end
+  return tints[line.tab] or "or_tint"
+end
+
+-- Calls draw with each piece of a text that has a color of its own. paint is one of paintOf.
+local function eachPiece(name, paint, text, draw)
+  local function one(hex, piece)
+    if piece ~= "" then
+      setFgColor(name, theme.numbers(hex))
+      draw(piece)
+    end
+  end
+  if type(paint) == "string" or paint.words == paint.signs then
+    one(paint.words or theme.color(paint), text)
     return
   end
-  setFgColor(name, theme.numbers(theme.color(token)))
+  local from = 1
+  while from <= #text do
+    local first, last = text:find(paint.pattern, from)
+    first, last = first or #text + 1, last or #text
+    one(paint.words, text:sub(from, first - 1))
+    one(paint.signs, text:sub(first, last))
+    from = last + 1
+  end
+end
+
+-- Plain text only: nothing in it is read as a color or a link.
+local function plain(name, text)
   -- Mudlet 5.1.2 throws away a text with this in it and prints its own examples in the game window.
   local trap = text:find("!osc8-docs", 1, true)
   if trap then
     echo(name, text:sub(1, trap))
-    say(name, token, text:sub(trap + 1))
+    plain(name, text:sub(trap + 1))
   else
     echo(name, text)
   end
 end
 
-local function link(name, token, text, hint, onClick)
-  setFgColor(name, theme.numbers(theme.color(token)))
-  echoLink(name, text, onClick, hint, true)
+local function say(name, paint, text)
+  eachPiece(name, paint, text, function(piece) plain(name, piece) end)
+end
+
+local function link(name, paint, text, hint, onClick)
+  eachPiece(name, paint, text, function(piece) echoLink(name, piece, onClick, hint, true) end)
 end
 
 -- When the console is full Mudlet takes away the oldest rows, a batch at a time.
@@ -292,15 +344,15 @@ local function findSign(text, line)
 end
 
 -- Writes what comes before a name or after it. The channel's sign in it is a link when the player can talk there.
-local function writeSign(name, tint, text, line)
+local function writeSign(name, paint, text, line)
   local from, last = findSign(text, line)
   if from and canTalk(line) then
-    say(name, tint, text:sub(1, from - 1))
-    link(name, tint, text:sub(from, last), "Talk on " .. line.channel,
+    say(name, paint, text:sub(1, from - 1))
+    link(name, paint, text:sub(from, last), "Talk on " .. line.channel,
       function() typing.lead(line.command, { replyPattern(line) }) end)
     text = text:sub(last + 1)
   end
-  say(name, tint, text)
+  say(name, paint, text)
 end
 
 local showBar
@@ -321,28 +373,31 @@ end
 -- Writes a line, and notes how many rows it fills.
 local function write(console, line, times)
   local name, text, before = console.name, line.text, getLineCount(console.name)
-  local tint = tints[line.tab] or "or_tint"
+  local paint = paintOf(line)
   if times then
     say(name, "dim", os.date("%H:%M ", line.time))
   end
   local first, last = findName(line)
   local named = first ~= nil
-  if named then
-    local closed = closingFrom(line, last + 1)
-    local closing = text:sub(last + 1, closed)
-    local after = signAfter(line, closing)
-    local writeBefore, writeAfter = after and say or writeSign, after and writeSign or say
-    writeBefore(name, tint, text:sub(1, first - 1), line)
-    setBold(name, true)
-    link(name, "ink", line.who, "About " .. line.who, function() StickMUD.card.open(line.who) end)
-    setBold(name, false)
-    writeAfter(name, tint, closing, line)
-    last = closed
-  else
-    last = leadOf(line)
-    writeSign(name, tint, text:sub(1, last), line)
+  local closed = named and closingFrom(line, last + 1) or leadOf(line)
+  local opening, closing = text:sub(1, named and first - 1 or closed), named and text:sub(last + 1, closed) or ""
+  local title = ""
+  if type(paint) == "table" then
+    -- The game writes a title as a part of the name, so what stands before the name is taken for one.
+    opening, closing = line.tag.before, line.tag.after
+    title = text:sub(#opening + 1, named and first - 1 or closed - #closing)
   end
-  say(name, "ink", text:sub(last + 1))
+  local after = closing ~= "" and signAfter(line, closing)
+  local writeBefore, writeAfter = after and say or writeSign, after and writeSign or say
+  writeBefore(name, paint, opening, line)
+  setBold(name, true)
+  say(name, "ink", title)
+  if named then
+    link(name, "ink", line.who, "About " .. line.who, function() StickMUD.card.open(line.who) end)
+  end
+  setBold(name, false)
+  writeAfter(name, paint, closing, line)
+  say(name, "ink", text:sub(closed + 1))
   local command = replyTo(line, named)
   if command and not tooOld(line) then
     echo(name, "  ")
@@ -395,6 +450,24 @@ local function writeAll(console, lines, last, times)
   if place then
     returnTo(console, lines, place)
   end
+end
+
+-- Whether the console's lines have other colors than the settings, which are nil when there are none to go by.
+local function outdated(console, channels)
+  if not channels or not console.channels then
+    return channels ~= nil
+  end
+  for id, value in pairs(channels) do
+    if console.channels[id] ~= value then
+      return true
+    end
+  end
+  for id in pairs(console.channels) do
+    if channels[id] == nil then
+      return true
+    end
+  end
+  return false
 end
 
 local function indexOf(lines, line)
@@ -466,10 +539,11 @@ local function update(self, tab, lines)
   local look, shape = theme.mode .. tostring(times) .. tostring(state.idGames), columns .. " " .. size
   local last = indexOf(lines, console.last)
   local fits = console.shape == shape
-  if not last or #lines - last > again or console.look ~= look
+  local channels = state.game.givesSettings and state.displayCatalog and state.display and state.display.channels or nil
+  if not last or #lines - last > again or console.look ~= look or outdated(console, channels)
     or not fits and (self.settled or tab ~= self.front) then
     writeAll(console, lines, last, times)
-    console.look, console.shape = look, shape
+    console.look, console.shape, console.channels = look, shape, channels
   else
     if not fits then
       settle(self, shape)
@@ -503,6 +577,9 @@ end
 function panel:draw()
   local tab = frontTab()
   local lines = state.chat[tab]
+  if state.game.givesSettings then
+    state.askDisplay()
+  end
   if #lines > 0 then
     update(self, tab, lines)
   end

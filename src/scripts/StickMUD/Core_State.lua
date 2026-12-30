@@ -227,7 +227,13 @@ local function leaveLooks()
 end
 
 -- The player's colors and gags: what each of them is now, all that can be set, and whether the game was asked for that.
+-- The lines of the chat stay, so each takes along the colors it has now.
 local function forgetDisplay()
+  for _, lines in pairs(state.chat) do
+    for _, line in ipairs(lines) do
+      line.colors = line.setting and StickMUD.display.tagColors(line.setting) or line.colors
+    end
+  end
   state.display, state.displayCatalog, state.displayAsked, state.displayLast = nil, nil, nil, nil
 end
 
@@ -990,12 +996,18 @@ on["Comm.Channel.Text"] = function(body)
   if id and not state.game.givesIds then
     state.game.givesIds, state.idGames = true, (state.idGames or 0) + 1
   end
+  local setting = tag and text(body.setting)
+  if setting then
+    state.game.givesSettings = true
+  end
   local line = {
     time = StickMUD.timers.now(),
     channel = channel,
     who = who,
     text = words,
     tag = tag,
+    -- Which of the game's color settings its tag has.
+    setting = setting,
     command = commandFor(channel, at, who),
     replyId = id,
     game = state.game,

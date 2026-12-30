@@ -51,7 +51,7 @@ end
 
 local function says(m, name)
   local widget = piece(m, name)
-  return widget and (widget.html:gsub("<br>", " "):gsub("<[^>]*>", "")) or nil
+  return widget and (widget.html:gsub("<br>", " "):gsub("<[^>]*>", ""):gsub("&#39;", "'")) or nil
 end
 
 -- What went to the game. What a player sees of it is sent without the backslash, and stopped.
@@ -147,7 +147,7 @@ end)
 
 t.test("the gags of a group go together", function()
   local m = window("gags")
-  t.eq(says(m, "gags_page_combat_all"), "Every message about a fight: 1 of 9 hidden or shortened.")
+  t.eq(says(m, "gags_page_combat_all"), "Every message about a fight: 1 of 10 hidden or shortened.")
   press(m, "gags_page_combat_hide")
   press(m, "gags_page_combat_show")
   t.eq(commands(m), { "gag combat hide", "gag combat show" })
@@ -193,6 +193,65 @@ t.test("a link has a line of its own color, and kinds of underline", function()
   press(m, "edit_focus_links_page_line_fold")
   press(m, "edit_focus_links_page_line_gold")
   t.eq(commands(m), { "colors link focus to -d gold" })
+end)
+
+-- One channel's brackets on their own page, or those of all channels.
+local function brackets(channels, one)
+  local m = window("channels")
+  press(m, "channels_page_channels brackets_fold")
+  update(m, { channels = channels })
+  press(m, "channels_page_channels brackets_" .. (one and one .. "_brackets" or "all"))
+  return m, "edit_" .. (one and one .. "_brackets" or "all_channels_brackets") .. "_channels_page_"
+end
+
+t.test("brackets that are normal have the look of their channel", function()
+  local m = window("channels")
+  press(m, "channels_page_channels brackets_fold")
+  local name = "channels_page_channels brackets_chat_brackets"
+  t.has(piece(m, name .. "_name").html, "color: #ffd700;")
+  t.has(piece(m, name .. "_name").html, "<b>")
+  update(m, { channels = { chat = "italic teal" } })
+  t.has(piece(m, name .. "_name").html, "color: #008080;")
+  t.has(piece(m, name .. "_name").html, "<i>")
+  update(m, { channels = { ["chat brackets"] = "crimson" } })
+  t.has(piece(m, name .. "_name").html, "color: #d70000;")
+  update(m, { channels = { ["chat brackets"] = "plain" } })
+  t.ok(not piece(m, name .. "_name").html:find("color: #008080;", 1, true))
+  t.ok(not piece(m, name .. "_name").html:find("<i>", 1, true))
+end)
+
+t.test("the page of normal brackets has the channel's effects and color as the ones in use", function()
+  local m, at = brackets({ chat = "bold gold" }, "chat")
+  t.eq({ says(m, at .. "now"), says(m, at .. "color_title"), says(m, at .. "normal") },
+    { "Now: the channel's color", "Text color: gold", "The channel's own color" })
+  press(m, at .. "effect_bold")
+  press(m, at .. "effect_italic")
+  press(m, at .. "color_teal")
+  press(m, at .. "normal")
+  t.eq(commands(m), { "colors channel chat brackets to -b off", "colors channel chat brackets to -i on",
+    "colors channel chat brackets to -c teal", "colors channel chat brackets to normal" })
+end)
+
+t.test("plain brackets have neither color nor effect, whatever the channel has", function()
+  local m, at = brackets({ chat = "bold gold", ["chat brackets"] = "plain" }, "chat")
+  t.eq({ says(m, at .. "now"), says(m, at .. "color_title") }, { "Now: no color or effects", "Text color: none" })
+  t.eq(StickMUD.display.look("channels", "chat brackets"), { effects = {} })
+  press(m, at .. "effect_bold")
+  t.eq(commands(m), { "colors channel chat brackets to -b on" })
+end)
+
+t.test("all brackets are mixed when their channels are", function()
+  local m, at = brackets({ chat = "bold gold" })
+  t.eq({ says(m, at .. "color_title"), says(m, at .. "normal") },
+    { "Text color: mixed", "The channel's own color" })
+  press(m, at .. "color_teal")
+  t.eq(commands(m), { "colors channels brackets to -c teal" })
+end)
+
+t.test("the button of a channel itself takes off its color", function()
+  local m = window("channels")
+  press(m, "channels_page_channels_chat")
+  t.eq(says(m, "edit_chat_channels_page_normal"), "No color or effects")
 end)
 
 t.test("links that Mudlet reports late get their settings", function()
