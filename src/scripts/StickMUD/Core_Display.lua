@@ -13,6 +13,7 @@ function display.hex(color)
 end
 
 -- A setting comes in the words that the player could type, a link's in fields: { effects by name, color, back, line }.
+-- "plain" is only said of brackets that have nothing.
 function display.read(tab, value)
   local look = { effects = {} }
   if tab == "links" then
@@ -31,7 +32,7 @@ function display.read(tab, value)
     local back = word:match("^b_(.+)$")
     if back then
       look.back = back
-    elseif word == "normal" or word == "default" then
+    elseif word == "normal" or word == "default" or word == "plain" then
       look = { effects = {} }
     elseif display.hex(word) then
       look.color = word
@@ -42,12 +43,37 @@ function display.read(tab, value)
   return look
 end
 
+-- The channel of a setting that is for the brackets around a channel's name, or nil.
+function display.channelOf(tab, id)
+  return tab == "channels" and id:match("^(.+) brackets$") or nil
+end
+
+-- Whether this is a setting of brackets that have the look of their channel.
+local function follows(tab, id, value)
+  return display.channelOf(tab, id) ~= nil and (value or "normal") == "normal"
+end
+
+-- How one setting looks, with what the game says it is, or with another value.
+function display.look(tab, id, value)
+  value = value or state.display[tab][id]
+  if follows(tab, id, value) then
+    value = state.display[tab][display.channelOf(tab, id)]
+  end
+  return display.read(tab, value)
+end
+
 function display.effects(tab)
   return tab == "links" and state.displayCatalog.linkEffects or state.displayCatalog.effects
 end
 
-function display.words(tab, value)
-  if tab ~= "links" then
+-- What one setting is, in words.
+function display.words(tab, id)
+  local value = state.display[tab][id]
+  if follows(tab, id, value) then
+    return "the channel's color"
+  elseif value == "plain" then
+    return "no color or effects"
+  elseif tab ~= "links" then
     return tostring(value or "normal")
   end
   local look, words = display.read(tab, value), {}
@@ -115,8 +141,7 @@ end
 local function common(about, get, ahead)
   local first
   for i, item in ipairs(about.items) do
-    local value = ahead and latest(about.tab, item.id) or state.display[about.tab][item.id]
-    value = get(display.read(about.tab, value)) or "none"
+    local value = get(display.look(about.tab, item.id, ahead and latest(about.tab, item.id) or nil)) or "none"
     if i > 1 and value ~= first then
       return "mixed"
     end

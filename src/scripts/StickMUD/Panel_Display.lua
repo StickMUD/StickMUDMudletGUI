@@ -213,15 +213,14 @@ local function fillList(form)
         wholeGroup(form, tab, group)
         -- The groups above it hold each of these already.
         for _, item in ipairs(group.id == "others" and {} or group.items) do
-          local value = state.display[tab][item.id]
           local id = group.id .. "_" .. item.id:gsub(" ", "_")
           if tab == "gags" then
             local on = display.hidden(item)
             drawRow(form, { id = id, name = capital(item.name), desc = on and item.hiddenDesc or item.shownDesc,
               says = on and item.hidden or item.shown, gag = item })
           else
-            drawRow(form, { id = id, name = item.name, look = display.read(tab, value), desc = item.desc,
-              says = display.words(tab, value), gag = tab == "messages" and display.gagOf(item.id) or nil,
+            drawRow(form, { id = id, name = item.name, look = display.look(tab, item.id), desc = item.desc,
+              says = display.words(tab, item.id), gag = tab == "messages" and display.gagOf(item.id) or nil,
               onClick = edit(tab, group, item) })
           end
         end
@@ -315,7 +314,7 @@ local function fillEditor(form)
   if about.desc then
     form.words("desc", capital(about.desc) .. ".", "dim")
   end
-  form.words("now", about.one and "Now: " .. display.words(about.tab, state.display[about.tab][about.one.id])
+  form.words("now", about.one and "Now: " .. display.words(about.tab, about.one.id)
     or "A change here goes to all of them.")
   local gag = about.one and about.tab == "messages" and display.gagOf(about.one.id)
   if gag then
@@ -334,7 +333,8 @@ local function fillEditor(form)
     fillColors(form, about, "line", "Line color")
   else
     form.gap(8)
-    form.buttons({ { id = "normal", text = about.tab == "styles" and "The game's own color" or "No color or effects",
+    form.buttons({ { id = "normal", text = about.tab == "styles" and "The game's own color"
+      or display.channelOf(about.tab, about.items[1].id) and "The channel's own color" or "No color or effects",
       onClick = function() display.setPlain(about) end } })
   end
 end

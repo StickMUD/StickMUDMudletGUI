@@ -929,6 +929,13 @@ t.test("the sign is a link wherever the game writes it, also on a line that name
   end
 end)
 
+t.test("the sign after a talker whom the game does not name is a link too", function()
+  local m = window()
+  m.receive("Comm.Channel.List", channels("ninjakanbu"))
+  hear(m, "ninjakanbu", "zyr", "Someone <Kanbu> hi", { "", " <Kanbu>" })
+  t.eq(piece(m, "<Kanbu>").hint, "Talk on ninjakanbu")
+end)
+
 t.test("a channel that the player cannot talk on has no link in its sign", function()
   local m = window()
   m.receive("Comm.Channel.List", channels("chat", "mort"))
@@ -1177,6 +1184,224 @@ t.test("there is no reply on the channel mort, whose command takes no words", fu
   m.receive("Comm.Channel.List", { { name = "mort", caption = "Mort notification channel", command = "mort" } })
   hear(m, "mort", "jord", "[M O R T !] Jord: is mortally wounded at Village square and requests your assistance!")
   t.ok(not said(m):find("reply", 1, true))
+end)
+
+-- ---- The game's own colors --------------------------------------------------------------------------------------
+
+local function sent(name)
+  local file = assert(io.open("tests/display/" .. name .. ".json", "rb"))
+  local text = file:read("*a")
+  file:close()
+  return json.decode(text)
+end
+
+-- A game that says which color setting each line has. chat is gold in what it sent, with brackets as the channel.
+local function colored(channels, noCatalog)
+  local m = window()
+  m.receive("Char.Display.Values", sent("values"))
+  if channels then
+    m.receive("Char.Display.Update", { channels = channels })
+  end
+  if not noCatalog then
+    m.receive("Char.Display.Catalog", sent("catalog"))
+  end
+  m.advance(0)
+  return m
+end
+
+local function hearSet(m, setting, channel, talker, text, tag)
+  m.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = text, tag = tag, setting = setting })
+  m.advance(0)
+end
+
+local gold = "#ffd700"
+
+-- The words of the last line with the color of each piece: a color of the game's as it is, one of ours by its name.
+local function pieces(m)
+  local made, echoes = {}, m.widget("sm_chat_all").echoes
+  local at = #echoes - 1
+  while at > 0 and echoes[at].plain ~= "\n" do
+    local echo = echoes[at]
+    local hex = string.format("#%02x%02x%02x", unpack(rgb(echo)))
+    for _, token in ipairs({ "ink", "or_tint", "spirit_tint", "earth_tint" }) do
+      hex = hasColor(echo, token) and token or hex
+    end
+    table.insert(made, 1, echo.plain .. "|" .. hex .. (echo.bold and "|bold" or ""))
+    at = at - 1
+  end
+  return made
+end
+
+local function asks(m)
+  local count = 0
+  for _, one in ipairs(m.gmcpSent) do
+    count = count + (one:find("^Char%.Display%.List") and 1 or 0)
+  end
+  return count
+end
+
+t.test("a tag has the channel's color, and the signs in it that of its brackets", function()
+  -- Light enough for the panel by night, so that they are drawn as they are.
+  local m = colored({ ["chat brackets"] = "coral", ["newbie brackets"] = "bold gold", newbie = "coral" })
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi (all)", { "{Chat} ", "" })
+  t.eq(pieces(m), { "{|#ff8787", "Chat|" .. gold, "}|#ff8787", " |" .. gold, "Jord|ink|bold", ": hi (all)|ink" })
+  hearSet(m, "newbie", "newbie", "tam", "[Newbie Tam] hi", { "[Newbie ", "]" })
+  t.eq(pieces(m), { "[|" .. gold, "Newbie|#ff8787", " |#ff8787", "Tam|ink|bold", "]|" .. gold, " hi|ink" })
+end)
+
+t.test("every sign in a tag is a bracket", function()
+  local m = colored({ ring = "coral", ["ring brackets"] = "gold" })
+  hearSet(m, "ring", "ring", "", "(a!\"#$%&'()*+,-./b:;<=>?@c[\\]^_`d{|}~e\195\1639 hi",
+    { "(a!\"#$%&'()*+,-./b:;<=>?@c[\\]^_`d{|}~e\195\1639", "" })
+  t.eq(pieces(m), { "(|" .. gold, "a|#ff8787", "!\"#$%&'()*+,-./|" .. gold, "b|#ff8787", ":;<=>?@|" .. gold,
+    "c|#ff8787", "[\\]^_`|" .. gold, "d|#ff8787", "{|}~|" .. gold, "e\195\1639|#ff8787", " hi|ink" })
+end)
+
+t.test("normal brackets have the channel's color, and plain ones none", function()
+  local m = colored()
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  t.eq(pieces(m), { "{Chat}|" .. gold, " |" .. gold, "Jord|ink|bold", ": hi|ink" })
+  m.receive("Char.Display.Update", { channels = { ["chat brackets"] = "plain" } })
+  m.advance(0)
+  t.eq(pieces(m), { "{|ink", "Chat|" .. gold, "}|ink", " |" .. gold, "Jord|ink|bold", ": hi|ink" })
+end)
+
+t.test("brackets that the game has no setting for have the channel's color", function()
+  local m = window()
+  local values = sent("values")
+  values.channels = { chat = "gold" }
+  m.receive("Char.Display.Values", values)
+  m.receive("Char.Display.Catalog", sent("catalog"))
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  t.eq(pieces(m)[1], "{Chat}|" .. gold)
+end)
+
+t.test("a title is a part of the name, and so is a talker the game does not name", function()
+  local m = colored({ guild = "coral", ["guild brackets"] = "gold", newbie = "coral" })
+  hearSet(m, "guild", "druid", "rina", "Genin Rina > Druid >> hi", { "", " > Druid >>" })
+  t.eq(pieces(m), { "Genin |ink|bold", "Rina|ink|bold", " |#ff8787", ">|" .. gold, " Druid |#ff8787", ">>|" .. gold,
+    " hi|ink" })
+  hearSet(m, "newbie", "newbie", "", "[Newbie Someone] hi", { "[Newbie ", "]" })
+  t.eq(pieces(m), { "[Newbie|#ff8787", " |#ff8787", "Someone|ink|bold", "]|#ff8787", " hi|ink" })
+end)
+
+t.test("each piece of a tag puts the channel's command on the command line", function()
+  local m = colored({ ["chat brackets"] = "coral" })
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  local count = 0
+  for _, echo in ipairs(m.widget("sm_chat_all").echoes) do
+    count = count + (echo.hint == "Talk on chat" and 1 or 0)
+  end
+  t.eq(count, 3)
+  for _, words in ipairs({ "{", "Chat", "}" }) do
+    t.ok(piece(m, words).command, words)
+  end
+end)
+
+t.test("a color that is hard to read on the panel is drawn nearer to the ink", function()
+  local m = colored({ ["chat brackets"] = "indigo" })
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  local function contrast(words)
+    local hex = string.format("#%02x%02x%02x", unpack(rgb(piece(m, words))))
+    return StickMUD.theme.contrast(hex, StickMUD.theme.color("field")), hex
+  end
+  t.ok(contrast("{") >= 4.5)
+  t.eq(select(2, contrast("Chat")), gold)
+  StickMUD.theme.set{ mode = "day" }
+  m.advance(0)
+  t.ok(contrast("Chat") >= 4.5)
+  t.eq(select(2, contrast("{")), "#5f0087")
+  t.ok(not hasColor(piece(m, "Chat"), "ink"))
+end)
+
+t.test("the first line with a setting asks for the colors, and gets them once they are here", function()
+  local m = colored({ ["chat brackets"] = "coral" }, true)
+  hear(m, "chat", "jord", "{Chat} Jord: one", { "{Chat} ", "" })
+  t.eq(asks(m), 0)
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: two", { "{Chat} ", "" })
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  t.eq({ asks(m), pieces(m)[1] }, { 1, "{Chat}|or_tint" })
+  m.receive("Char.Display.Catalog", sent("catalog"))
+  m.advance(0)
+  t.eq({ asks(m), pieces(m)[1] }, { 1, "{|#ff8787" })
+end)
+
+t.test("the colors are asked for also when the game tells its settings after the first line", function()
+  local m = window()
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  t.eq(asks(m), 0)
+  m.receive("Char.Display.Values", sent("values"))
+  m.advance(0)
+  t.eq(asks(m), 1)
+end)
+
+t.test("a line in plain words has no brackets, and its comma no color", function()
+  local m = colored({ ["chat brackets"] = "coral", private = "gold", ["private brackets"] = "coral" })
+  hearSet(m, "chat", "chat", "jord", "Chat, Jord: hi", { "Chat, ", "" })
+  t.eq(pieces(m), { "Chat|" .. gold, ",|ink", " |" .. gold, "Jord|ink|bold", ": hi|ink" })
+  hearSet(m, "private", "@old-friends", "jord", "Channel old-friends, Jord: hi", { "Channel old-friends, ", "" })
+  t.eq(pieces(m)[1], "Channel old-friends|" .. gold)
+  hearSet(m, "private", "@old-friends", "", "Channel old-friends Welcome!", { "Channel old-friends", "" })
+  t.eq(pieces(m)[1], "Channel old-friends|" .. gold)
+end)
+
+t.test("a setting that the game's list does not have has no color", function()
+  local m = colored()
+  hearSet(m, "moon", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  t.eq(pieces(m)[1], "{Chat}|ink")
+end)
+
+t.test("a line without a setting keeps the color of its tab", function()
+  local m = colored({ ["chat brackets"] = "coral" })
+  for _, setting in ipairs({ 5, "" }) do
+    hearSet(m, setting, "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+    t.eq(pieces(m)[1], "{Chat}|or_tint", setting)
+  end
+  hearSet(m, nil, "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  t.eq(pieces(m)[1], "{Chat}|or_tint")
+  hearSet(m, "chat", "chat", "jord", "{CHAT} Jord: hi")
+  t.eq(pieces(m)[1], "{CHAT}|or_tint", "no tag")
+end)
+
+t.test("a new color reaches the lines that are there, and a gag writes nothing again", function()
+  local m = colored()
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  local cleared = m.calls.clearWindow or 0
+  m.receive("Char.Display.Update", { gags = { hitting = 1 } })
+  m.advance(0)
+  t.eq(m.calls.clearWindow or 0, cleared)
+  m.receive("Char.Display.Update", { channels = { chat = "coral" } })
+  m.advance(0)
+  t.eq({ m.calls.clearWindow, pieces(m)[1] }, { cleared + 1, "{Chat}|#ff8787" })
+end)
+
+t.test("the same colors sent again write nothing again", function()
+  local m = colored()
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  local cleared = m.calls.clearWindow or 0
+  m.receive("Char.Display.Values", sent("values"))
+  m.advance(0)
+  t.eq({ m.calls.clearWindow or 0, pieces(m)[1] }, { cleared, "{Chat}|" .. gold })
+end)
+
+t.test("a game that gives no settings has nothing written again for a new color", function()
+  local m = colored()
+  hear(m, "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  local cleared = m.calls.clearWindow or 0
+  m.receive("Char.Display.Update", { channels = { chat = "coral" } })
+  m.advance(0)
+  t.eq(m.calls.clearWindow or 0, cleared)
+end)
+
+t.test("the colors stay when the connection ends, also when the lines are written again", function()
+  local m = colored({ ["chat brackets"] = "indigo" })
+  hearSet(m, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" })
+  m.disconnect()
+  m.advance(0)
+  t.eq({ StickMUD.state.display, pieces(m)[2] }, { nil, "Chat|" .. gold })
+  StickMUD.theme.set{ mode = "day" }
+  m.advance(0)
+  t.eq(pieces(m)[1], "{|#5f0087")
 end)
 
 -- ---- Writing again --------------------------------------------------------------------------------------------

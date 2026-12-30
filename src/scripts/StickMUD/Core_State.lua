@@ -990,12 +990,18 @@ on["Comm.Channel.Text"] = function(body)
   if id and not state.game.givesIds then
     state.game.givesIds, state.idGames = true, (state.idGames or 0) + 1
   end
+  local setting = tag and text(body.setting)
+  if setting then
+    state.game.givesSettings = true
+  end
   local line = {
     time = StickMUD.timers.now(),
     channel = channel,
     who = who,
     text = words,
     tag = tag,
+    -- Which of the game's color settings its tag has.
+    setting = setting,
     command = commandFor(channel, at, who),
     replyId = id,
     game = state.game,

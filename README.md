@@ -69,6 +69,9 @@ now. Click a name to change its color and effects, or use the switch beside it t
 changes every message about a fight at once, and "Undo" takes back your last change. Channels, links and headings have
 their own tabs. Each click sends the same command you could type, so `colors` and `gag` in the game do the same.
 
+The brackets around a channel's name can have a color of their own, under "Channel brackets". The Chat panel draws each
+channel's tag in the colors you chose. A color that is hard to read on the panel is drawn a little lighter or darker.
+
 ## Your flair
 
 Click your own name and press "Your flair". Or click the heart at the right edge of the window and press "Try it on".
