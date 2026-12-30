@@ -142,6 +142,13 @@ python3 tools/pack.py
 
 [tests/live/README.md](tests/live/README.md) tells how to try the package in a real Mudlet with a stand-in for the game.
 
+### The pictures in the web client
+
+[The web client](https://github.com/StickMUD/StickMUDWebClient) carries this package without the pictures in
+`src/resources/art`, so that players wait less before the game begins. It keeps them on its own site, and
+`Core_Art.lua` downloads each one when it is first to be shown. So ask `art.have(path)` before you use a picture of that
+folder in a new way. `parts.style` and `parts.movie` do so already. `tests/test_art.lua` runs the package without them.
+
 ### If you write scripts of your own
 
 - While the GUI runs it uses `setProfileStyleSheet`, which holds one style sheet for the whole profile. One that your

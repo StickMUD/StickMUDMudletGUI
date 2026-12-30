@@ -294,7 +294,7 @@ local function newWorld(options)
     now = 1700000000, borders = { top = 0, right = 0, bottom = 0, left = 0 }, fonts = {}, files = {},
     unreadable = {},
     widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
-    http = {}, answered = {},
+    http = {}, answered = {}, site = options.site, downloads = {}, loaded = {}, folders = {},
     announced = {}, debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, denied = false,
     mapperButton = "default", toolbarMap = false, keyboard = "main", autoClear = options.autoClear == true,
     separator = options.separator or ";;", showSentText = options.showSentText or "script", printed = {},
@@ -305,6 +305,11 @@ local function newWorld(options)
     world.fonts[font] = true
   end
   local background = options.bg or { 0, 0, 0 }
+  -- The web client's package: the pictures of art/ are on its site.
+  if options.site then
+    StickMUDSite = options.site
+    world.files[t.home .. "/StickMUD/art/from.txt"] = "art/\n1a2b\n"
+  end
   world.widgets.main = {
     name = "main", kind = "main", text = "", echoes = {}, callbacks = {}, shown = true, fontSize = 14, wrap = 100,
     scrollBar = true, font = "Bitstream Vera Sans Mono", background = { background[1], background[2], background[3], 255 },
@@ -317,7 +322,7 @@ function t.mudlet(options)
   for name in pairs(options) do
     if not ({ width = 1, height = 1, bg = 1, charWidth = 1, dpi = 1, files = 1, os = 1, fonts = 1,
       connected = 1, gmcp = 1, autoClear = 1, separator = 1, showSentText = 1, mapper = 1,
-      ink = 1, gameLines = 1 })[name] then
+      ink = 1, gameLines = 1, site = 1 })[name] then
       error("t.mudlet: there is no option '" .. tostring(name) .. "'", 2)
     end
   end
@@ -331,6 +336,8 @@ function t.mudlet(options)
     calls = world.calls, commands = world.commands, home = world.home, printed = world.printed,
     -- The requests that went to the web, in order: { method, url, headers, body }.
     http = world.http,
+    -- The files that were asked for with downloadFile, in order: { path, url }.
+    downloads = world.downloads,
     -- What a screen reader was told of labels that are live regions, in order.
     announced = world.announced, went = {},
     -- The paths of files that are there, but that the computer opens for nobody.
@@ -524,6 +531,22 @@ function t.mudlet(options)
   -- With Mudlet's own words, as "Connection refused". An error that a server answered has its headers too.
   function m.fail(n, message, headers)
     finish("fail", n, false, message, headers)
+  end
+
+  -- Ends a download of m.downloads, by its number there: with the package's own picture, or with a problem.
+  function m.download(n, problem)
+    local one = world.downloads[n]
+    if not one or world.loaded[n] then
+      error("m.download: download " .. tostring(n) .. (one and " is over" or " was never asked for"), 2)
+    end
+    world.loaded[n] = true
+    if problem then
+      world.raise("sysDownloadError", problem, one.path, one.url)
+      return
+    end
+    local bytes = readFile("src/resources/art/" .. one.path:match("/StickMUD/art/(.*)$"))
+    world.files[one.path] = bytes
+    world.raise("sysDownloadDone", one.path, #bytes)
   end
 
   -- Opens the map in a window of its own, which keeps createMapper, and so Geyser.Mapper, from working.

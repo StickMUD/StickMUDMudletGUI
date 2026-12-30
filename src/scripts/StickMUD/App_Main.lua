@@ -96,6 +96,7 @@ local function start(afterReset)
       .. ". You can get the newest one at https://www.mudlet.org/download\n")
     return
   end
+  StickMUD.art.start()
   if phone.here() then
     phone.start()
     deleteOldFiles()
@@ -112,6 +113,7 @@ local function start(afterReset)
     parts.redress()
     parts.styleProfile()
   end)
+  bus.on("pictures", "app", parts.redress)
   bus.on("room", "app", chooseTheme)
   bus.on("settings", "app", function(key)
     if key == "theme" or key == "accent" or key == "matchGame" then
@@ -176,6 +178,7 @@ function app.stop()
     end
     setProfileStyleSheet("")
   end
+  attempt(StickMUD.art.stop)
   attempt(settings.stop)
 end
 

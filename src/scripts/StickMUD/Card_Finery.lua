@@ -1,7 +1,7 @@
 StickMUD.finery = StickMUD.finery or {}
 
 local finery = StickMUD.finery
-local bus, layout, parts, timers = StickMUD.bus, StickMUD.layout, StickMUD.parts, StickMUD.timers
+local art, bus, layout, parts, timers = StickMUD.art, StickMUD.bus, StickMUD.layout, StickMUD.parts, StickMUD.timers
 
 local crestSize, sparkSize, sweepSize = parts.themeSizes.crest, parts.themeSizes.sparks, parts.themeSizes.sweep
 -- With less of it in sight nobody can tell what a crest shows.
@@ -76,6 +76,8 @@ function finery.on(parent)
   local set, made, used, playing = {}, {}, {}, nil
   -- The sweep that is on its way: theme, began, timer, and its two labels.
   local going
+  -- The theme of a sweep whose pictures are not here yet.
+  local late
   -- Whether a label is there that was not, or not in sight, so that it is not in step with the others.
   local fresh
 
@@ -135,6 +137,7 @@ function finery.on(parent)
 
   -- Ends a sweep. After the popup closed its labels are gone, and to delete them again does nothing.
   function set.still()
+    late = nil
     if going then
       killTimer(going.timer)
       going.band:delete()
@@ -158,6 +161,11 @@ function finery.on(parent)
   function set.sweep(at, theme)
     set.still()
     if not parts.themes[theme] then
+      return
+    end
+    local band, sparks = art.have(parts.themePath(theme, "sweep")), art.have(parts.themePath(theme, "sparks"))
+    if not (band and sparks) then
+      late = theme
       return
     end
     going = { theme = theme, began = timers.now() }
@@ -192,9 +200,17 @@ function finery.on(parent)
         end
       end)
     end
+    -- They move in step, so none begins before the pictures of all are here.
+    local here = true
+    for _, path in pairs(movies) do
+      here = art.have(path) and here
+    end
+    if not here then
+      play = nil
+    end
     if fresh or play ~= playing then
       for label, path in pairs(movies) do
-        parts.movie(label, path, true)
+        parts.movie(label, here and path or nil, true)
         if not moves then
           parts.restMovie(label)
         end
@@ -221,6 +237,8 @@ function finery.on(parent)
     end
     if going and moves and flair and flair.sweep == going.theme then
       follow(at)
+    elseif late and moves and flair and flair.sweep == late then
+      set.sweep(at, late)
     else
       set.still()
     end
