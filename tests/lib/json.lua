@@ -46,6 +46,9 @@ function json.decode(text, null)
     while true do
       local stop = text:find('["\\]', at) or fail("unfinished string")
       parts[#parts + 1] = text:sub(at, stop - 1)
+      if parts[#parts]:find("[%z\1-\31]") then
+        fail("a control character that is not escaped")
+      end
       at = stop + 1
       if text:sub(stop, stop) == '"' then
         return table.concat(parts)

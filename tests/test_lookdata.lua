@@ -28,3 +28,45 @@ t.test("the names, the pictures and the card take their measures from the look d
     t.eq(StickMUD.card.origins[name], one.at, name)
   end
 end)
+
+local root = arg[0]:match("^(.*)[/\\]tests[/\\][^/\\]*$") or "."
+
+t.test("the tools that draw the themes have the measures of the look data", function()
+  t.mudlet()
+  local python = io.popen(string.format([==[python3 -B -c '
+import json, sys
+sys.path.insert(0, sys.argv[1] + "/tools")
+import theme_art as art
+print(json.dumps({"themes": {theme: art.sweep_of(theme) for theme in art.THEMES}, "out": art.OUT, "corner": art.INNER,
+    "length": art.EDGES["edge-top"]["wide"], "crest": art.CREST, "sparks": art.CARD,
+    "sweep": {"across": art.SWEEP["across"][0], "up": art.SWEEP["up"][1]}}))
+' "%s" 2>&1]==], root))
+  local tool = require("json").decode(python:read("*a"))
+  python:close()
+  local file = assert(io.open(root .. "/tools/theme_art.js", "rb"))
+  local script = file:read("*a")
+  file:close()
+  local themes, sizes = StickMUD.lookData.themes, StickMUD.lookData.sizes
+  local edge = sizes.edge
+
+  t.eq(tool.out, { top = edge.top, bottom = edge.bottom, left = edge.side, right = edge.side })
+  t.eq({ tool.corner, tool.length }, { edge.corner, edge.length })
+  t.eq(tool.crest, { sizes.crest.width, sizes.crest.height })
+  t.eq(tool.sparks, { sizes.sparks.width, sizes.sparks.height })
+  t.eq(tool.sweep, sizes.sweep)
+  t.has(script, string.format("const OUT = { t: %d, b: %d, l: %d, r: %d };", edge.top, edge.bottom, edge.side, edge.side))
+  t.has(script, string.format("const TILE = %d;", edge.length))
+  t.has(script, string.format("const CARD = [%d, %d];", sizes.sparks.width, sizes.sparks.height))
+
+  local steps, usual = script:match("const STEP = {(.-)};"), tonumber(script:match("STEP%[theme%] || (%d+)"))
+  local sweeps, step = {}, {}
+  for name, one in pairs(themes) do
+    sweeps[name], step[name] = one.sweep, one.step
+  end
+  t.eq(tool.themes, sweeps)
+  local drawn = {}
+  for name in pairs(themes) do
+    drawn[name] = tonumber(steps:match("%f[%w]" .. name .. ": (%d+)")) or usual
+  end
+  t.eq(drawn, step)
+end)

@@ -956,3 +956,11 @@ t.test("a console that fills up with one line that has no end still counts its r
   setConsoleBufferSize("a", 100, 20)
   echo("a", ("x"):rep(1001))
 end)
+
+t.test("a control character in a string of JSON has to be escaped, as in a real reader", function()
+  local json = require("json")
+  t.eq(json.decode('"one\\ntwo"'), "one\ntwo")
+  local worked, problem = pcall(json.decode, '"one\ntwo"')
+  t.eq(worked, false)
+  t.has(problem, "a control character that is not escaped")
+end)
