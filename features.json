@@ -1,0 +1,140 @@
+{
+  "room": {
+    "what": "Room: who and what is here, with what can be done with each",
+    "test": "the room lists people, creatures and things, and a click on a player opens the card",
+    "panels": ["room"]
+  },
+  "bag": {
+    "what": "Bag: gold, the bank and what is carried, also inside containers",
+    "test": "gold and bank are on top, and what is carried is in three groups",
+    "panels": ["bag"]
+  },
+  "character": {
+    "what": "Character: experience, stats, conditions, equipment and the session",
+    "test": "a character has a portrait, a name, and one line of what they are",
+    "panels": ["character"]
+  },
+  "guild-section": {
+    "what": "Character: the guild's level, rank, post and powers",
+    "test": "the guild: its level with a bar, the rank, the post and each power in words"
+  },
+  "effects": {
+    "what": "Effects: afflictions, defenses and abilities, with their times",
+    "test": "each kind of effect has a section, and one that is empty is left out",
+    "panels": ["effects"]
+  },
+  "skills": {
+    "what": "Skills: what is trained, and what was trained in this session",
+    "test": "skills are a tree, closed at first, and a branch shows the best rank in it",
+    "panels": ["skills"]
+  },
+  "players": {
+    "what": "Players: who is on, with a filter",
+    "test": "staff come first under a heading, then the players by level, each with what they are and their marks",
+    "panels": ["players"]
+  },
+  "card": {
+    "what": "A player's card, with Find, Invite and a box for a tell",
+    "test": "a click on a player opens the card with what the list knows, then with what the game answers"
+  },
+  "card-honors": {
+    "what": "A player's honors as icons on the card",
+    "test": "each mark is there only when it is earned, and says what for"
+  },
+  "flair-looks": {
+    "what": "The looks of supporters: hearts, tags, words, and all nine parts of flair in the list and on the card",
+    "test": "an edge of tiles and corners and a crest lie around the card, at these places"
+  },
+  "movement-switch": {
+    "what": "A switch that keeps other players' flair still",
+    "test": "settings: Movement is on at first, is only about what this player sees, and is kept"
+  },
+  "your-flair": {
+    "what": "Your flair: try on every part of a look and wear it",
+    "test": "the parts stand in their order, each with its values and its tier",
+    "panels": ["flair"]
+  },
+  "tiers-page": {
+    "what": "Support: what each tier adds, and buttons to support the game",
+    "test": "Support lists the nine tiers and what each adds, and thanks a donor by the tier's name",
+    "panels": ["support"]
+  },
+  "party": {
+    "what": "Party: each member's health, spell points and fatigue",
+    "test": "each member has a level, three gauges with numbers, and words for what is low or far",
+    "panels": ["party"]
+  },
+  "events": {
+    "what": "Events: what runs, the leaders, and what comes next",
+    "test": "a running event has its name and its time left, and the words No end time without one",
+    "panels": ["events"]
+  },
+  "help": {
+    "what": "Help: the game's help pages by category, with a filter",
+    "test": "help: categories are closed at first, each opens its pages, and a page asks the game for it",
+    "panels": ["help"]
+  },
+  "colors": {
+    "what": "Colors: effects, colors and hiding for each message, channel, link and heading",
+    "test": "a click on a message opens its page, where effects and colors are one press each",
+    "panels": ["display"],
+    "commands": ["gui colors"]
+  },
+  "chat": {
+    "what": "Chat in tabs, with times, replies and a count of what is unread",
+    "test": "each tab holds its own lines",
+    "panels": ["chat"]
+  },
+  "chat-colors": {
+    "what": "Chat shows each channel in the colors that the player gave it",
+    "test": "a tag has the channel's color, and the signs in it that of its brackets"
+  },
+  "vitals": {
+    "what": "Vitals: the character's points, the enemy, and effects that run out",
+    "test": "a gauge fills by what is left"
+  },
+  "phone": {
+    "what": "A bar with the vitals for a small screen",
+    "test": "the phone's gauges say what the strip says, and the enemy comes and goes"
+  },
+  "moments": {
+    "what": "A banner for a special moment, such as a new level",
+    "test": "a moment shows for three seconds over the side column, and the map stays"
+  },
+  "map": {
+    "what": "The map in a panel, with the exits as a compass",
+    "test": "an exit walks, and a way that is not there is dim and does nothing",
+    "panels": ["map"]
+  },
+  "videos": {
+    "what": "Watch: the game's videos in a panel",
+    "test": "a video takes the place of the map, and gives it back",
+    "panels": ["watch"]
+  },
+  "channel-and-sound-buttons": {
+    "what": "Buttons for channels and for each kind of sound",
+    "test": "sound: every button sends its command, and the player sees it",
+    "panels": ["settings", "sound"]
+  },
+  "layouts": {
+    "what": "Three layouts, and panels that can go to another place or be turned off",
+    "test": "settings: the layout's choices",
+    "commands": ["gui layout"]
+  },
+  "day-and-night": {
+    "what": "Colors for day and for night",
+    "test": "by day and by night the panel keeps its shape, and takes the other colors"
+  },
+  "accent": {
+    "what": "An accent color in place of gold",
+    "test": "night and gold to start with, and fill, on and tint follow the accent"
+  },
+  "match-game": {
+    "what": "The game's own window takes the interface's background",
+    "test": "match: on takes the theme's background and saves the old one, off puts it back"
+  },
+  "text-size": {
+    "what": "A text size for all panels",
+    "test": "a new text size reaches every part of a panel that is already drawn"
+  }
+}
