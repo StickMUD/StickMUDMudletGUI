@@ -101,12 +101,12 @@ support for StickMUD, and each tier includes the ones before it:
 - **Flair is only for looks.** It changes how you look to others and nothing else.
 - **When a tier ends**, others stop seeing what came with it. Your choices are kept for when it is back.
 
-To get a tier, support StickMUD on [Patreon](https://www.patreon.com/stickmud). Then the game has to know that it is
-you:
+To get a tier, support StickMUD on [Patreon](https://www.patreon.com/stickmud) or
+[Ko-fi](https://ko-fi.com/stickmud). Then the game has to know that it is you:
 
-- **With Discord:** link your Discord account on Patreon first, which gives you the supporter role on our Discord
-  server, and then type `link discord` in the game once. The game then goes by that role. It looks when you sign in, and
-  every 6 hours while you play.
+- **With Discord:** link your Discord account on Patreon first, or connect it on Ko-fi and claim your role. Either gives
+  you a supporter role on our Discord server. Then type `link discord` in the game once, and `link share yes`. Our
+  supporter service goes by that role, and looks every 6 hours.
 - **Without Discord:** ask an admin in the game. They can set your tier by hand.
 
 ## Making it yours

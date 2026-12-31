@@ -449,6 +449,29 @@ t.test("what the tier doesn't cover isn't sent", function()
   t.eq({ m.widget(ending .. "wear14").visible, said(m, ending .. "patreon14") }, { false, "See it on Patreon" })
 end)
 
+-- What the button to the tiers says, its tip, and what it is called.
+local function toTiers(m, id)
+  local button = m.widget(ending .. id)
+  return { said(m, ending .. id), button.tooltip, button.accessibleName }
+end
+
+t.test("with two places to support the game, the button goes to both", function()
+  local m = trying()
+  local places = { { name = "Patreon", url = patreon }, { name = "Ko-fi", url = "https://ko-fi.com/stickmud" } }
+  StickMUD.looks.tiers().links = places
+  pick(m, "edge_gale")
+  local opens = "Opens “Support StickMUD”"
+  t.eq(toTiers(m, "patreon14"), { "See the tiers", opens, opens })
+  pick(m, "scene_fire")
+  t.eq(toTiers(m, "patreon_too14"), { "See the tiers", opens, opens })
+  press(m, "patreon_too")
+  t.eq({ StickMUD.drawer.id, m.opened }, { "support", {} })
+  t.ok(says(m, "Support on Patreon") and says(m, "Support on Ko-fi"))
+  StickMUD.panels.open("flair")
+  m.advance(0)
+  t.eq({ chosen(m, "edge_gale"), chosen(m, "scene_fire") }, { true, true })
+end)
+
 t.test("a refusal shows as it is and keeps the picks", function()
   local m = trying()
   local before = StickMUD.state.flair

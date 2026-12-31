@@ -581,17 +581,43 @@ local function wear()
   panels.refresh("flair")
 end
 
+-- With more than one place to support the game, "Support StickMUD" has them all.
+local function hasPlaces()
+  local sent = looks.tiers()
+  return sent ~= nil and #sent.links > 1
+end
+
+local function seeTiers()
+  if hasPlaces() then
+    panels.open("support")
+  else
+    support.open()
+  end
+end
+
 local buttons = {
   wear = { text = "Wear this", main = true, onClick = wear },
-  patreon = { text = "See it on Patreon", main = true, tip = "Opens " .. support.address, onClick = support.open },
+  patreon = { main = true, onClick = seeTiers },
   -- Beside "Wear this", which is then the main one.
-  patreon_too = { text = "See it on Patreon", tip = "Opens " .. support.address, onClick = support.open },
+  patreon_too = { onClick = seeTiers },
 }
 
 local bothButtons = { "wear", "patreon_too" }
 
 local function textOf(id, short)
-  return short and id == "patreon_too" and "Patreon" or buttons[id].text
+  if buttons[id].text then
+    return buttons[id].text
+  elseif hasPlaces() then
+    return short and id == "patreon_too" and "Tiers" or "See the tiers"
+  end
+  return short and id == "patreon_too" and "Patreon" or "See it on Patreon"
+end
+
+local function tipOf(id)
+  if buttons[id].text then
+    return nil
+  end
+  return "Opens " .. (hasPlaces() and "“Support StickMUD”" or support.address)
 end
 
 -- The places of these buttons, how high one is, and where the next one would stand.
@@ -670,14 +696,14 @@ local function drawEnd(self, plan, ids, says)
     places, words, high = layEnd(self, ids, says)
   end
   for i, id in ipairs(ids) do
-    local what, x, y, wide, tall = buttons[id], unpack(places[i])
+    local what, tip, x, y, wide, tall = buttons[id], tipOf(id), unpack(places[i])
     -- A button keeps the text size it was made with.
     local own = id .. size
     local button = sheet.take(own, function()
-      return parts.button(box, { x, y, wide, tall }, { id = own, text = what.text, tip = what.tip,
+      return parts.button(box, { x, y, wide, tall }, { id = own, text = textOf(id), tip = tip,
         main = what.main, size = size, surface = "field", onClick = what.onClick })
     end)
-    button.setText(textOf(id, short), what.tip or short and says, short and what.text .. ". " .. (what.tip or says))
+    button.setText(textOf(id, short), tip or short and says, short and textOf(id) .. ". " .. (tip or says))
     parts.place(button, x, y, wide, tall)
   end
   if words then
