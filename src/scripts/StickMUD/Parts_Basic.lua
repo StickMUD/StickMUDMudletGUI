@@ -45,34 +45,18 @@ function parts.movingPath(kind, name)
   return name ~= "none" and string.format("%sart/movement/%s-%s@2x.gif", resources, kind, name) or nil
 end
 
--- What a theme's edge is made of, in points. The tiles of an edge are "length" long along the card and "top", "bottom" or
--- "side" across. An edge may end after any whole "step". The corners lie over the ends, and reach "corner" along them.
-local function tile(step)
-  return { length = 120, step = step, top = 65, bottom = 42, side = 50, corner = 40 }
+-- What supporters can put around a card, with what the edge is made of as "tile".
+local looks = StickMUD.lookData
+parts.themes = {}
+for name, one in pairs(looks.themes) do
+  local tile = { step = one.step }
+  for key, size in pairs(looks.sizes.edge) do
+    tile[key] = size
+  end
+  parts.themes[name] = { title = one.title, sweep = one.sweep, tile = tile, colors = one.colors,
+    light = one.light == "ink" and "ink" or one.light .. "_tint" }
 end
-
--- What supporters can put around a card. tools/theme_art.py draws the pictures. "light" is the color of the light that
--- goes over a name in the theme's colors, as gold or ink would not show on some of them.
-parts.themes = {
-  wildfire = { title = "Wildfire", sweep = "across", tile = tile(12), light = "ink" },
-  riptide = { title = "Riptide", sweep = "up", tile = tile(20), light = "or_tint" },
-  wildwood = { title = "Wildwood", sweep = "across", tile = tile(20), light = "water_tint" },
-  gale = { title = "Gale", sweep = "across", tile = tile(15), light = "or_tint" },
-  starfall = { title = "Starfall", sweep = "across", tile = tile(15), light = "earth_tint" },
-  winter = { title = "Deep Winter", sweep = "across", tile = tile(15), light = "or_tint" },
-  warlord = { title = "Warlord", sweep = "across", tile = tile(15), light = "fire_tint" },
-  bones = { title = "Old Bones", sweep = "across", tile = tile(15), light = "spirit_tint" },
-  clockwork = { title = "Clockwork", sweep = "across", tile = tile(20), light = "spirit_tint" },
-  harlequin = { title = "Harlequin", sweep = "across", tile = tile(20), light = "spirit_tint" },
-}
-for name, one in pairs(parts.themes) do
-  one.colors = theme.nameColors[name]
-end
-
--- "line" is where the card's edge lies in a crest. A sweep has the pixels given here along its way, and a quarter of them
--- lies over the card: the quarter goes from the far end to the first ("across"), or from the first to the last ("up").
-parts.themeSizes = { crest = { width = 320, height = 150, line = 125 },
-  sparks = { width = 368, height = 590, seconds = 2.32 }, sweep = { across = 736, up = 592 } }
+parts.themeSizes = { crest = looks.sizes.crest, sparks = looks.sizes.sparks, sweep = looks.sizes.sweep }
 
 local themePieces = { crest = "crest@2x.png", sweep = "sweep.png", sparks = "sparks@2x.gif" }
 for _, piece in ipairs({ "edge-top", "edge-bottom", "edge-left", "edge-right", "corner-top-left", "corner-top-right",

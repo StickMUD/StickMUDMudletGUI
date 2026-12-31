@@ -282,7 +282,7 @@ t.test("towns belong to their realm", function()
   end
 end)
 
-t.test("only the theme holds colors, and nothing sets the application's style sheet", function()
+t.test("only the theme and the look data hold colors, and nothing sets the application's style sheet", function()
   local listing = io.popen('find "' .. root .. '/src" -type f \\( -name "*.lua" -o -name aliases.json \\)')
   local seen, found = 0, {}
   for path in listing:lines() do
@@ -291,7 +291,7 @@ t.test("only the theme holds colors, and nothing sets the application's style sh
     local text = file:read("*a")
     file:close()
     local name = path:sub(#root + 2)
-    if not name:find("/Core_Theme%.lua$") then
+    if not name:find("/Core_Theme%.lua$") and not name:find("/Core_LookData%.lua$") then
       for _, pattern in ipairs({ "#%x%x%x%x%x%x", "rgb%(", "rgba%(" }) do
         if text:find(pattern) then
           found[#found + 1] = name .. " holds a color: " .. text:match(pattern)
