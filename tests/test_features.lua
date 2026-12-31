@@ -10,12 +10,12 @@ local function read(path)
   return text
 end
 
-t.test("each feature says what it is and names a test that is there", function()
+t.test("each feature says what it is and names the tests that keep it", function()
   local names = {}
   local listing = io.popen('ls "' .. root .. '/tests"')
   for file in listing:lines() do
     if file:find("^test_.+%.lua$") then
-      for name in read("tests/" .. file):gmatch('t%.test%("([^"\n]*)",') do
+      for name in read("tests/" .. file):gmatch('\n%s*t%.test%("([^"\n]*)",') do
         names[name] = true
       end
     end
@@ -23,7 +23,10 @@ t.test("each feature says what it is and names a test that is there", function()
   listing:close()
   for id, one in pairs(json.decode(read("features.json"))) do
     t.ok(type(one.what) == "string" and one.what ~= "", id .. " does not say what it is")
-    t.ok(names[one.test], id .. " names a test that is not there: " .. tostring(one.test))
+    t.ok(type(one.tests) == "table" and one.tests[1], id .. " names no test")
+    for _, name in ipairs(one.tests) do
+      t.ok(names[name], id .. " names a test that is not there: " .. name)
+    end
   end
 end)
 

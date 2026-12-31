@@ -13,6 +13,43 @@ t.test("the look data is plain data, which another client can read", function()
   plain(StickMUD.lookData, "lookData")
 end)
 
+-- Written out here once more, since a wrong number would show in every client at once: sparks beside their fire, or a name
+-- in a wrong color.
+t.test("the scenes and the colors are the ones that the pictures were drawn for", function()
+  t.mudlet()
+  t.eq(StickMUD.lookData.scenes, {
+    fire = { sight = 0.15, at = { 503, 72, 150, 40, 0 } }, water = { sight = 0.5, at = { 525, 331, 72, 18, 377 } },
+    earth = { sight = 0.1, at = { 620, 112, 6, 4, 0 } }, wind = { sight = 0.1, at = { 640, 110, 84, 24, 0 } },
+    spirit = { sight = 0.4, at = { 591, 229, 68, 14, 270 } },
+  })
+  local colors = {}
+  for name, one in pairs(StickMUD.lookData.themes) do
+    colors[name] = one.colors
+  end
+  t.eq(colors, {
+    wildfire = { night = { "#ffd35c", "#ff9b3d", "#ff7d4a", "#ff6f5e" },
+      day = { "#865000", "#a03e00", "#b12712", "#7a1408" } },
+    riptide = { night = { "#d5f6ff", "#7fd0ee", "#58aee6", "#74a0f0" },
+      day = { "#0c6387", "#165ea3", "#1a4fa0", "#123f6b" } },
+    wildwood = { night = { "#e6e98c", "#a7cf6b", "#74b85f", "#4fb37a" },
+      day = { "#60600d", "#3f671a", "#28692e", "#1f4a24" } },
+    gale = { night = { "#ffffff", "#d3e4ee", "#9dbccd", "#81a0b5" },
+      day = { "#446070", "#3a5a70", "#2e4a60", "#1f3346" } },
+    starfall = { night = { "#f6e3a0", "#d8a6ea", "#b289e4", "#8397ed" },
+      day = { "#79570e", "#8b399f", "#6a3cc0", "#2f46b8" } },
+    winter = { night = { "#ffffff", "#c9f1fb", "#8ed3ea", "#5aa6cf" },
+      day = { "#0f667c", "#156384", "#1c5390", "#23407f" } },
+    warlord = { night = { "#f3f5f7", "#c3cbd3", "#dfb250", "#c99229" },
+      day = { "#4f5b68", "#343d47", "#79570e", "#5e4208" } },
+    bones = { night = { "#f6efda", "#d8cba6", "#ae9d72", "#e0826c" },
+      day = { "#685c37", "#5e5230", "#40371f", "#8e2f20" } },
+    clockwork = { night = { "#f7dd8c", "#dca04a", "#d08d57", "#6fb0a4" },
+      day = { "#79570e", "#904a17", "#6e3c14", "#1d685d" } },
+    harlequin = { night = { "#f3c64d", "#ef7f4d", "#ec86a8", "#5cc4b8" },
+      day = { "#79570e", "#9b4112", "#ab2759", "#116863" } },
+  })
+end)
+
 t.test("the names, the pictures and the card take their measures from the look data", function()
   t.mudlet()
   local data, parts = StickMUD.lookData, StickMUD.parts

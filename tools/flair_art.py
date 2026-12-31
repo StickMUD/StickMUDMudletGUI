@@ -324,7 +324,7 @@ def frame_canvas(kind, bend=None, tone=None):
 # "@2x" in the name makes Qt show it at half its size, with all its pixels where the screen has them.
 STEPS, DELAY = 24, 10
 # What moves over a scene takes only the place it needs: its size, and in it the point that lies on the scene's own.
-# Card_Player.lua knows that point too, as every card shows another part of the scene.
+# Core_LookData.lua has that point too, as every card shows another part of the scene.
 PLACES = {
     "fire": ((240, 68), (150, 28)),
     "water": ((144, 32), (72, 14)),
