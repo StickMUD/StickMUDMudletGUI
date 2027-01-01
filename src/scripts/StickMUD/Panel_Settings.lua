@@ -115,27 +115,9 @@ end
 -- ---- Channels ---------------------------------------------------------------------------------------------------
 
 function pages.channels(form)
-  local any = false
-  for _, channel in ipairs(state.channels) do
-    local name = channel.name
-    -- Only a name of the form that the game gives its channels goes into a command.
-    if name:find("^[A-Za-z0-9_-]+$") then
-      any = true
-      local about = "channel " .. name
-      local said = typing.said(about)
-      local note = channel.caption ~= name and channel.caption or nil
-      note = said and (note and note .. ". " or "") .. said or note
-      local function turn(way)
-        return { id = name .. "_" .. way, text = state.capital(way),
-          tip = string.format("Turn the %s channel %s", name, way),
-          onClick = function() typing.choose(string.format("channel %s %s", name, way), about, "Turned " .. way) end }
-      end
-      -- The game says so of a channel that it does not let a player turn off.
-      local fixed = channel.caption:find("always on", 1, true)
-      form.row(name, state.capital(name), note, fixed and {} or { turn("on"), turn("off") })
-    end
-  end
-  if not any then
+  local rows = StickMUD.choices.channels()
+  sound.rows(form, rows)
+  if not rows[1] then
     form.words("none", "Your channels arrive when you sign in.", "dim")
   end
 end

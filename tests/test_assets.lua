@@ -4,7 +4,7 @@ local root = arg[0]:match("^(.*)[/\\]tests[/\\][^/\\]*$") or "."
 
 local icons = [[
   mark map room chat character effects bag players skills events sound sound_off help heart heart_full
-  gear
+  gear palette
   fire water earth wind spirit gold
   guild shop pub post bank trainer quest
   amulet armour belt boots bracers cloak girdle gloves helmet leggings mask necklace ring ring2 shield shoulders
@@ -112,7 +112,7 @@ t.test("every icon has a drawing Qt can show, in the one color a tint replaces",
     checkDrawing(name, read(StickMUD.parts.iconPath(name)))
     wanted[#wanted + 1] = name
   end
-  t.eq(#wanted, 105)
+  t.eq(#wanted, 106)
   local there = {}
   for _, path in ipairs(lines('ls "' .. root .. '/src/resources/icons"')) do
     there[#there + 1] = path:match("^(.*)%.svg$") or path

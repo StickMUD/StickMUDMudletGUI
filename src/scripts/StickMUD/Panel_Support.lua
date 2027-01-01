@@ -73,8 +73,7 @@ local function fill(form)
       (flair.tiers or support.tiers)[flair.tier].name))
     form.gap(8)
   end
-  form.words("why", "StickMUD is free, and has been since 1991. Patrons pay for the server and the work that keeps the "
-    .. "world growing.")
+  form.words("why", StickMUD.choices.support.why)
   form.gap(8)
   ways(form)
   if not (flair or service) then
@@ -90,8 +89,7 @@ local function fill(form)
     for i, tier in ipairs(support.list()) do
       form.row("tier" .. i, tier.name, tier.adds, {})
     end
-    form.words("include", "Each tier includes the ones before it. Flair changes how you look to others and nothing "
-      .. "else. Edges move and sweeps play only with Movement set to “Moving” in “Your flair”.")
+    form.words("include", StickMUD.choices.support.include)
   end
   form.gap(8)
   form.buttons({ { id = "flair", text = "Try it on", tip = "Open “Your flair”", onClick = function()

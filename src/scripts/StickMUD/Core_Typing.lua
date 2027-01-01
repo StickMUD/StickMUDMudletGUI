@@ -137,34 +137,6 @@ function typing.press(command, show)
   return problem == nil
 end
 
-function typing.note(about, word)
-  typing.chosen[about] = { word = word, at = timers.now() }
-  bus.emit("chosen")
-end
-
--- For what the game does not tell the state of: remembers which button was pressed last, by what it is about. The word
--- says what the press asked for, such as "Muted".
-function typing.choose(command, about, word)
-  if typing.press(command, true) then
-    typing.last = command
-    if about then
-      typing.note(about, word)
-    else
-      bus.emit("chosen")
-    end
-  end
-end
-
--- "Muted just now", or nil before the first press.
-function typing.said(about)
-  local press = typing.chosen[about]
-  if press then
-    local minutes = math.floor((timers.now() - press.at) / 60)
-    return press.word .. (minutes < 1 and " just now" or minutes < 60 and string.format(" %d min ago", minutes)
-      or " over an hour ago")
-  end
-end
-
 local function forget()
   typing.last, typing.chosen = nil, {}
   bus.emit("chosen")
