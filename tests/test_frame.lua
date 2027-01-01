@@ -1962,3 +1962,16 @@ t.test("no global but one", function()
   local new = t.newGlobals(before)
   t.eq(new, { "StickMUD" })
 end)
+
+t.test("every moment has words and an icon that is there", function()
+  t.mudlet{}
+  local count = 0
+  for event, one in pairs(StickMUD.momentData.kinds) do
+    count = count + 1
+    t.ok(one[1] ~= "", event)
+    local file = io.open("src/resources/icons/" .. one[2] .. ".svg", "rb")
+    t.ok(file, event .. " has no icon " .. one[2])
+    file:close()
+  end
+  t.eq(count, 18)
+end)

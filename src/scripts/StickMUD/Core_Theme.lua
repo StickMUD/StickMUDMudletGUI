@@ -1,6 +1,6 @@
 StickMUD.theme = StickMUD.theme or { mode = "night", accent = "or" }
 
-local theme = StickMUD.theme
+local color, theme = StickMUD.color, StickMUD.theme
 
 local banners = {
   fire = { fill = "#b8321c", on = "#ffffff" },
@@ -76,38 +76,7 @@ function theme.color(token, mode)
   return modes[mode][token] or unknown("color", token)
 end
 
-local function luminance(red, green, blue)
-  local function linear(value)
-    value = value / 255
-    return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4
-  end
-  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
-end
-
--- The three numbers that Mudlet's own functions take for a color.
-function theme.numbers(hex)
-  local red, green, blue = hex:match("^#(%x%x)(%x%x)(%x%x)$")
-  return tonumber(red, 16), tonumber(green, 16), tonumber(blue, 16)
-end
-
--- The color halfway from one to another, or another part of the way. That words in it can be read where they can in both
--- is not so for any two colors. For those of a name and its light a test looks at it.
-function theme.between(hexA, hexB, part)
-  local a, b = { theme.numbers(hexA) }, { theme.numbers(hexB) }
-  for i = 1, 3 do
-    a[i] = math.floor(a[i] + (b[i] - a[i]) * (part or 0.5) + 0.5)
-  end
-  return string.format("#%02x%02x%02x", unpack(a))
-end
-
-local function hexLuminance(hex)
-  return luminance(theme.numbers(hex))
-end
-
-function theme.contrast(hexA, hexB)
-  local a, b = hexLuminance(hexA), hexLuminance(hexB)
-  return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
-end
+theme.numbers, theme.between, theme.contrast = color.numbers, color.between, color.contrast
 
 -- Words on a color that is not ours: black or white, whichever is easier to read there.
 function theme.inkOn(hex)
@@ -120,7 +89,7 @@ function theme.resolve(setting, bg)
   elseif setting ~= "auto" then
     unknown("mode", setting)
   end
-  return bg and luminance(bg[1], bg[2], bg[3]) > 0.4 and "day" or "night"
+  return bg and color.luminance(bg[1], bg[2], bg[3]) > 0.4 and "day" or "night"
 end
 
 function theme.font(role)

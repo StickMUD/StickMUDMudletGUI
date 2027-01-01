@@ -8,7 +8,7 @@ StickMUD.chat = StickMUD.chat or {
 local chat = StickMUD.chat
 local panels, parts = StickMUD.panels, StickMUD.parts
 local settings, state, theme, typing = StickMUD.settings, StickMUD.state, StickMUD.theme, StickMUD.typing
-local display = StickMUD.display
+local color, display = StickMUD.color, StickMUD.display
 
 local edge, top = 12, 8
 -- A console's scroll bar, and the pixel beside it.
@@ -242,33 +242,16 @@ local function tooOld(line)
   return StickMUD.timers.now() - line.time >= replyTime
 end
 
--- What the game takes for a bracket in a channel's tag: every ASCII sign but a letter, a digit or a space.
-local signs = "[!-/:-@[-`{-~]+"
-
--- The game's colors are made for its own window. Here one goes as far toward our ink as it takes to read it.
-local function readable(hex)
-  local ink, field = theme.color("ink"), theme.color("field")
-  hex = hex or ink
-  local near, part = hex, 0
-  while theme.contrast(near, field) < 4.5 and part < 1 do
-    part = part + 0.1
-    near = theme.between(hex, ink, part)
-  end
-  return near
-end
-
 -- What a line's tag is drawn in: the name of a color of ours, or the game's own two, for the words and for the signs.
+-- The game's are made for its own window, so here they are drawn near enough to our ink to be read.
 local function paintOf(line)
-  -- A line keeps its colors when the connection has ended.
-  local colors = line.setting and display.tagColors(line.setting) or line.colors
-  if colors then
-    -- "Chat, " is a tag in plain words, and "Chat" that of a notice. It has no brackets, and its comma has no color.
-    local before = line.tag.before
-    local plainly = line.tag.after == "" and (before:find(", $") or before:find("^%a.*%w$"))
-    return { words = readable(colors.words), signs = readable(not plainly and colors.signs),
-      pattern = plainly and ",%s*$" or signs }
+  local paint = display.tagPaint(line)
+  if not paint then
+    return tints[line.tab] or "or_tint"
   end
-  return tints[line.tab] or "or_tint"
+  local ink, field = theme.color("ink"), theme.color("field")
+  return { words = color.readable(paint.words, ink, field), signs = color.readable(paint.signs, ink, field),
+    pattern = paint.pattern }
 end
 
 -- Calls draw with each piece of a text that has a color of its own. paint is one of paintOf.
@@ -283,13 +266,8 @@ local function eachPiece(name, paint, text, draw)
     one(paint.words or theme.color(paint), text)
     return
   end
-  local from = 1
-  while from <= #text do
-    local first, last = text:find(paint.pattern, from)
-    first, last = first or #text + 1, last or #text
-    one(paint.words, text:sub(from, first - 1))
-    one(paint.signs, text:sub(first, last))
-    from = last + 1
+  for _, piece in ipairs(display.pieces(text, paint.pattern)) do
+    one(piece.sign and paint.signs or paint.words, piece.text)
   end
 end
 
