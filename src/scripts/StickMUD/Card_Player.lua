@@ -15,16 +15,12 @@ local matEdge = 4
 local portraitLeft, portraitTop, wordsGap, wordsPad = inset + 6, bandHeight - 24, 8, 22
 -- A scene's greatest height, and how much lower the portrait then stands.
 local sceneHeight, sceneDrop = 132, 46
--- The size of its picture, and which part shows of what is too high for the band: 0 is the top, 1 the bottom.
-local pictureWidth, pictureHeight = 860, 422
-local sights = { fire = 0.15, water = 0.5, earth = 0.1, wind = 0.1, spirit = 0.4 }
--- A point of each scene, and how much of the picture that moves there is left of it and below it on the card. The scene
--- grows with the card and that picture does not: tools/flair_art.py draws it for this point. Then how far down the scene
--- has to be in sight for it.
-card.origins = {
-  fire = { 503, 72, 150, 40, 0 }, water = { 525, 331, 72, 18, 377 }, earth = { 620, 112, 6, 4, 0 },
-  wind = { 640, 110, 84, 24, 0 }, spirit = { 591, 229, 68, 14, 270 },
-}
+local pictureWidth, pictureHeight = StickMUD.lookData.sizes.scene.width, StickMUD.lookData.sizes.scene.height
+local scenes = StickMUD.lookData.scenes
+card.origins = {}
+for name, one in pairs(scenes) do
+  card.origins[name] = one.at
+end
 local goldEdge = 7
 local plain = { card = "gold", name = "plain", frame = "none", scene = "none" }
 -- The game takes 20,480 bytes in a line. Nobody reads that much in one go.
@@ -293,7 +289,7 @@ end
 function card.scene(name, wide, high)
   local shown = math.min(math.floor(pictureWidth * high / wide + 0.5), pictureHeight)
   local cut = pictureHeight - shown
-  local top = math.max(math.floor(cut * sights[name] + 0.5), card.origins[name][5] - shown)
+  local top = math.max(math.floor(cut * scenes[name].sight + 0.5), card.origins[name][5] - shown)
   return { path = parts.scenePath(name), top = top, bottom = cut - top }
 end
 
