@@ -152,6 +152,28 @@ python3 tools/pack.py
 `Core_Art.lua` downloads each one when it is first to be shown. So ask `art.have(path)` before you use a picture of that
 folder in a new way. `parts.style` and `parts.movie` do so already. `tests/test_art.lua` runs the package without them.
 
+### How a feature reaches every client
+
+StickMUD has this interface, which the web client on play.stickmud.com runs too, and
+[one for MudForge](https://github.com/StickMUD/StickMUDMudForgeGUI). Each uses the best that its client offers.
+[What each client has](https://github.com/StickMUD/StickMUDMudForgeGUI/blob/main/docs/features.md) lists their features
+side by side.
+
+1. The game and the supporter service come first. What they add must not break a client that doesn't know it.
+2. Plan for every client at once: it gets the feature, serves the same need in its own way, can't have it, or gets it
+   later. That one client can't have it is never a reason to leave it out of the others.
+3. The shared part goes into this repository, with its tests and a line in `features.json`.
+4. Copy it to MudForge's repository in the same piece of work, also when MudForge doesn't show it yet. Its tests then
+   ask for an answer in the `features.json` there. Once it is merged, start the workflow "Compare MudForge's copy of
+   the shared scripts" here by hand, and it closes the issue about the copy.
+5. Each client is released when it is ready.
+6. play.stickmud.com moves to the new version of this interface with a release of its own.
+7. `help flair` in the game, and other pages that name clients, change once players have the release.
+
+MudForge's `tools/sync.py` names the scripts that it copies. They run there as they are, so they use only what Lua 5.1
+and both clients have: no `setmetatable`, `getmetatable`, `loadstring`, `coroutine` or `goto`. After each push to
+`master`, GitHub compares the copy, and keeps an issue open here while it is behind.
+
 ### If you write scripts of your own
 
 - While the GUI runs it uses `setProfileStyleSheet`, which holds one style sheet for the whole profile. One that your

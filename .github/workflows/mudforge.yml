@@ -1,0 +1,53 @@
+name: Compare MudForge's copy of the shared scripts
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: mudforge-copy
+
+jobs:
+  compare:
+    if: github.repository == 'StickMUD/StickMUDMudletGUI'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v3.3.0
+        with:
+          path: mudlet
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/checkout@v3.3.0
+        with:
+          repository: StickMUD/StickMUDMudForgeGUI
+          path: mudforge
+          persist-credentials: false
+
+      - name: Compare
+        run: python3 mudforge/tools/sync.py --check mudlet --report behind.md
+
+      # One issue while the copy is behind. Only an issue that this job made is changed.
+      - name: Tell it in an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: MudForge's copy of the shared scripts is behind
+        run: |
+          number=$(gh api -X GET "repos/$GH_REPO/issues" -f state=open -f creator='github-actions[bot]' -f per_page=100 \
+            --jq '[.[] | select(.title == env.TITLE and (.pull_request | not))][0].number // empty')
+          if [ -s behind.md ]; then
+            printf '\nOnce the copy is merged, this closes with the next push here, or when somebody starts the workflow that opened it.\n' >> behind.md
+          fi
+          if [ -s behind.md ] && [ -n "$number" ]; then
+            gh issue edit "$number" --body-file behind.md
+          elif [ -s behind.md ]; then
+            gh issue create --title "$TITLE" --body-file behind.md
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --comment "The copy is up to date."
+          fi
