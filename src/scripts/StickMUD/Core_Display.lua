@@ -71,6 +71,39 @@ function display.tagColors(setting)
   end
 end
 
+-- What the game takes for a bracket in a channel's tag: every ASCII sign but a letter, a digit or a space.
+local signs = "[!-/:-@[-`{-~]+"
+
+-- What the tag of a chat line is painted in, as the game has it: the color of its words and that of its signs, where
+-- false is none, and the pattern of a sign. nil when the game gives the line no color.
+function display.tagPaint(line)
+  -- A line keeps its colors when the connection has ended.
+  local colors = line.setting and display.tagColors(line.setting) or line.colors
+  if colors then
+    -- "Chat, " is a tag in plain words, and "Chat" that of a notice. It has no brackets, and its comma has no color.
+    local before = line.tag.before
+    local plainly = line.tag.after == "" and (before:find(", $") or before:find("^%a.*%w$"))
+    return { words = colors.words, signs = not plainly and colors.signs, pattern = plainly and ",%s*$" or signs }
+  end
+end
+
+-- A text of a tag in pieces, by the pattern of its paint. Those that are signs say so.
+function display.pieces(text, pattern)
+  local made, from = {}, 1
+  while from <= #text do
+    local first, last = text:find(pattern, from)
+    first, last = first or #text + 1, last or #text
+    if first > from then
+      made[#made + 1] = { text = text:sub(from, first - 1) }
+    end
+    if first <= #text then
+      made[#made + 1] = { text = text:sub(first, last), sign = true }
+    end
+    from = last + 1
+  end
+  return made
+end
+
 function display.effects(tab)
   return tab == "links" and state.displayCatalog.linkEffects or state.displayCatalog.effects
 end

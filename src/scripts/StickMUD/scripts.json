@@ -12,6 +12,16 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Core Color"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Core Moments"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core Theme"
     },
     {

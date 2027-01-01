@@ -363,3 +363,21 @@ t.test("Settings leads to it once the game told of colors", function()
   m.advance(0)
   t.ok(StickMUD.panels.isVisible("display"))
 end)
+
+t.test("the paint of a tag, and its pieces", function()
+  window()
+  local display = StickMUD.display
+  local function paint(before, setting, colors)
+    return display.tagPaint({ setting = setting, colors = colors, tag = { before = before, after = "" } })
+  end
+  local usual = paint("{Chat} ", "chat")
+  t.eq({ usual.words, usual.signs }, { "#ffd700", "#ffd700" })
+  t.eq(display.pieces("{Chat} ", usual.pattern),
+    { { text = "{", sign = true }, { text = "Chat" }, { text = "}", sign = true }, { text = " " } })
+  local plain = paint("Chat, ", "chat")
+  t.eq({ plain.words, plain.signs }, { "#ffd700", false })
+  t.eq(display.pieces("Chat, ", plain.pattern), { { text = "Chat" }, { text = ", ", sign = true } })
+  t.eq(display.pieces("", usual.pattern), {})
+  t.eq(paint("{Chat} "), nil)
+  t.eq(paint("{Chat} ", nil, { words = "#ff8787", signs = false }).words, "#ff8787", "the colors that a line kept")
+end)

@@ -306,3 +306,13 @@ t.test("only the theme and the look data hold colors, and nothing sets the appli
   t.ok(seen > 1, "no scripts found under " .. root .. "/src")
   t.eq(found, {})
 end)
+
+t.test("a color is moved toward the ink only as far as it takes to read it", function()
+  t.mudlet{}
+  local color = StickMUD.color
+  t.eq(color.readable("#00ff00", "#191a1d", "#e7e9e6"), "#0f7611")
+  t.eq(color.readable("#00ff00", "#e9e7e0", "#14171c"), "#00ff00")
+  t.eq(color.readable("#0000ff", "#e9e7e0", "#14171c"), "#7574f0")
+  t.eq(color.readable(false, "#e9e7e0", "#14171c"), "#e9e7e0")
+  t.eq(color.readable(nil, "#e9e7e0", "#14171c"), "#e9e7e0")
+end)

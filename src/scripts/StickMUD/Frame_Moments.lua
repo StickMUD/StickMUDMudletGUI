@@ -3,21 +3,9 @@ StickMUD.moments = StickMUD.moments or { waiting = {} }
 local moments = StickMUD.moments
 local bus, layout, parts = StickMUD.bus, StickMUD.layout, StickMUD.parts
 
-local seconds, atMost = 3, 5
+local kinds, seconds, atMost = StickMUD.momentData.kinds, StickMUD.momentData.seconds, StickMUD.momentData.atMost
 -- The drawing of the pennant's end is 10 wide and 32 high.
 local tailShare = 10 / 32
-
-local kinds = {
-  level = { "You gained a level", "level" }, rank = { "You rose in rank", "rank" }, rip = { "You have died", "grave" },
-  boom = { "Boom!", "boom" }, zombie = { "A zombie falls", "monster" }, trooper = { "A trooper falls", "helmet" },
-  turkey = { "A turkey falls", "creature" }, werewolf = { "A werewolf falls", "creature" },
-  snowflake_common = { "You caught a snowflake", "snowflake" },
-  snowflake_special = { "You caught a rare snowflake", "snowflake" }, egg_white = { "You found an egg", "egg" },
-  egg_colored = { "You found a painted egg", "egg" }, clover3 = { "You found a clover", "clover" },
-  clover4 = { "You found a four-leaf clover", "clover" }, flag_white = { "You took the white flag", "flag" },
-  flag_red = { "You took the red flag", "flag" }, flag_blue = { "You took the blue flag", "flag" },
-  delivery = { "Package delivered", "parcel" },
-}
 
 local function place()
   local r, box = layout.r and layout.r.moment, moments.box
