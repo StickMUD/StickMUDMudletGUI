@@ -1965,11 +1965,12 @@ end)
 
 t.test("every moment has words and an icon that is there", function()
   t.mudlet{}
+  local root = arg[0]:match("^(.*)[/\\]tests[/\\][^/\\]*$") or "."
   local count = 0
   for event, one in pairs(StickMUD.momentData.kinds) do
     count = count + 1
-    t.ok(one[1] ~= "", event)
-    local file = io.open("src/resources/icons/" .. one[2] .. ".svg", "rb")
+    t.ok(type(one[1]) == "string" and one[1] ~= "", event .. " has no words")
+    local file = io.open(root .. "/src/resources/icons/" .. one[2] .. ".svg", "rb")
     t.ok(file, event .. " has no icon " .. one[2])
     file:close()
   end
