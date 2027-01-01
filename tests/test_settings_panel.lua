@@ -1114,3 +1114,34 @@ t.test("everything has a name and stays inside, narrow and wide, with large text
     end
   end
 end)
+
+t.test("the sounds are rows with what each button says and sends", function()
+  local m = start()
+  signIn(m)
+  local rows, ids = StickMUD.choices.sounds(), {}
+  for i, row in ipairs(rows) do
+    ids[i] = row.id
+  end
+  t.eq(ids, { "all", "ambience", "comm", "combat", "fishing", "status", "event", "ui", "world" })
+  t.eq(rows[1].picks[2], { id = "off", text = "Sound off", tip = "Turn all sound off", command = "media off",
+    word = "Turned off" })
+  t.eq(rows[3].picks[1], { id = "comm_mute", text = "Mute", tip = "Talk: mute", command = "media mute comm",
+    word = "Muted" })
+  t.eq(rows[3].note, nil)
+  StickMUD.choices.press(rows[3], rows[3].picks[1])
+  t.eq(StickMUD.choices.sounds()[3].note, "Muted just now")
+end)
+
+t.test("the channels are rows, and one that the game keeps on has no buttons", function()
+  local m = start()
+  signIn(m)
+  m.receive("Comm.Channel.List", { { name = "chat", caption = "Chat for all", command = "chat" },
+    { name = "broadcast", caption = "News (listen only, always on)", command = "broadcast" },
+    { name = "no good", caption = "No", command = "no" } })
+  local rows = StickMUD.choices.channels()
+  t.eq({ #rows, rows[1].title, rows[1].note, rows[1].picks[2].command },
+    { 2, "Chat", "Chat for all", "channel chat off" })
+  t.eq(rows[2].picks, {})
+  StickMUD.choices.press(rows[1], rows[1].picks[2])
+  t.eq(StickMUD.choices.channels()[1].note, "Chat for all. Turned off just now")
+end)

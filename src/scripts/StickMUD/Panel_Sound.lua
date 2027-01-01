@@ -1,11 +1,5 @@
-local bus, panels, parts, sound, state, typing = StickMUD.bus, StickMUD.panels, StickMUD.parts, StickMUD.sound,
-  StickMUD.state, StickMUD.typing
-
--- The game's own kinds of sounds. Ambience is one too, and has buttons of its own.
-local kinds = {
-  { "comm", "Talk" }, { "combat", "Combat" }, { "fishing", "Fishing" }, { "status", "Your condition" },
-  { "event", "Events" }, { "ui", "Interface" }, { "world", "World" },
-}
+local bus, choices, panels, parts, sound, state, typing = StickMUD.bus, StickMUD.choices, StickMUD.panels,
+  StickMUD.parts, StickMUD.sound, StickMUD.state, StickMUD.typing
 
 local panel = { id = "sound", title = "Sound", icon = "sound", topics = { "sound", "chosen" } }
 
@@ -21,8 +15,15 @@ local function playing()
   return names[1] and "Playing: " .. table.concat(names, ", ") or "Nothing is playing."
 end
 
-local function choice(id, text, tip, command, about, word)
-  return { id = id, text = text, tip = tip, onClick = function() typing.choose(command, about, word) end }
+-- A row for each of these, with its buttons.
+function sound.rows(form, rows)
+  for _, row in ipairs(rows) do
+    local buttons = {}
+    for i, pick in ipairs(row.picks) do
+      buttons[i] = { id = pick.id, text = pick.text, tip = pick.tip, onClick = function() choices.press(row, pick) end }
+    end
+    form.row(row.id, row.title, row.note, buttons)
+  end
 end
 
 -- The page itself, for this panel and for the one in Settings.
@@ -33,22 +34,9 @@ function sound.fill(form)
     form.words("none", "You can change the game's sound when you are signed in.", "dim")
     return
   end
-  form.row("all", "All sound", typing.said("all sound"), {
-    choice("on", "Sound on", "Turn all sound on", "media on"),
-    choice("off", "Sound off", "Turn all sound off", "media off"),
-  })
-  form.row("ambience", "Ambience", typing.said("ambience"), {
-    choice("ambience_on", "Ambience on", "Turn ambience on", "media ambience on", "ambience", "Turned on"),
-    choice("ambience_off", "Ambience off", "Turn ambience off", "media ambience off", "ambience", "Turned off"),
-  })
-  for _, kind in ipairs(kinds) do
-    local id, title = unpack(kind)
-    form.row(id, title, typing.said("sound " .. id), {
-      choice(id .. "_mute", "Mute", title .. ": mute", "media mute " .. id, "sound " .. id, "Muted"),
-      choice(id .. "_unmute", "Unmute", title .. ": unmute", "media unmute " .. id, "sound " .. id, "Unmuted"),
-    })
-  end
-  form.buttons({ choice("commands", "All the sound commands", nil, "media") })
+  sound.rows(form, choices.sounds())
+  form.buttons({ { id = "commands", text = "All the sound commands",
+    onClick = function() typing.choose("media") end } })
 end
 
 -- The status changes often, and only the sign-in in it matters here.

@@ -67,6 +67,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Core Choices"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core Display"
     },
     {
