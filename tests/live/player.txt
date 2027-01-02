@@ -25,21 +25,21 @@ do return livePlayer("playing", 6, 2.5, "watch")
 click sm_panel_watch_player_more
 wait 3
 do return livePlayer("playing", 18, 4, "watch")
-# The pause comes before the video plays, and is kept.
+# The pause comes before the video plays, and waits for the picture: skippaused is not black.
 do StickMUD.video.seek(60); StickMUD.video.pause()
 wait 3
-do return livePlayer("paused", 60, 0.5, "watch")
+do return livePlayer("paused", 61.7, 0.4, "watch")
 shot skippaused
 do StickMUD.video.toggle(); StickMUD.video.skip(10); StickMUD.video.skip(10); StickMUD.video.skip(10)
 wait 3
-do return livePlayer("playing", 92, 2, "watch")
+do return livePlayer("playing", 94, 2, "watch")
 # The map over it, and back.
 click sm_panel_watch_player_back
 wait 1
 shot map
 do StickMUD.panels.open("watch")
 wait 1
-do return livePlayer("playing", 94, 3, "watch")
+do return livePlayer("playing", 96, 3, "watch")
 do StickMUD.settings.set("theme", "day")
 wait 1
 shot day
@@ -47,7 +47,7 @@ do StickMUD.settings.set("theme", "night")
 # Larger: the video goes on in a window of its own, and the map is back.
 click sm_panel_watch_player_size
 wait 2
-do return livePlayer("playing", 99, 4, "map")
+do return livePlayer("playing", 101, 4, "map")
 shot larger Into the Jungle
 shot beside
 click sm_theater_player_pause
@@ -55,7 +55,7 @@ wait 1
 shot largerpaused Into the Jungle
 click sm_theater_player_size
 wait 1
-do return livePlayer("paused", 100, 4, "watch")
+do return livePlayer("paused", 102, 4, "watch")
 shot smaller
 # The end, what it offers, and the next video.
 do StickMUD.video.seek(168)

@@ -17,6 +17,8 @@ video.volume = 100
 local patience, rest = 15, 1
 -- After so many seconds without a pulse the computer slept, and the video with it.
 local nap = 5
+-- So many seconds after a start or a skip the picture is there. A pause before that would leave it black.
+local settling = 1.5
 
 -- Mudlet Web draws a video of a script over the whole game, and our own web client has a player of its own. Mudlet Web
 -- says what its Lua runs on.
@@ -128,6 +130,17 @@ local function fail()
   become("failed")
 end
 
+local function hold()
+  video.at = video.time()
+  video.mode, video.waiting = "paused", false
+  pauseVideos({ key = video.key })
+  bus.emit("video")
+end
+
+local function hasPicture()
+  return not video.fresh or getEpoch() - video.since >= settling
+end
+
 local function pulse()
   local now = getEpoch()
   local missed = now - video.beat
@@ -140,6 +153,8 @@ local function pulse()
   if video.mode == "starting" and now - video.asked >= patience
     or video.mode == "playing" and seconds and counted() >= seconds + patience then
     fail()
+  elseif video.mode == "playing" and video.waiting and hasPicture() then
+    hold()
   end
   bus.emit("videoTime")
 end
@@ -151,7 +166,7 @@ end
 -- The panel makes room before Mudlet is asked, as the video plays where its label is then.
 local function playFrom(at)
   halt()
-  video.at, video.asked, video.waiting = at, getEpoch(), false
+  video.at, video.asked, video.waiting, video.fresh = at, getEpoch(), false, true
   if not video.pulse then
     video.beat = getEpoch()
     video.pulse = tempTimer(0.25, pulse, true)
@@ -190,14 +205,11 @@ function video.skip(by)
   video.seek(video.time() + by)
 end
 
--- Mudlet forgets a pause that comes before the video plays, so that one waits.
+-- Mudlet forgets a pause that comes before the video plays, so that one waits too.
 function video.pause()
-  if video.mode == "playing" then
-    video.at = video.time()
-    video.mode = "paused"
-    pauseVideos({ key = video.key })
-    bus.emit("video")
-  elseif video.mode == "starting" and not video.waiting then
+  if video.mode == "playing" and hasPicture() then
+    hold()
+  elseif (video.mode == "starting" or video.mode == "playing") and not video.waiting then
     video.waiting = true
     bus.emit("video")
   end
@@ -206,11 +218,11 @@ end
 function video.toggle()
   if video.mode == "paused" then
     -- Without a start it goes on where it was.
-    video.asked, video.waiting = getEpoch(), false
+    video.asked, video.waiting, video.fresh = getEpoch(), false, false
     become("starting")
     playVideoFile(film())
     bus.emit("video")
-  elseif video.mode == "starting" and video.waiting then
+  elseif video.waiting then
     video.waiting = false
     bus.emit("video")
   else
@@ -241,17 +253,7 @@ local function started(_, _, _, kind, key)
   if kind == "video" and key == video.key and video.mode == "starting" then
     video.stopped, video.since, video.began = 0, getEpoch(), true
     video.mode = "playing"
-    if video.waiting then
-      video.waiting = false
-      -- Mudlet goes to the place where it is to begin after this event, and only if it plays then.
-      tempTimer(0, function()
-        if video.mode == "playing" then
-          video.pause()
-        end
-      end)
-    else
-      bus.emit("video")
-    end
+    bus.emit("video")
   end
 end
 
