@@ -6,7 +6,8 @@ local bus, chat, drawer, layout, looks, map = StickMUD.bus, StickMUD.chat, Stick
 local match, moments, panels, phone = StickMUD.match, StickMUD.moments, StickMUD.panels, StickMUD.phone
 local parts, rail, settings, sound, state, strip = StickMUD.parts, StickMUD.rail, StickMUD.settings, StickMUD.sound,
   StickMUD.state, StickMUD.strip
-local theme, timers, typing, watch = StickMUD.theme, StickMUD.timers, StickMUD.typing, StickMUD.watch
+local theme, timers, typing, video, watch = StickMUD.theme, StickMUD.timers, StickMUD.typing, StickMUD.video,
+  StickMUD.watch
 
 app.version = "__VERSION__"
 
@@ -127,6 +128,7 @@ local function start(afterReset)
   layout.start()
   deleteOldFiles()
   watch.start()
+  video.start()
   map.start(afterReset)
   panels.start()
   moments.start()
@@ -172,8 +174,9 @@ function app.stop()
     bus.off("app")
     timers.stop("app")
     drawer.id = nil
-    for _, step in ipairs({ moments.stop, parts.closePopup, chat.stop, typing.stop, watch.stop, map.stop, panels.stop,
-      rail.stop, strip.stop, sound.stop, state.stop, looks.stop, layout.stop, match.stop, deleteWidgets }) do
+    for _, step in ipairs({ moments.stop, parts.closePopup, chat.stop, typing.stop, video.stop, watch.stop, map.stop,
+      panels.stop, rail.stop, strip.stop, sound.stop, state.stop, looks.stop, layout.stop, match.stop,
+      deleteWidgets }) do
       attempt(step)
     end
     setProfileStyleSheet("")
@@ -189,6 +192,7 @@ function app.start(afterReset)
     phone.running = phone.here()
     app.running = not phone.running
     app.stop()
+    attempt(video.withdraw)
     echo("main", "\nThe StickMUD GUI could not start. The details are in the Errors view of Mudlet's script editor.\n")
   end
 end
@@ -217,6 +221,10 @@ app.lifecycle = {
   end),
   registerAnonymousEventHandler("sysUninstallPackage", function(_, name)
     if name == "StickMUD" then
+      -- An update declares it again.
+      if app.running and state.connected then
+        video.withdraw()
+      end
       app.stop()
       endLifecycle()
       -- An update runs its own scripts next, and must not find what this version had.

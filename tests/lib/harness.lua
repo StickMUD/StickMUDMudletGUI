@@ -295,6 +295,7 @@ local function newWorld(options)
     unreadable = {},
     widgets = {}, handlers = {}, timers = {}, commands = {}, calls = {}, sent = {}, gmcpSent = {}, opened = {},
     http = {}, answered = {}, site = options.site, downloads = {}, loaded = {}, folders = {},
+    web = options.web == true, videos = {}, films = {},
     announced = {}, debug = {}, complaints = {}, errors = {}, top = 0, bottom = 0, lastId = 0, denied = false,
     mapperButton = "default", toolbarMap = false, keyboard = "main", autoClear = options.autoClear == true,
     separator = options.separator or ";;", showSentText = options.showSentText or "script", printed = {},
@@ -322,7 +323,7 @@ function t.mudlet(options)
   for name in pairs(options) do
     if not ({ width = 1, height = 1, bg = 1, charWidth = 1, dpi = 1, files = 1, os = 1, fonts = 1,
       connected = 1, gmcp = 1, autoClear = 1, separator = 1, showSentText = 1, mapper = 1,
-      ink = 1, gameLines = 1, site = 1 })[name] then
+      ink = 1, gameLines = 1, site = 1, web = 1 })[name] then
       error("t.mudlet: there is no option '" .. tostring(name) .. "'", 2)
     end
   end
@@ -338,6 +339,8 @@ function t.mudlet(options)
     http = world.http,
     -- The files that were asked for with downloadFile, in order: { path, url }.
     downloads = world.downloads,
+    -- What scripts asked of their videos, in order: { "play", key, name, start }, { "pause", key } or { "stop", key }.
+    videos = world.videos,
     -- What a screen reader was told of labels that are live regions, in order.
     announced = world.announced, went = {},
     -- The paths of files that are there, but that the computer opens for nobody.
@@ -607,6 +610,55 @@ function t.mudlet(options)
     world.raise("sysMediaFinished", media.name, "/media/" .. media.name, media.type, media.key or "", media.tag or "")
   end
 
+  local function film(caller, key)
+    return world.films[key] or error("m." .. caller .. ": no script's video is there for '" .. tostring(key) .. "'", 3)
+  end
+
+  -- The video that a script asked for plays now.
+  function m.begin(key)
+    local one = film("begin", key)
+    if one.state ~= "loading" then
+      error("m.begin: it is " .. one.state .. " already", 2)
+    end
+    one.state = "playing"
+    world.raise("sysMediaStarted", one.name, "/media/" .. one.name, "video", key, "")
+    -- Mudlet goes to the start after that event, and not in a video that is paused by then.
+    if one.state == "playing" then
+      one.at = one.start
+    end
+  end
+
+  -- The computer sleeps: the clock goes on, and no timer fires.
+  function m.sleep(seconds)
+    world.now = world.now + seconds
+    for _, timer in pairs(world.timers) do
+      timer.due = timer.due + seconds
+    end
+  end
+
+  -- Its end, or before m.begin a file that cannot be played.
+  function m.endVideo(key)
+    film("endVideo", key)
+    world.endFilm(key)
+  end
+
+  -- "loading", "playing" or "paused", at, the milliseconds where it began, and the rest of what was asked for. Nil when there is none.
+  function m.film(key)
+    return world.films[key] and t.copy(world.films[key])
+  end
+
+  -- The player closes a window of its own with the button in its title bar. Mudlet tells nobody.
+  function m.closeWindow(name)
+    world.widgets[name].shown = false
+  end
+
+  -- The player gives a window of its own another size.
+  function m.resizeWindow(name, w, h)
+    world.widgets[name].w, world.widgets[name].h = w, h
+    Geyser.windowList[name .. "Container"]:reposition()
+    world.raise("sysUserWindowResizeEvent", w, h, name)
+  end
+
   -- ---- What a test looks at -------------------------------------------------------------------------------
 
   local function find(name)
@@ -636,6 +688,8 @@ function t.mudlet(options)
     if box and box.kind == "scrollbox" then
       local outside = look(box)
       x, y, visible = x + outside.x, y + outside.y, visible and outside.visible
+    elseif box and box.kind == "userwindow" then
+      visible = visible and box.shown
     end
     local isMap = widget.kind == "mapper"
     visible = visible and not (isMap and (widget.w <= 0 or widget.h <= 0))
@@ -651,7 +705,7 @@ function t.mudlet(options)
       moviePaused = widget.moviePaused, tint = widget.tint, cursor = widget.cursor, font = widget.font,
       fontSize = widget.fontSize,
       wrap = widget.wrap, indent = widget.indent, bgColor = widget.bgColor, scrollBar = widget.scrollBar,
-      clickthrough = widget.clickthrough, forgets = widget.forgets,
+      clickthrough = widget.clickthrough, forgets = widget.forgets, title = widget.title,
       content = widget.kind == "scrollbox" and content(widget) or nil,
     }
   end

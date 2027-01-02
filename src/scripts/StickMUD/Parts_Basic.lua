@@ -585,12 +585,12 @@ local function passClicks(label)
   label.clicksPass = true
 end
 
--- The function gets the button's name: "LeftButton", "RightButton" or "MidButton".
+-- The function gets the button's name: "LeftButton", "RightButton" or "MidButton", and how far from the label's left.
 function parts.click(label, fn)
   if not label.pressed and fn then
     label:setClickCallback(function(event)
       if label.pressed then
-        label.pressed(event.button)
+        label.pressed(event.button, event.x)
       end
     end)
   end

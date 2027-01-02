@@ -142,6 +142,13 @@
     "tests": ["a video takes the place of the map, and gives it back"],
     "panels": ["watch"]
   },
+  "video-player": {
+    "what": "StickMUD's own videos with pause, skip and a time bar, in the panel or a larger window",
+    "tests": [
+      "each control does what it says",
+      "Larger moves the picture to a window of its own without stopping it, and the map is back"
+    ]
+  },
   "channel-and-sound-buttons": {
     "what": "Buttons for channels and for each kind of sound",
     "tests": [

@@ -1,0 +1,21 @@
+# The interface is updated, and then uninstalled, while StickMUD's own video plays in the larger window. Needs
+# build/next.mpackage, as videogone.txt does. The video comes from GitHub.
+do uninstallPackage("generic_mapper")
+gui StickMUD
+wait 1
+lua events.lua
+lua player.lua
+do StickMUD.video.volume = 1; StickMUD.settings.set("largeVideo", true)
+gmcp Client.Media.Play {"name": "into-the-jungle-1.mp4", "url": "https://raw.githubusercontent.com/StickMUD/StickMUDSounds/master/videos/", "type": "video", "key": "into-the-jungle", "stream": "true"}
+wait 3
+do return livePlayer("playing", 2.5, 1.5, "map")
+gui next
+wait 3
+do assert(not StickMUD.video.current and windowVisible("sm_theater") == nil and #getPlayingVideos() + #getPausedVideos() == 0 and StickMUD.settings.get("largeVideo"), "something is left"); return getPackageInfo("StickMUD", "version")
+do StickMUD.video.volume = 1
+gmcp Client.Media.Play {"name": "into-the-jungle-1.mp4", "url": "https://raw.githubusercontent.com/StickMUD/StickMUDSounds/master/videos/", "type": "video", "key": "into-the-jungle", "stream": "true"}
+wait 3
+do return livePlayer("playing", 2.5, 1.5, "map")
+do uninstallPackage("StickMUD")
+wait 2
+do assert(StickMUD == nil and windowVisible("sm_theater") == nil and #getPlayingVideos() + #getPausedVideos() == 0, "something is left")

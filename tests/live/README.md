@@ -49,6 +49,8 @@ there was a Lua error, or when something a script looks for is not there. Only f
 | `mapbuttonfirst.txt` | that button pressed before the GUI is there |
 | `mapgone.txt` | that button after an uninstall, and the map in the panel after an update and in the next GUI |
 | `video.txt` | a video from start to end, and what can happen during it |
+| `player.txt` | the player for StickMUD's own videos: each control, the larger window, the end, the next video, a stop by the game, a file that is not there, an update. The videos come from GitHub, nearly without sound. Also for 1000x700, day and night. While the screen is locked it ends with 1, as no video comes to its end then |
+| `playergone.txt` | the interface updated and uninstalled while that player is open in the larger window |
 | `videodrop.txt` | the connection drops during a video |
 | `again.txt` | the same video asked for again, and one that repeats, while the player looks at the map |
 | `videoplace.txt` | a video on screen while the layout changes, its menu, and what is saved |
@@ -121,6 +123,7 @@ The rest is for a video that a script started with `playVideoFile`:
 | Question | Answer |
 |---|---|
 | Can a script pause it? | Yes, `pauseVideos({ key = ... })`. The picture stands still, `sysMediaPaused` comes. |
+| And right after a start or a skip? | The picture is black until about a second later, and stays black if the pause comes before that. 1.5 seconds were enough at each of five places. |
 | Can it go on? | Yes, with a second `playVideoFile` of the same name and key. It goes on where it was, and `sysMediaStarted` comes again. |
 | Can its volume change without a new start? | Yes, with `playVideoFile` of the same name and key and another `volume`. The counter goes on and no event comes. The change in loudness was not checked by ear. |
 | Can a script stop it? | Yes, `stopVideos({ key = ... })`. `sysMediaFinished` comes, as at the end. |
@@ -130,6 +133,8 @@ Worth knowing:
 - Mudlet draws a video over every other widget, also over those raised above it. What has to be seen must not lie on
   the video, so it hides for a menu.
 - After the end the label stays black until it is hidden.
+- A window of its own takes the keyboard when it opens, and a script cannot give it back: what is typed is lost until
+  the player clicks the game.
 - Mudlet shows the label itself when a video is asked for, before it is known whether the file plays.
 
 ## Mudlet's Map button
