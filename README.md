@@ -11,6 +11,8 @@ Panels, gauges, a map and chat tabs for playing [StickMUD](https://www.stickmud.
   they have left.
 - **Panels beside the game:** Map, Room, Bag, Chat, Character, Effects, Skills, Players, Party and Events. A video that
   the game plays shows in a panel named Watch.
+- **StickMUD's videos:** type `videos` in the game for the list. One plays in Watch, where you can pause it, skip and
+  open it in a larger window.
 - **Icons at the right edge:** a click opens a panel. The speaker turns the sound on and off, and a right-click on it
   shows more.
 - **A card for each player:** click a name to see who that is and to send a tell.

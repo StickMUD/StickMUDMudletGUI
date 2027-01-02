@@ -51,8 +51,8 @@ Char.Look.Edit, but only one a second.
                             Mudlet's toolbar, nor in a list that was scrolled. An action is clicked as the mouse leaves
                             it, so send another list first.
     type <words>            types into that Mudlet with the keyboard; \\n is Enter
-    shot <name>             takes a picture of the window: <name>.png in the --out folder. None while the screen is
-                            locked.
+    shot <name> [title]     takes a picture of the window, or of the one with that title: <name>.png in the --out folder.
+                            None while the screen is locked.
     drop                    ends the connection
     back                    waits until Mudlet has connected again (a script calls reconnect() before the drop)
     gui <name>              offers build/<name>.mpackage and waits for it. In a script with this word StickMUD.mpackage
@@ -509,11 +509,11 @@ class Game:
         found = subprocess.run(["ioreg", "-n", "Root", "-d1", "-a"], stdout=subprocess.PIPE, check=True).stdout
         return plistlib.loads(found).get("IOConsoleLocked", False)
 
-    def shot(self, name):
+    def shot(self, name, title=None):
         if self.locked():
             print(f"no picture {name}: the screen is locked")
             return
-        window = subprocess.run(["swift", str(HERE / "window_id.swift"), self.pid()], stdout=subprocess.PIPE, check=True, text=True)
+        window = subprocess.run(["swift", str(HERE / "window_id.swift"), self.pid(), *filter(None, [title])], stdout=subprocess.PIPE, check=True, text=True)
         picture = self.options.out / f"{name}.png"
         subprocess.run(["screencapture", "-x", "-o", "-l", window.stdout.strip(), str(picture)], check=True)
         print(picture)
@@ -587,7 +587,7 @@ class Game:
         elif word == "type":
             subprocess.run(["swift", str(HERE / "type.swift"), self.pid(), rest.replace("\\n", "\n")], check=True)
         elif word == "shot":
-            self.shot(rest)
+            self.shot(*rest.split(" ", 1))
         elif word == "drop":
             self.connection.shutdown(socket.SHUT_RDWR)
             self.connection.close()

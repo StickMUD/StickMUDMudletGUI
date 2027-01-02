@@ -1,0 +1,102 @@
+# The player for StickMUD's own videos, in the panel and in its own window. The videos come from GitHub.
+do uninstallPackage("generic_mapper")
+gmcp Char.Name {"name": "Tamarindo", "fullname": "Tamarindo the Wary"}
+gmcp Char.Status {"name": "Tamarindo", "race": "elf", "gender": "male", "level": 34, "class": "ninja"}
+gmcp Char.Vitals {"hp": 312, "maxhp": 400, "sp": 205, "maxsp": 260, "fp": 181, "maxfp": 190, "nl": 1202, "enemy": "None", "enemyhealth": "0"}
+lua rooms.lua
+gmcp Room.Info {"num": 111, "name": "Myth Street", "area": "City of Eidolon", "environment": "City", "details": [], "exits": {"north": 116, "east": 112, "up": 120}}
+lua events.lua
+lua player.lua
+do StickMUD.video.volume = 1
+wait 1
+gmcp Client.Media.Play {"name": "into-the-jungle-1.mp4", "url": "https://raw.githubusercontent.com/StickMUD/StickMUDSounds/master/videos/", "type": "video", "key": "into-the-jungle", "stream": "true"}
+wait 4
+do return livePlayer("playing", 3.5, 1.5, "watch")
+tidy watch
+shot panel
+# A pause holds the picture and the clock, and it goes on from there.
+click sm_panel_watch_player_pause
+wait 2
+do return livePlayer("paused", 4, 2, "watch")
+shot paused
+click sm_panel_watch_player_play
+wait 2
+do return livePlayer("playing", 6, 2.5, "watch")
+click sm_panel_watch_player_more
+wait 3
+do return livePlayer("playing", 18, 4, "watch")
+# The pause comes before the video plays, and is kept.
+do StickMUD.video.seek(60); StickMUD.video.pause()
+wait 3
+do return livePlayer("paused", 60, 0.5, "watch")
+shot skippaused
+do StickMUD.video.toggle(); StickMUD.video.skip(10); StickMUD.video.skip(10); StickMUD.video.skip(10)
+wait 3
+do return livePlayer("playing", 92, 2, "watch")
+# The map over it, and back.
+click sm_panel_watch_player_back
+wait 1
+shot map
+do StickMUD.panels.open("watch")
+wait 1
+do return livePlayer("playing", 94, 3, "watch")
+do StickMUD.settings.set("theme", "day")
+wait 1
+shot day
+do StickMUD.settings.set("theme", "night")
+# Larger: the video goes on in a window of its own, and the map is back.
+click sm_panel_watch_player_size
+wait 2
+do return livePlayer("playing", 99, 4, "map")
+shot larger Into the Jungle
+shot beside
+click sm_theater_player_pause
+wait 1
+shot largerpaused Into the Jungle
+click sm_theater_player_size
+wait 1
+do return livePlayer("paused", 100, 4, "watch")
+shot smaller
+# The end, what it offers, and the next video.
+do StickMUD.video.seek(168)
+wait 7
+do assert(StickMUD.video.mode == "ended", StickMUD.video.mode); return { StickMUD.video.time(), mediaLog() }
+tidy watch
+shot end
+click sm_panel_watch_player_next
+wait 4
+do return livePlayer("playing", 3.5, 1.5, "watch")
+shot next
+# The player closes the window: the video stops, and the next one opens there again.
+click sm_panel_watch_player_size
+wait 2
+do hideWindow("sm_theater")
+wait 1
+do assert(not StickMUD.video.current and #getPlayingVideos() == 0, "it plays on"); return StickMUD.panels.front("sideTop")
+gmcp Client.Media.Play {"name": "the-way-home-1.mp4", "url": "https://raw.githubusercontent.com/StickMUD/StickMUDSounds/master/videos/", "type": "video", "key": "the-way-home", "stream": "true"}
+wait 4
+do return livePlayer("playing", 3.5, 1.5, "map")
+shot again The Way Home
+gmcp Client.Media.Stop {"key": "ambience", "fadeaway": "true"}
+wait 1
+do return livePlayer("playing", 4.5, 2, "map")
+gmcp Client.Media.Stop {"type": "video"}
+wait 1
+do assert(not StickMUD.video.current and #getPlayingVideos() == 0 and not windowVisible("sm_theater"), "it plays on")
+# A file that is not there.
+do StickMUD.settings.set("largeVideo", false)
+gmcp Client.Media.Play {"name": "not-there-1.mp4", "url": "https://raw.githubusercontent.com/StickMUD/StickMUDSounds/master/videos/", "type": "video", "key": "not-there", "stream": "true"}
+wait 4
+do assert(StickMUD.video.mode == "failed", StickMUD.video.mode)
+tidy watch
+shot failed
+click sm_panel_watch_player_close
+# An update while it plays in the window takes both along.
+do StickMUD.settings.set("largeVideo", true)
+gmcp Client.Media.Play {"name": "into-the-jungle-1.mp4", "url": "https://raw.githubusercontent.com/StickMUD/StickMUDSounds/master/videos/", "type": "video", "key": "into-the-jungle", "stream": "true"}
+wait 3
+do return livePlayer("playing", 2.5, 1.5, "map")
+do StickMUD.app.start()
+wait 1
+do assert(#getPlayingVideos() == 0 and windowVisible("sm_theater") == nil, "something is left"); return mediaLog()
+shot updated
