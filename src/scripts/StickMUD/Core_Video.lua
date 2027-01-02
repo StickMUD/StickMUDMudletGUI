@@ -15,7 +15,8 @@ video.volume = 100
 -- How many seconds a video has to begin, and to say that it ended after its last one. And how many of its last ones no
 -- skip goes past.
 local patience, rest = 15, 1
--- After so many seconds without a pulse the computer slept, and the video with it.
+-- After so many seconds without a pulse the computer slept, and the video with it. A clock that was set back counts
+-- too.
 local nap = 5
 -- So many seconds after a start or a skip the picture is there. A pause before that would leave it black.
 local settling = 1.5
@@ -145,7 +146,7 @@ local function pulse()
   local now = getEpoch()
   local missed = now - video.beat
   video.beat = now
-  if missed > nap then
+  if missed > nap or missed < 0 then
     video.asked, video.since = video.asked + missed, video.since and video.since + missed
   end
   -- When the connection is lost, the picture stands still and Mudlet never says that it ended.
