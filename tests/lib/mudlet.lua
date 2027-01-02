@@ -1403,13 +1403,17 @@ return function(world)
     end
     world.widgets[key].shown = true
     local old = world.films[key]
-    if old and old.state == "paused" and old.name == name and not film.start then
-      old.state = "playing"
-      tell("sysMediaStarted", key, old)
+    -- The same file goes on, whatever start it is asked for with. Only a stop makes it begin anew.
+    if old and old.state ~= "loading" and old.name == name then
+      if old.state == "paused" then
+        old.state = "playing"
+        tell("sysMediaStarted", key, old)
+      end
       return true
     end
     endFilm(key)
-    world.films[key] = { name = name, url = film.url, stream = film.stream, volume = film.volume, state = "loading" }
+    world.films[key] = { name = name, url = film.url, stream = film.stream, volume = film.volume, state = "loading",
+      at = 0, start = film.start or 0 }
     return true
   end
 

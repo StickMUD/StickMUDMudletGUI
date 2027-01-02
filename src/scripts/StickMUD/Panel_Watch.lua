@@ -54,6 +54,13 @@ local function larger()
   panels.leave("watch")
 end
 
+-- The X on it stops our own video, as the X of its window does. Any other goes on, as no script can stop only that.
+function panel.closed()
+  if video.current and not theater.isOpen() then
+    video.close()
+  end
+end
+
 function panel:build(box)
   self.line = parts.label(box, "line", { 0, 0, "100%", lineHeight }, "raised")
   self.words = parts.label(box, "words", { 12, 0, 10, lineHeight }, "heading")

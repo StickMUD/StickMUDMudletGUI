@@ -99,7 +99,7 @@ function parts.player(box, options)
       return
     end
     parts.write(made.time, timeOf(player.length), 13, "center")
-    if not made.bar.hidden then
+    if not made.bar.hidden and video.current.seconds then
       local at = player.bar
       local wide = math.floor(at.w * math.min(video.time() / video.current.seconds, 1))
       parts.shown(made.fill, wide > 0)
@@ -186,8 +186,8 @@ function parts.player(box, options)
     local y = top + math.max(math.floor((high - 32 - step * #ids) / 2), 0)
     local x = math.floor((w - wide) / 2)
     put("says", x, y, wide, 26)
-    parts.write(made.says, parts.escape(video.mode == "failed" and "This video doesn't play here."
-      or "That was the whole video."), 14, "center")
+    parts.write(made.says, parts.escape(video.mode == "ended" and "That was the whole video."
+      or video.began and "The video stopped." or "This video doesn't play here."), 14, "center")
     y = y + 32
     for _, id in ipairs(ids) do
       put(id, x, y, wide, math.max(step - math.min(10, math.floor(step / 4)), 1))

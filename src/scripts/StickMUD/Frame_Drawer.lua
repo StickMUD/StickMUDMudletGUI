@@ -31,6 +31,15 @@ function drawer.close()
   end
 end
 
+-- The X of the drawer. A panel may have something to put away with it.
+local function closed()
+  local def = panels.defs[panels.hosts.drawer.id]
+  drawer.close()
+  if def and def.closed then
+    def.closed()
+  end
+end
+
 -- For panels.arrange: draws the frame for drawer.id. The other panels of its slot are a tab away when that slot is
 -- not on screen, because some of them have no icon on the rail.
 function drawer.arrange()
@@ -42,7 +51,7 @@ function drawer.arrange()
     return
   end
   if not host then
-    host = panels.host("drawer", pick, drawer.close)
+    host = panels.host("drawer", pick, closed)
     panels.hosts.drawer = host
   end
   local slot = panels.slotOf(id)

@@ -622,6 +622,18 @@ function t.mudlet(options)
     end
     one.state = "playing"
     world.raise("sysMediaStarted", one.name, "/media/" .. one.name, "video", key, "")
+    -- Mudlet goes to the start after that event, and not in a video that is paused by then.
+    if one.state == "playing" then
+      one.at = one.start
+    end
+  end
+
+  -- The computer sleeps: the clock goes on, and no timer fires.
+  function m.sleep(seconds)
+    world.now = world.now + seconds
+    for _, timer in pairs(world.timers) do
+      timer.due = timer.due + seconds
+    end
   end
 
   -- Its end, or before m.begin a file that cannot be played.
@@ -630,7 +642,7 @@ function t.mudlet(options)
     world.endFilm(key)
   end
 
-  -- "loading", "playing" or "paused", and the rest of what was asked for. Nil when there is none.
+  -- "loading", "playing" or "paused", at, the milliseconds where it began, and the rest of what was asked for. Nil when there is none.
   function m.film(key)
     return world.films[key] and t.copy(world.films[key])
   end

@@ -12,8 +12,11 @@ video.page = "https://www.stickmud.com/index.php/videos/"
 video.key = "sm_screen"
 video.volume = 100
 
--- How many seconds a video has to begin, and how many of its last ones no skip goes past.
+-- How many seconds a video has to begin, and to say that it ended after its last one. And how many of its last ones no
+-- skip goes past.
 local patience, rest = 15, 1
+-- After so many seconds without a pulse the computer slept, and the video with it.
+local nap = 5
 
 -- Mudlet Web draws a video of a script over the whole game, and our own web client has a player of its own. Mudlet Web
 -- says what its Lua runs on.
@@ -91,11 +94,12 @@ end
 -- ---- The clock ------------------------------------------------------------------------------------------------
 
 -- Mudlet has no function for where a video is, so this counts from the event that it plays.
+local function counted()
+  return (video.at or 0) + (video.mode == "playing" and getEpoch() - video.since or 0)
+end
+
 function video.time()
-  local at = video.at or 0
-  if video.mode == "playing" then
-    at = at + getEpoch() - video.since
-  end
+  local at = counted()
   local seconds = video.current and video.current.seconds
   return seconds and math.min(at, seconds) or at
 end
@@ -125,7 +129,16 @@ local function fail()
 end
 
 local function pulse()
-  if video.mode == "starting" and getEpoch() - video.asked >= patience then
+  local now = getEpoch()
+  local missed = now - video.beat
+  video.beat = now
+  if missed > nap then
+    video.asked, video.since = video.asked + missed, video.since and video.since + missed
+  end
+  -- When the connection is lost, the picture stands still and Mudlet never says that it ended.
+  local seconds = video.current.seconds
+  if video.mode == "starting" and now - video.asked >= patience
+    or video.mode == "playing" and seconds and counted() >= seconds + patience then
     fail()
   end
   bus.emit("videoTime")
@@ -139,7 +152,10 @@ end
 local function playFrom(at)
   halt()
   video.at, video.asked, video.waiting = at, getEpoch(), false
-  video.pulse = video.pulse or tempTimer(0.25, pulse, true)
+  if not video.pulse then
+    video.beat = getEpoch()
+    video.pulse = tempTimer(0.25, pulse, true)
+  end
   become("starting")
   local one = film()
   one.start = math.floor(at * 1000)
@@ -149,7 +165,7 @@ local function playFrom(at)
 end
 
 function video.play(id, file)
-  video.current = { id = id, file = file }
+  video.current, video.began = { id = id, file = file }, false
   describe()
   if not video.current.title then
     askForList()
@@ -223,11 +239,16 @@ end
 
 local function started(_, _, _, kind, key)
   if kind == "video" and key == video.key and video.mode == "starting" then
-    video.stopped, video.since = 0, getEpoch()
+    video.stopped, video.since, video.began = 0, getEpoch(), true
     video.mode = "playing"
     if video.waiting then
       video.waiting = false
-      video.pause()
+      -- Mudlet goes to the place where it is to begin after this event, and only if it plays then.
+      tempTimer(0, function()
+        if video.mode == "playing" then
+          video.pause()
+        end
+      end)
     else
       bus.emit("video")
     end
