@@ -4,7 +4,8 @@ local fixtures = require("fixtures")
 local declaration = 'Core.Supports.Add ["Core 1","Char 1","Char.Items 1","Char.Abilities 1",'
   .. '"Char.Cooldowns 1","Char.Resistances 1","Char.Defenses 1","Char.Afflictions 1","Char.Buffs 1",'
   .. '"Char.Guild 1","Char.Help 1","Char.Guild.Help 1","Char.Training 1","Char.Session 1","Char.Events 1","Room 1",'
-  .. '"Comm.Channel 1","Group 1","Game 1","Game.Players 1","Game.Events 1","Char.Look 1","Char.Display 1"]'
+  .. '"Comm.Channel 1","Group 1","Game 1","Game.Players 1","Game.Events 1","Char.Look 1","Char.Display 1",'
+  .. '"Game.Video 1"]'
 
 local function begin(options)
   local m = t.mudlet(options)

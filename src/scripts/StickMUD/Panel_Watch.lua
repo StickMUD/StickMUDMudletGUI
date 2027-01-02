@@ -1,9 +1,11 @@
 StickMUD.watch = StickMUD.watch or { handlers = {} }
 
 local watch = StickMUD.watch
-local bus, panels, parts = StickMUD.bus, StickMUD.panels, StickMUD.parts
+local bus, panels, parts, settings = StickMUD.bus, StickMUD.panels, StickMUD.parts, StickMUD.settings
+local theater, video = StickMUD.theater, StickMUD.video
 
--- Mudlet looks for a label with the name that the game sends as the video's key.
+-- Two kinds of videos play here. One of StickMUD's own, of Core Video, has controls. Any other that the game asks for is
+-- Mudlet's to play, and no script can pause it. Mudlet looks for a label with the name that the game sends as the video's key.
 local key = "GUI.GameVideoLabel"
 -- Above the video, so that a moment lies over the tabs and this line, not over the video. Mudlet draws a video over
 -- every other widget.
@@ -12,7 +14,7 @@ local lineHeight = 34
 local panel = { id = "watch", title = "Watch", icon = "play", guest = true }
 
 function watch.playing()
-  return watch.name ~= nil
+  return watch.name ~= nil or video.current ~= nil and not theater.isOpen()
 end
 
 function panel.available()
@@ -24,16 +26,40 @@ local function before()
   return panels.chosen(panels.slotOf("watch"))
 end
 
+-- The button that shows the other panel, or nil.
+local function wayBack()
+  local id = before()
+  if id then
+    local text = "Show the " .. panels.defs[id].title:lower()
+    return text, text .. ". The sound goes on until the video ends."
+  end
+end
+
+local function goBack()
+  local id = before()
+  if id then
+    panels.open(id)
+  end
+end
+
+local function smaller()
+  settings.set("largeVideo", false)
+  theater.shut()
+  panels.show("watch")
+end
+
+local function larger()
+  settings.set("largeVideo", true)
+  theater.open(watch.screen, smaller)
+  panels.leave("watch")
+end
+
 function panel:build(box)
-  parts.label(box, "line", { 0, 0, "100%", lineHeight }, "raised")
+  self.line = parts.label(box, "line", { 0, 0, "100%", lineHeight }, "raised")
   self.words = parts.label(box, "words", { 12, 0, 10, lineHeight }, "heading")
   self.stage = parts.label(box, "stage", { 0, lineHeight, 10, 10 }, "sunk")
-  self.back = parts.button(box, { 0, 3, 100, 28 }, { id = "back", text = "Show the map", onClick = function()
-    local id = before()
-    if id then
-      panels.open(id)
-    end
-  end })
+  self.back = parts.button(box, { 0, 3, 100, 28 }, { id = "back", text = "Show the map", onClick = goBack })
+  self.player = parts.player(box, { top = lineHeight, back = wayBack, onBack = goBack, onSize = larger })
 end
 
 local function stageHeight(self)
@@ -41,16 +67,25 @@ local function stageHeight(self)
 end
 
 function panel:draw()
+  local ours = video.current ~= nil
+  parts.shown(self.player, ours)
+  parts.shown(self.line, not ours)
+  parts.shown(self.stage, not ours)
+  if ours then
+    parts.shown(self.back, false)
+    parts.shown(self.words, false)
+    self.player.draw(self.w, self.h)
+    return
+  end
   parts.place(self.stage, 0, lineHeight, self.w, stageHeight(self))
-  local id = before()
+  local text, tip = wayBack()
   local right = self.w - 6
-  parts.shown(self.back, id ~= nil)
-  if id then
-    local text = "Show the " .. panels.defs[id].title:lower()
+  parts.shown(self.back, text ~= nil)
+  if text then
     local wide = parts.width(parts.escape(text), 14) + 28
     right = right - wide
     parts.place(self.back, right, 3, wide, 28)
-    self.back.setText(text, text .. ". The sound goes on until the video ends.")
+    self.back.setText(text, tip)
   end
   local words = "Now playing"
   local fits = parts.width(words, 20, "heading") <= right - 20
@@ -65,15 +100,11 @@ local function covers(a, b)
   return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 end
 
--- Puts the video where its panel is. A popup would open behind it, so it hides for one; it plays on meanwhile.
-local function follow()
-  local label = watch.label
-  if not label then
-    return
-  end
-  local at
-  if panels.isVisible("watch") and panel.box then
-    at = { x = panel.box:get_x(), y = panel.box:get_y() + lineHeight, w = panel.w, h = stageHeight(panel) }
+-- Puts a video's label where the picture is, or hides it with nil. A popup would open behind it, so it hides for one; it
+-- plays on meanwhile.
+local function follow(label, at)
+  if at then
+    at = { x = panel.box:get_x() + at.x, y = panel.box:get_y() + at.y, w = at.w, h = at.h }
     local popup = parts.popupAt()
     at = not (popup and covers(at, popup)) and at or nil
   end
@@ -86,6 +117,22 @@ local function follow()
     end
   else
     parts.shown(label, false)
+  end
+end
+
+-- Where the picture of our own video is in the panel, or nil while there is none.
+local function pictureAt(w, h)
+  return video.current and video.mode ~= "ended" and video.mode ~= "failed" and parts.playerStage(w, h, lineHeight) or nil
+end
+
+local function followBoth()
+  if not watch.label then
+    return
+  end
+  local seen = panels.isVisible("watch") and panel.box ~= nil
+  follow(watch.label, seen and not video.current and { x = 0, y = lineHeight, w = panel.w, h = stageHeight(panel) } or nil)
+  if not theater.isOpen() then
+    follow(watch.screen, seen and pictureAt(panel.w, panel.h) or nil)
   end
 end
 
@@ -103,10 +150,56 @@ local function stay()
   end
 end
 
--- Mudlet shows the label whenever the game asks for a video, also for one that fails, and Geyser does not know.
-local function keepHidden()
-  if watch.label.hidden then
-    hideWindow(key)
+-- Mudlet shows the label whenever a video is asked for, also for one that fails, and Geyser does not know.
+local function keepHidden(label)
+  if label.hidden then
+    hideWindow(label.name)
+  end
+end
+
+-- What one of StickMUD's own videos did, or what the player did to it.
+local function changed()
+  if not watch.screen then
+    return
+  elseif video.current ~= watch.ours then
+    watch.ours = video.current
+    if not video.current then
+      theater.shut()
+      panels.leave("watch")
+    else
+      -- The newer of two videos wins.
+      if watch.name then
+        stay()
+        watch.name = nil
+        watch.silence()
+      end
+      if theater.isOpen() then
+        panels.leave("watch")
+      elseif settings.get("largeVideo") then
+        theater.open(watch.screen, smaller)
+        panels.leave("watch")
+      else
+        panels.show("watch")
+      end
+    end
+  elseif video.mode == "ended" and not theater.isOpen() and not panels.isVisible("watch") then
+    video.close()
+    return
+  end
+  if theater.isOpen() then
+    theater.draw()
+    return
+  end
+  followBoth()
+  keepHidden(watch.screen)
+  panels.refresh("watch")
+end
+
+local function tick()
+  if theater.isOpen() then
+    theater.tick()
+  elseif panels.isVisible("watch") and panel.player and video.current then
+    panel.player.tick()
   end
 end
 
@@ -115,17 +208,20 @@ local function started(_, name, _, kind, forKey)
     return
   end
   stay()
+  video.close()
   if watch.name ~= name then
     watch.name = name
     panels.show("watch")
   end
-  keepHidden()
+  keepHidden(watch.label)
 end
 
 local function over()
   watch.ending = nil
   watch.name = nil
-  panels.leave("watch")
+  if not video.current then
+    panels.leave("watch")
+  end
   rest()
 end
 
@@ -140,7 +236,7 @@ local function finished(_, name, _, kind, forKey)
     stay()
     watch.ending = tempTimer(0.4, over)
   end
-  keepHidden()
+  keepHidden(watch.label)
 end
 
 -- Mudlet 5.1.2 has one way to end a video that the game started: it ends all sounds as well, and deletes the files that
@@ -168,12 +264,17 @@ function watch.start()
   watch.box = parts.container("sm_video", Geyser, { 0, 0, "100%", "100%" })
   watch.label = Geyser.Label:new({ name = key, x = 0, y = 0, width = 1, height = 1 }, watch.box)
   parts.style(watch.label, "sunk")
+  watch.screen = Geyser.Label:new({ name = StickMUD.video.key, x = 0, y = 0, width = 1, height = 1, hidden = true },
+    watch.box)
+  parts.style(watch.screen, "sunk")
   rest()
   for event, fn in pairs({ sysMediaStarted = started, sysMediaFinished = finished }) do
     watch.handlers[event] = registerAnonymousEventHandler(event, fn)
   end
-  bus.on("panels", "watch", follow)
-  bus.on("popup", "watch", follow)
+  bus.on("panels", "watch", followBoth)
+  bus.on("popup", "watch", followBoth)
+  bus.on("video", "watch", changed)
+  bus.on("videoTime", "watch", tick)
 end
 
 function watch.stop()
@@ -183,10 +284,11 @@ function watch.stop()
     watch.handlers[event] = nil
   end
   bus.off("watch")
+  theater.stop()
   if watch.name then
     watch.silence()
   end
-  watch.name, watch.label = nil, nil
+  watch.name, watch.label, watch.screen, watch.ours = nil, nil, nil, nil
 end
 
 panels.register(panel)

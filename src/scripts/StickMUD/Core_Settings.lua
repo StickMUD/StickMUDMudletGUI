@@ -8,7 +8,7 @@ local version = 1
 -- "slots" comes before "front", which is checked against it.
 local keys = {
   "mode", "width", "effectsRow", "theme", "accent", "movement", "matchGame", "gameColors", "slots", "front", "hidden",
-  "textSize", "chat", "watched", "own",
+  "textSize", "chat", "watched", "largeVideo", "own",
 }
 
 local slotNames = { "sideTop", "sideBottom", "secondTop", "secondBottom" }
@@ -21,7 +21,7 @@ local defaults = {
     secondTop = { "character", "effects", "skills" }, secondBottom = { "players", "party", "events" },
   },
   front = { sideTop = "map", sideBottom = "chat", secondTop = "character", secondBottom = "players" },
-  hidden = {}, textSize = {}, chat = { times = false, tab = "all" }, watched = {},
+  hidden = {}, textSize = {}, chat = { times = false, tab = "all" }, watched = {}, largeVideo = false,
 }
 
 -- These open as drawers: panels that no slot holds.
@@ -147,7 +147,7 @@ function clean.matchGame(value)
     return value, true
   end
 end
-clean.movement, clean.effectsRow = clean.matchGame, clean.matchGame
+clean.movement, clean.effectsRow, clean.largeVideo = clean.matchGame, clean.matchGame, clean.matchGame
 
 function clean.gameColors(value)
   if value == nil then

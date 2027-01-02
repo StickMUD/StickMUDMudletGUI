@@ -1859,9 +1859,19 @@ end
 
 on["Core.Goodbye"] = lost
 
+for _, action in ipairs({ "Play", "Pause", "Stop" }) do
+  on["Client.Media." .. action] = function(body) bus.emit("media", action:lower(), body) end
+end
+
 -- Mudlet sends its own list on every connection, so this is added to it each time.
 local function declare()
-  sendGMCP("Core.Supports.Add " .. yajl.to_string(state.modules or modules))
+  local all = state.modules
+  if not all then
+    all = { unpack(modules) }
+    -- The game sends our videos only to a client that says it has a player for them.
+    all[#all + 1] = StickMUD.video.can() and "Game.Video 1" or nil
+  end
+  sendGMCP("Core.Supports.Add " .. yajl.to_string(all))
   if state.unused then
     sendGMCP("Core.Supports.Remove " .. yajl.to_string(state.unused))
   end

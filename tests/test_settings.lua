@@ -11,7 +11,8 @@ local slots = {
 }
 
 local defaults = {
-  mode = "balanced", width = "normal", theme = "auto", accent = "auto", matchGame = false, slots = slots,
+  mode = "balanced", width = "normal", theme = "auto", accent = "auto", matchGame = false, largeVideo = false,
+  slots = slots,
   front = { sideTop = "map", sideBottom = "chat", secondTop = "character", secondBottom = "players" },
   hidden = {}, textSize = {}, chat = { times = false, tab = "all" }, watched = {},
 }
@@ -85,6 +86,7 @@ t.test("every kind of value comes back from the file", function()
   local settings, m = start()
   local chosen = {
     width = "wide", theme = "day", accent = "water", matchGame = true, effectsRow = true,
+    largeVideo = true,
     gameColors = { fg = { 1, 2, 3 }, bg = { 4, 5, 6 } }, hidden = { bag = true, help = true },
     textSize = { chat = 12, map = 9 }, chat = { times = true, tab = "Guild" }, watched = { intro = true },
   }

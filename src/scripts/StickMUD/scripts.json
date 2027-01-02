@@ -37,6 +37,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Core Video"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core Art"
     },
     {
@@ -117,6 +122,11 @@
     {
            "isActive": "yes",
            "isFolder": "no",
+           "name": "Parts Player"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
            "name": "Core Sound"
     },
     {
@@ -143,6 +153,11 @@
            "isActive": "yes",
            "isFolder": "no",
            "name": "Frame Moments"
+    },
+    {
+           "isActive": "yes",
+           "isFolder": "no",
+           "name": "Frame Video"
     },
     {
            "isActive": "yes",
