@@ -964,3 +964,92 @@ t.test("a control character in a string of JSON has to be escaped, as in a real 
   t.eq(worked, false)
   t.has(problem, "a control character that is not escaped")
 end)
+
+-- ---- Videos that a script plays, and windows of their own ------------------------------------------------------
+
+local function heardVideos(m)
+  local heard = {}
+  for _, event in ipairs({ "Started", "Paused", "Finished" }) do
+    registerAnonymousEventHandler("sysMedia" .. event, function(_, name, _, kind, key)
+      heard[#heard + 1] = table.concat({ event, name, kind, key }, " ")
+    end)
+  end
+  Geyser.Label:new({ name = "screen", x = 0, y = 0, width = 100, height = 50 })
+  return heard
+end
+
+local film = { name = "a.mp4", url = "http://127.0.0.1/", key = "screen", stream = true, start = 5000 }
+
+t.test("a script's video starts a while after it is asked for, and a pause before that is lost", function()
+  local m = t.mudlet()
+  local heard = heardVideos(m)
+  playVideoFile(film)
+  pauseVideos({ key = "screen" })
+  t.eq(heard, {})
+  m.begin("screen")
+  pauseVideos({ key = "screen" })
+  t.eq(heard, { "Started a.mp4 video screen", "Paused a.mp4 video screen" })
+  t.eq(m.videos, { { "play", "screen", "a.mp4", 5000 }, { "pause", "screen" }, { "pause", "screen" } })
+end)
+
+t.test("a paused video goes on when it is asked for without a start", function()
+  local m = t.mudlet()
+  local heard = heardVideos(m)
+  playVideoFile(film)
+  m.begin("screen")
+  pauseVideos({ key = "screen" })
+  playVideoFile({ name = "a.mp4", url = "http://127.0.0.1/", key = "screen", stream = true })
+  t.eq(heard[3], "Started a.mp4 video screen")
+  t.eq(#heard, 3)
+end)
+
+t.test("a stop ends a script's video at once, and another key's goes on", function()
+  local m = t.mudlet()
+  local heard = heardVideos(m)
+  playVideoFile(film)
+  m.begin("screen")
+  stopVideos({ key = "other" })
+  t.eq(#heard, 1)
+  stopVideos({ key = "screen" })
+  t.eq(heard[2], "Finished a.mp4 video screen")
+  stopVideos({ key = "screen" })
+  t.eq(#heard, 2)
+end)
+
+t.test("a script's video that can't be played ends without a start", function()
+  local m = t.mudlet()
+  local heard = heardVideos(m)
+  playVideoFile(film)
+  m.endVideo("screen")
+  t.eq(heard, { "Finished a.mp4 video screen" })
+end)
+
+t.test("a label can move to a window of its own, which the player can close without a word to Geyser", function()
+  local m = t.mudlet()
+  local label = Geyser.Label:new({ name = "screen", x = 10, y = 20, width = 100, height = 50 })
+  local window = Geyser.UserWindow:new({ name = "big", titleText = "A film", x = 30, y = 40, width = 600, height = 400,
+    docked = false, autoDock = false, restoreLayout = false })
+  t.eq({ getUserWindowSize("big") }, { 600, 400 })
+  label:changeContainer(window)
+  label:resize("100%", "50%")
+  local at = m.widget("screen")
+  t.eq({ at.window, at.w, at.h, at.visible }, { "big", 600, 200, true })
+  m.resizeWindow("big", 800, 500)
+  t.eq(m.widget("screen").w, 800)
+  m.closeWindow("big")
+  t.eq({ windowVisible("big"), m.widget("screen").visible, window.hidden }, { false, false, false })
+  window:hide()
+  window:show()
+  t.eq({ windowVisible("big"), m.widget("screen").visible }, { true, true })
+  label:changeContainer(Geyser)
+  t.eq(m.widget("screen").window, "main")
+  window:delete()
+  t.eq({ m.widget("big"), Geyser.windowList.bigContainer }, {})
+end)
+
+t.test("Mudlet Web says what its Lua runs on", function()
+  t.mudlet()
+  t.eq({ getOS() }, { "mac", "1.0", "arm64" })
+  t.mudlet{ web = true }
+  t.eq({ getOS() }, { "mac", "1.0", "wasm (32-bit)" })
+end)

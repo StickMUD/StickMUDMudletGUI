@@ -930,6 +930,59 @@ return function(world)
     end
   end
 
+  -- ---- Windows of their own -----------------------------------------------------------------------------------
+
+  -- Only floating ones, without the console that the real one has in it. As in Geyser, a container with "Container"
+  -- after its name stands for the window's whole inside.
+  Geyser.UserWindow = setmetatable({}, { __index = Container })
+  Geyser.UserWindow.__index = Geyser.UserWindow
+
+  function Geyser.UserWindow:new(cons)
+    local name = cons.name
+    openUserWindow(name, cons.restoreLayout or false, cons.autoDock ~= false, cons.docked and "right" or "floating")
+    moveWindow(name, cons.x or 10, cons.y or 140)
+    resizeWindow(name, cons.width or 435, cons.height or 375)
+    setUserWindowTitle(name, cons.titleText or "")
+    local root = { name = name .. "Container", type = "userwindow", windowname = name, windowList = {}, windows = {},
+      container = Geyser, hidden = false, auto_hidden = false }
+    function root.get_x() return 0 end
+    function root.get_y() return 0 end
+    function root.get_width() return (getUserWindowSize(name)) end
+    function root.get_height() return (select(2, getUserWindowSize(name))) end
+    setmetatable(root, Container)
+    function root:reposition()
+      for _, child in pairs(self.windowList) do
+        child:reposition()
+      end
+    end
+    Geyser.windowList[root.name] = root
+    Geyser.windows[#Geyser.windows + 1] = root.name
+
+    local me = setmetatable({ name = name, type = "userwindow", windowname = name, windowList = {}, windows = {},
+      container = root, rootContainer = root, hidden = false, auto_hidden = false, titleText = cons.titleText },
+      Geyser.UserWindow)
+    me.get_x, me.get_y, me.get_width, me.get_height = root.get_x, root.get_y, root.get_width, root.get_height
+    root.windowList[name], root.windows[1] = me, name
+    return me
+  end
+
+  -- It stays where it is: only what is in it follows.
+  function Geyser.UserWindow:reposition()
+    for _, child in pairs(self.windowList) do
+      child:reposition()
+    end
+  end
+
+  function Geyser.UserWindow:setTitle(text)
+    self.titleText = text
+    return setUserWindowTitle(self.name, text)
+  end
+
+  function Geyser.UserWindow:type_delete()
+    deleteMiniConsole(self.name)
+    Geyser.remove(Geyser, self.rootContainer)
+  end
+
   -- ---- Small consoles ---------------------------------------------------------------------------------------
 
   local MiniConsole = newClass("MiniConsole", Window, "miniConsole")

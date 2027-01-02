@@ -29,7 +29,7 @@ local changesWidget = {
   "printCmdLine", "appendCmdLine", "raiseWindow", "resetBackgroundImage", "resetSvgTint", "resizeWindow",
   "setBackgroundColor", "setBackgroundImage", "setBgColor", "setBold", "setCmdLineStyleSheet", "setFgColor", "setFont",
   "setFontSize", "setLabelAccessibleName", "setLabelStyleSheet", "setLabelToolTip", "setMiniConsoleFontSize", "setMovie",
-  "setSvgTint", "setWindow", "setWindowWrap", "setWindowWrapHangingIndent", "showWindow", "scrollTo",
+  "setSvgTint", "setWindow", "setWindowWrap", "setWindowWrapHangingIndent", "showWindow", "scrollTo", "openUserWindow", "setUserWindowTitle",
 }
 
 -- `world` holds everything the pretend Mudlet knows; harness.lua makes it and reads it.
@@ -100,13 +100,19 @@ return function(world)
     return world.top
   end
 
+  -- A scroll box, or a window of its own.
+  local function holds(name)
+    local kind = world.widgets[name] and world.widgets[name].kind
+    return kind == "scrollbox" or kind == "userwindow"
+  end
+
   local function create(caller, kind, args, count)
     local at = type(args[2]) == "number" and 1 or 2
     local parent = at == 2 and needString(caller, 1, args[1]) or "main"
     local name = needString(caller, at, args[at])
     local x, y = needNumber(caller, at + 1, args[at + 1]), needNumber(caller, at + 2, args[at + 2])
     local w, h = needNumber(caller, at + 3, args[at + 3]), needNumber(caller, at + 4, args[at + 4])
-    if parent ~= "main" and not (world.widgets[parent] and world.widgets[parent].kind == "scrollbox") then
+    if parent ~= "main" and not holds(parent) then
       complain(string.format("%s: window '%s' not found", caller, parent))
     end
     if world.widgets[name] then
@@ -290,7 +296,8 @@ return function(world)
   local function remover(caller, kind)
     api[caller] = function(name)
       local widget = world.widgets[needString(caller, 1, name)]
-      if not widget or widget.kind ~= kind then
+      -- Mudlet deletes a window of its own with the function for a console.
+      if not widget or widget.kind ~= kind and not (kind == "miniconsole" and widget.kind == "userwindow") then
         return false, string.format("%s '%s' does not exist", kind, name)
       end
       world.widgets[name] = nil
@@ -309,6 +316,37 @@ return function(world)
   remover("deleteMiniConsole", "miniconsole")
   remover("deleteScrollBox", "scrollbox")
   remover("deleteCommandLine", "commandline")
+
+  -- A window of its own. One that is there already is shown again. Its place counts from nowhere a script could know.
+  function api.openUserWindow(name, loadLayout, autoDock, area)
+    needString("openUserWindow", 1, name)
+    if loadLayout or autoDock ~= false or area ~= "floating" then
+      complain("openUserWindow: the stand-in has only floating windows that do not dock")
+    end
+    world.widgets[name] = world.widgets[name] or { name = name, kind = "userwindow", window = "desktop", x = 0, y = 0,
+      w = 640, h = 480, z = onTop(), text = "", echoes = {}, callbacks = {} }
+    world.widgets[name].shown = true
+    return true
+  end
+
+  function api.setUserWindowTitle(name, title)
+    need("setUserWindowTitle", name, "userwindow").title = needString("setUserWindowTitle", 2, title)
+    return true
+  end
+
+  function api.getUserWindowSize(name)
+    local widget = need("getUserWindowSize", name, "userwindow")
+    return widget.w, widget.h
+  end
+
+  function api.windowVisible(name)
+    local widget = world.widgets[needString("windowVisible", 1, name)]
+    if not widget then
+      return nil, string.format("window '%s' not found", name)
+    end
+    local around = world.widgets[widget.window]
+    return widget.shown and (not around or around.kind ~= "userwindow" or around.shown)
+  end
 
   function api.moveWindow(name, x, y)
     x, y = needNumber("moveWindow", 2, x), needNumber("moveWindow", 3, y)
@@ -371,7 +409,7 @@ return function(world)
   end
 
   function api.setWindow(window, name, x, y, show)
-    if window ~= "main" and not (world.widgets[window] and world.widgets[window].kind == "scrollbox") then
+    if window ~= "main" and not holds(window) then
       return nil, string.format("window '%s' not found", tostring(window))
     end
     local widget = world.widgets[needString("setWindow", 2, name)]
@@ -1316,7 +1354,7 @@ return function(world)
   end
 
   function api.getOS()
-    return world.os, "1.0"
+    return world.os, "1.0", world.web and "wasm (32-bit)" or "arm64"
   end
 
   function api.getMudletVersion(style)
@@ -1338,8 +1376,69 @@ return function(world)
     return "Test"
   end
 
+  -- ---- Videos that a script plays (TMedia::play, pauseMedia and stopMedia) ------------------------------------
+
+  local function tell(event, key, film)
+    world.raise(event, film.name, "/media/" .. film.name, "video", key, "")
+  end
+
+  local function endFilm(key)
+    local film = world.films[key]
+    if film then
+      world.films[key] = nil
+      tell("sysMediaFinished", key, film)
+    end
+  end
+  world.endFilm = endFilm
+
+  -- It plays once the test says so, with m.begin. Mudlet shows the label at once.
+  function api.playVideoFile(film)
+    local name, key = needString("playVideoFile", 1, film.name), film.key or ""
+    if film.start ~= nil then
+      needNumber("playVideoFile", 1, film.start)
+    end
+    world.videos[#world.videos + 1] = { "play", key, name, film.start }
+    if not world.widgets[key] or world.widgets[key].kind ~= "label" then
+      return true
+    end
+    world.widgets[key].shown = true
+    local old = world.films[key]
+    if old and old.state == "paused" and old.name == name and not film.start then
+      old.state = "playing"
+      tell("sysMediaStarted", key, old)
+      return true
+    end
+    endFilm(key)
+    world.films[key] = { name = name, url = film.url, stream = film.stream, volume = film.volume, state = "loading" }
+    return true
+  end
+
+  function api.pauseVideos(which)
+    world.videos[#world.videos + 1] = { "pause", which.key }
+    for key, film in pairs(table.deepcopy(world.films)) do
+      if film.state == "playing" and (which.key or key) == key then
+        world.films[key].state = "paused"
+        tell("sysMediaPaused", key, film)
+      end
+    end
+    return true
+  end
+
+  function api.stopVideos(which)
+    world.videos[#world.videos + 1] = { "stop", which.key }
+    for key in pairs(table.deepcopy(world.films)) do
+      if (which.key or key) == key then
+        endFilm(key)
+      end
+    end
+    return true
+  end
+
   -- Stops all that plays, and deletes the folder that the game's media were loaded into.
   function api.purgeMediaCache()
+    for key in pairs(table.deepcopy(world.films)) do
+      endFilm(key)
+    end
     world.files[world.home .. "/media"] = nil
     return true
   end
