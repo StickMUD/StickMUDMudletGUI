@@ -15,8 +15,7 @@ video.volume = 100
 -- How many seconds a video has to begin, and to say that it ended after its last one. And how many of its last ones no
 -- skip goes past.
 local patience, rest = 15, 1
--- After so many seconds without a pulse the computer slept, and the video with it. A clock that was set back counts
--- too.
+-- After so many seconds without a look at the clock the computer slept, and the video with it.
 local nap = 5
 -- So many seconds after a start or a skip the picture is there. A pause before that would leave it black.
 local settling = 1.5
@@ -37,6 +36,17 @@ local function isId(id)
   return type(id) == "string" and id:find("^[%w%-]+$") ~= nil
 end
 
+-- The time. What a sleep or a clock that was set changed is taken out of the video's own times first.
+local function clock()
+  local now = getEpoch()
+  local missed = now - (video.beat or now)
+  video.beat = now
+  if missed > nap or missed < 0 then
+    video.asked, video.since = video.asked + missed, video.since and video.since + missed
+  end
+  return now
+end
+
 -- ---- The list -------------------------------------------------------------------------------------------------
 
 local function placeOf(id)
@@ -55,6 +65,7 @@ local function describe()
 end
 
 local function askForList()
+  video.askAgain = nil
   if not video.asking then
     video.asking = video.folder .. "videos.json"
     if not getHTTP(video.asking) then
@@ -84,7 +95,7 @@ end
 
 local function listFailed(_, _, address)
   if address == video.asking then
-    video.asking = nil
+    video.asking, video.askAgain = nil, clock() + patience
   end
 end
 
@@ -98,7 +109,8 @@ end
 
 -- Mudlet has no function for where a video is, so this counts from the event that it plays.
 local function counted()
-  return (video.at or 0) + (video.mode == "playing" and getEpoch() - video.since or 0)
+  local now = clock()
+  return (video.at or 0) + (video.mode == "playing" and now - video.since or 0)
 end
 
 function video.time()
@@ -139,15 +151,14 @@ local function hold()
 end
 
 local function hasPicture()
-  return not video.fresh or getEpoch() - video.since >= settling
+  local now = clock()
+  return not video.fresh or now - video.since >= settling
 end
 
 local function pulse()
-  local now = getEpoch()
-  local missed = now - video.beat
-  video.beat = now
-  if missed > nap or missed < 0 then
-    video.asked, video.since = video.asked + missed, video.since and video.since + missed
+  local now = clock()
+  if video.askAgain and now >= video.askAgain then
+    askForList()
   end
   -- When the connection is lost, the picture stands still and Mudlet never says that it ended.
   local seconds = video.current.seconds
@@ -167,9 +178,8 @@ end
 -- The panel makes room before Mudlet is asked, as the video plays where its label is then.
 local function playFrom(at)
   halt()
-  video.at, video.asked, video.waiting, video.fresh = at, getEpoch(), false, true
+  video.at, video.asked, video.waiting, video.fresh = at, clock(), false, true
   if not video.pulse then
-    video.beat = getEpoch()
     video.pulse = tempTimer(0.25, pulse, true)
   end
   become("starting")
@@ -219,7 +229,7 @@ end
 function video.toggle()
   if video.mode == "paused" then
     -- Without a start it goes on where it was.
-    video.asked, video.waiting, video.fresh = getEpoch(), false, false
+    video.asked, video.waiting, video.fresh = clock(), false, false
     become("starting")
     playVideoFile(film())
     bus.emit("video")
@@ -252,7 +262,7 @@ end
 
 local function started(_, _, _, kind, key)
   if kind == "video" and key == video.key and video.mode == "starting" then
-    video.stopped, video.since, video.began = 0, getEpoch(), true
+    video.stopped, video.since, video.began = 0, clock(), true
     video.mode = "playing"
     bus.emit("video")
   end
@@ -272,15 +282,23 @@ local function finished(_, _, _, kind, key)
 end
 
 -- As in our web client: a stop or a pause counts when it is for videos or for everything. A stop that names a sound
--- comes at each walk out of its place.
+-- comes at each walk out of its place, and one that names another video is not for ours.
 local function fromGame(action, message)
   message = type(message) == "table" and message or {}
   if action == "play" then
     if message.type == "video" and message.url == video.folder and isId(message.key) and isFile(message.name) then
       video.play(message.key, message.name)
     end
-  elseif message.type == "video" or next(message) == nil then
+  elseif message.type == "video" and (message.key == nil or video.current and message.key == video.current.id)
+      or next(message) == nil then
     video[action == "stop" and "close" or "pause"]()
+  end
+end
+
+-- Without this the game would go on sending videos that nothing shows.
+function video.withdraw()
+  if video.can() then
+    sendGMCP('Core.Supports.Remove ["Game.Video"]')
   end
 end
 
@@ -291,7 +309,7 @@ function video.stop()
     video.handlers[event] = nil
   end
   bus.off("player")
-  video.asking = nil
+  video.asking, video.askAgain = nil, nil
 end
 
 function video.start()

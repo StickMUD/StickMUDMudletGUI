@@ -11,7 +11,7 @@ wait 3
 do return livePlayer("playing", 2.5, 1.5, "map")
 gui next
 wait 3
-do assert(not StickMUD.video.current and windowVisible("sm_theater") == nil and #getPlayingVideos() == 0 and StickMUD.settings.get("largeVideo"), "something is left"); return getPackageInfo("StickMUD", "version")
+do assert(not StickMUD.video.current and windowVisible("sm_theater") == nil and #getPlayingVideos() + #getPausedVideos() == 0 and StickMUD.settings.get("largeVideo"), "something is left"); return getPackageInfo("StickMUD", "version")
 do StickMUD.video.volume = 1
 gmcp Client.Media.Play {"name": "into-the-jungle-1.mp4", "url": "https://raw.githubusercontent.com/StickMUD/StickMUDSounds/master/videos/", "type": "video", "key": "into-the-jungle", "stream": "true"}
 wait 3

@@ -175,7 +175,8 @@ function app.stop()
     timers.stop("app")
     drawer.id = nil
     for _, step in ipairs({ moments.stop, parts.closePopup, chat.stop, typing.stop, video.stop, watch.stop, map.stop,
-      panels.stop, rail.stop, strip.stop, sound.stop, state.stop, looks.stop, layout.stop, match.stop, deleteWidgets }) do
+      panels.stop, rail.stop, strip.stop, sound.stop, state.stop, looks.stop, layout.stop, match.stop,
+      deleteWidgets }) do
       attempt(step)
     end
     setProfileStyleSheet("")
@@ -191,6 +192,7 @@ function app.start(afterReset)
     phone.running = phone.here()
     app.running = not phone.running
     app.stop()
+    attempt(video.withdraw)
     echo("main", "\nThe StickMUD GUI could not start. The details are in the Errors view of Mudlet's script editor.\n")
   end
 end
@@ -219,9 +221,9 @@ app.lifecycle = {
   end),
   registerAnonymousEventHandler("sysUninstallPackage", function(_, name)
     if name == "StickMUD" then
-      -- An update says it again. Without it the game would go on sending videos that nothing shows.
-      if app.running and state.connected and video.can() then
-        sendGMCP('Core.Supports.Remove ["Game.Video"]')
+      -- An update declares it again.
+      if app.running and state.connected then
+        video.withdraw()
       end
       app.stop()
       endLifecycle()
